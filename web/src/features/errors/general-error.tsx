@@ -78,22 +78,33 @@ export function GeneralError({
     : t('Please try again later.')
 
   return (
-    <div className={cn('h-svh w-full', className)}>
-      <div className='m-auto flex h-full w-full flex-col items-center justify-center gap-2'>
+    <div
+      className={cn(
+        'relative flex min-h-svh w-full items-center justify-center overflow-hidden bg-muted/20 px-4 py-8',
+        className
+      )}
+    >
+      <div
+        aria-hidden='true'
+        className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,color-mix(in_oklab,var(--destructive)_12%,transparent),transparent_44%)]'
+      />
+      <div className='border-border/70 bg-card/85 shadow-foreground/5 relative flex w-full max-w-xl flex-col items-center gap-3 rounded-2xl border px-6 py-12 text-center shadow-xl backdrop-blur-xl sm:px-12'>
         {!minimal && status !== undefined && (
-          <h1 className='text-[7rem] leading-tight font-bold'>{status}</h1>
+          <h1 className='text-destructive text-7xl font-semibold tracking-[-0.08em] sm:text-8xl'>
+            {status}
+          </h1>
         )}
         <span className='font-medium'>{title}</span>
-        <p className='text-muted-foreground text-center'>
+        <p className='text-muted-foreground max-w-sm text-center'>
           {t('We apologize for the inconvenience.')} <br /> {description}
         </p>
         {!minimal && (
-          <p className='text-muted-foreground text-center text-sm'>
+          <p className='text-muted-foreground max-w-md text-center text-sm'>
             {t('If this keeps happening, please report it on GitHub Issues.')}
           </p>
         )}
         {!minimal && (
-          <div className='mt-6 flex flex-wrap justify-center gap-4'>
+          <div className='mt-6 flex flex-wrap justify-center gap-3'>
             <Button variant='outline' onClick={() => history.go(-1)}>
               {t('Go Back')}
             </Button>

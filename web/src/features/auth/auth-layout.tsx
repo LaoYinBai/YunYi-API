@@ -31,10 +31,28 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const { systemName, logo, loading } = useSystemConfig()
 
   return (
-    <div className='relative grid h-svh max-w-none'>
+    <div className='bg-muted/20 relative grid min-h-svh max-w-none overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(420px,560px)]'>
+      <div
+        aria-hidden='true'
+        className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_10%,color-mix(in_oklab,var(--primary)_12%,transparent),transparent_38%),radial-gradient(circle_at_82%_90%,color-mix(in_oklab,var(--chart-2)_10%,transparent),transparent_34%)]'
+      />
+      <div
+        aria-hidden='true'
+        className='border-border/60 bg-background relative hidden overflow-hidden border-r lg:block'
+      >
+        <div className='absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--border)_55%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--border)_55%,transparent)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black,transparent_85%)] bg-[size:56px_56px] opacity-45 dark:opacity-20' />
+        <div className='absolute inset-x-16 top-1/2 -translate-y-1/2'>
+          <div className='max-w-sm space-y-4'>
+            <div className='bg-primary h-1 w-12 rounded-full' />
+            <div className='border-border/70 bg-card/70 h-12 w-full rounded-xl border shadow-sm backdrop-blur' />
+            <div className='border-border/60 bg-card/50 h-24 w-4/5 rounded-xl border shadow-sm backdrop-blur' />
+            <div className='border-border/60 bg-card/50 h-10 w-2/3 rounded-xl border shadow-sm backdrop-blur' />
+          </div>
+        </div>
+      </div>
       <Link
         to='/'
-        className='absolute top-4 left-4 z-10 flex items-center gap-2 transition-opacity hover:opacity-80 sm:top-8 sm:left-8'
+        className='absolute top-4 left-4 z-20 flex items-center gap-2 transition-opacity hover:opacity-80 sm:top-8 sm:left-8 lg:right-8 lg:left-auto'
       >
         <div className='relative h-8 w-8'>
           {loading ? (
@@ -53,8 +71,8 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           <h1 className='text-xl font-medium'>{systemName}</h1>
         )}
       </Link>
-      <div className='container flex items-center pt-16 sm:pt-0'>
-        <div className='mx-auto flex w-full flex-col justify-center space-y-2 px-4 py-8 sm:w-[480px] sm:p-8'>
+      <div className='relative z-10 flex items-center justify-center px-4 pt-20 pb-8 sm:px-8 sm:pt-24 lg:px-12 lg:pt-16'>
+        <div className='border-border/70 bg-card/85 mx-auto flex w-full max-w-[480px] flex-col justify-center rounded-2xl border p-5 shadow-[0_24px_80px_-36px_color-mix(in_oklab,var(--foreground)_35%,transparent)] backdrop-blur-xl sm:p-8'>
           {children}
         </div>
       </div>

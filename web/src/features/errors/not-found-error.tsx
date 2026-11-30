@@ -26,15 +26,21 @@ export function NotFoundError() {
   const navigate = useNavigate()
   const { history } = useRouter()
   return (
-    <div className='h-svh'>
-      <div className='m-auto flex h-full w-full flex-col items-center justify-center gap-2'>
-        <h1 className='text-[7rem] leading-tight font-bold'>404</h1>
+    <div className='bg-muted/20 relative flex min-h-svh items-center justify-center overflow-hidden px-4 py-8'>
+      <div
+        aria-hidden='true'
+        className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,color-mix(in_oklab,var(--primary)_12%,transparent),transparent_44%)]'
+      />
+      <div className='border-border/70 bg-card/85 shadow-foreground/5 relative flex w-full max-w-lg flex-col items-center gap-3 rounded-2xl border px-6 py-12 text-center shadow-xl backdrop-blur-xl sm:px-12'>
+        <h1 className='text-primary text-7xl font-semibold tracking-[-0.08em] sm:text-8xl'>
+          404
+        </h1>
         <span className='font-medium'>{t('Oops! Page Not Found!')}</span>
-        <p className='text-muted-foreground text-center'>
+        <p className='text-muted-foreground max-w-sm text-center'>
           {t("It seems like the page you're looking for")} <br />
           {t('does not exist or might have been removed.')}
         </p>
-        <div className='mt-6 flex gap-4'>
+        <div className='mt-6 flex flex-wrap justify-center gap-3'>
           <Button variant='outline' onClick={() => history.go(-1)}>
             {t('Go Back')}
           </Button>
