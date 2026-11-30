@@ -32,8 +32,17 @@ Completed:
 - Targeted oxlint on the seven changed source files — passed after adding the chat iframe
   sandbox attribute.
 - Targeted oxlint on the changed files (including shared data-table surfaces) — passed.
-- The focused `mobile-layout` usage-log regression test passed. Other selected component tests
-  require the repository's browser test environment and fail before rendering because `window`
-  and `localStorage` are unavailable in the default Bun runner.
+- `web/vitest.config.ts` uses the repository's `jsdom` environment and
+  `web/src/test-setup.ts` supplies the browser APIs that jsdom does not provide (including
+  storage, `ResizeObserver`, and `Range` geometry). The supported command is `bun run test`
+  from `web/`; invoking test files through Bun's default runner is not equivalent.
+- Full Vitest run: `bun run test -- --maxWorkers 4 --reporter dot` — 236 test files passed,
+  2,899 tests passed, 26 skipped. One visual billing test exceeded the 20s timeout only under
+  parallel contention; the same test passed in isolation in 8.1s (and had also passed in the
+  serial diagnostic run). No restyle-related assertion failures remained.
+- The only remaining suite failure is `scripts/oxlint/__tests__/intl-locale.test.ts`: its fixture
+  launches the oxlint binary through `/usr/bin/node`, which this restricted environment rejects
+  with `spawnSync /usr/bin/node EPERM`. Running that suite in an environment that permits child
+  processes is required; the test and production code were left unchanged.
 - `bun run lint` — passed with zero errors after mechanical fixes across the frontend. The
   command still reports 23 non-blocking style warnings.
