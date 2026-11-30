@@ -45,4 +45,7 @@ Completed:
   with `spawnSync /usr/bin/node EPERM`. Running that suite in an environment that permits child
   processes is required; the test and production code were left unchanged.
 - `bun run lint` — passed with zero errors after mechanical fixes across the frontend. The
-  command still reports 22 non-blocking style warnings.
+  command now passes with zero errors and zero warnings. The configured footer HTML remains
+  rendered through `dangerouslySetInnerHTML`; replacing it with escaped text would remove
+  supported custom footer markup, so the `react/no-danger` warning is explicitly suppressed at
+  that call site.
