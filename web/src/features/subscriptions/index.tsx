@@ -64,7 +64,7 @@ function SubscriptionsContent() {
                 </AlertDescription>
               </Alert>
             ) : null}
-            <div className='min-h-0 flex-1'>
+            <div className='min-h-0 flex-1 overflow-hidden rounded-2xl border border-border/70 bg-card/30 p-1 shadow-xs sm:p-1.5'>
               <SubscriptionsTable />
             </div>
           </div>

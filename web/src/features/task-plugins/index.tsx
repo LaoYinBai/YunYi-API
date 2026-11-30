@@ -157,7 +157,7 @@ export function TaskPlugins() {
           <Tabs
             value={tab}
             onValueChange={setTab}
-            className='flex h-full min-h-0 flex-col gap-4'
+            className='flex h-full min-h-0 flex-col gap-4 rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:p-3'
           >
             <div className='shrink-0 border-b'>
               <TabsList

@@ -33,12 +33,12 @@ export function SystemInfo() {
         <span className='inline-flex min-w-0 items-center gap-2'>
           <span className='truncate'>{t('System Info')}</span>
           <Badge variant='outline' className='shrink-0'>
-            Root
+            {t('Root')}
           </Badge>
         </span>
       </SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='space-y-4'>
+        <div className='space-y-4 rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:p-3'>
           <SystemInstancesPanel />
           <SystemTasksPanel />
         </div>

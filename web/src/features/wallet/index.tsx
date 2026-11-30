@@ -287,7 +287,7 @@ export function Wallet(props: WalletProps) {
       <SectionPageLayout>
         <SectionPageLayout.Title>{t('Wallet')}</SectionPageLayout.Title>
         <SectionPageLayout.Content>
-          <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5'>
+          <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:gap-5 sm:p-3'>
             <WalletStatsCard user={user} loading={userLoading} />
 
             <div

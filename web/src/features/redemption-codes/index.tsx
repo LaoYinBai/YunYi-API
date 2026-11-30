@@ -37,7 +37,9 @@ export function Redemptions() {
           <RedemptionsPrimaryButtons />
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <RedemptionsTable />
+          <div className='h-full min-h-0 overflow-hidden rounded-2xl border border-border/70 bg-card/30 p-1 shadow-xs sm:p-1.5'>
+            <RedemptionsTable />
+          </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
 

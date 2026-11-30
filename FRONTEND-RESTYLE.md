@@ -11,13 +11,26 @@ Completed:
 - Restyled the 401, 403, 404, 503, and general error pages with shared responsive cards, status colors, and accessible contrast.
 - Refined the setup wizard surface and background treatment.
 - Added the shared typography smoothing and text-selection styling in `web/src/styles/index.css`.
+- Added a consistent page surface treatment to the remaining authenticated console views:
+  dashboard analytics, channels, API keys, users, usage logs, models, redemption codes,
+  subscriptions, request processing, task plugins, system information, and system settings.
+  Existing tables, filters, drawers, dialogs, and responsive card views remain the source of
+  interaction behavior while the surrounding surfaces now share the same restrained border,
+  radius, background, and shadow language.
+- Routed the system information role badge through the existing `Root` translation key.
 
 ## Validation
 
 - `bun install --frozen-lockfile` — passed.
 - `bun check -b` — passed.
-- Targeted oxlint on the changed files — passed.
+- Targeted oxlint on the changed files (including shared data-table surfaces) — passed.
 - `bun run build` — passed in the writable workspace (Rsbuild completed successfully).
+- The focused `mobile-layout` usage-log regression test passed. Other selected component tests
+  require the repository's browser test environment and fail before rendering because `window`
+  and `localStorage` are unavailable in the default Bun runner.
+- `bun run lint` — still reports pre-existing repository errors (including `scripts/sync-i18n.mjs`,
+  `src/assets/*.tsx`, and other untouched legacy files); no lint errors were introduced in the
+  changed files.
 
 ## Known repository issue
 

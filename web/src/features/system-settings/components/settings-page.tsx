@@ -84,8 +84,8 @@ function SettingsPageFrame(props: SettingsPageFrameProps) {
           />
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <div className='flex h-full min-h-0 w-full flex-col gap-4'>
-            {props.children}
+          <div className='flex h-full min-h-0 w-full flex-col gap-4 rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:p-3'>
+            <div className='min-h-0 flex-1'>{props.children}</div>
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

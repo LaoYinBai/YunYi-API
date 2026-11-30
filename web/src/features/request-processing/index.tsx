@@ -332,7 +332,7 @@ export function RequestProcessing() {
           </Button>
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <div className='space-y-4'>
+          <div className='space-y-4 rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:p-3'>
             <p className='text-muted-foreground text-sm'>
               {t(
                 "Instances run from top to bottom. Those for all requests run first, then those for the request's group, then those a channel adds."

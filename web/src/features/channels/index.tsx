@@ -98,7 +98,9 @@ export function Channels() {
           <ChannelsPrimaryButtons />
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <ChannelsTable />
+          <div className='h-full min-h-0 overflow-hidden rounded-2xl border border-border/70 bg-card/30 p-1 shadow-xs sm:p-1.5'>
+            <ChannelsTable />
+          </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
 
