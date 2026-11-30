@@ -45,4 +45,4 @@ Completed:
   with `spawnSync /usr/bin/node EPERM`. Running that suite in an environment that permits child
   processes is required; the test and production code were left unchanged.
 - `bun run lint` — passed with zero errors after mechanical fixes across the frontend. The
-  command still reports 23 non-blocking style warnings.
+  command still reports 22 non-blocking style warnings.
