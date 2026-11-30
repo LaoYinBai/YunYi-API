@@ -18,13 +18,20 @@ Completed:
   interaction behavior while the surrounding surfaces now share the same restrained border,
   radius, background, and shadow language.
 - Routed the system information role badge through the existing `Root` translation key.
+- Finished the remaining public, authentication, legal, chat, chat-link, and playground
+  surfaces with the same responsive page-surface treatment, including theme and language
+  controls on the authentication layout.
+- Added a restricted sandbox to the authenticated chat iframe while preserving its existing
+  camera and microphone permissions.
 
 ## Validation
 
 - `bun install --frozen-lockfile` — passed.
 - `bun check -b` — passed.
+- `bun run build` — passed (Rsbuild completed successfully).
+- Targeted oxlint on the seven changed source files — passed after adding the chat iframe
+  sandbox attribute.
 - Targeted oxlint on the changed files (including shared data-table surfaces) — passed.
-- `bun run build` — passed in the writable workspace (Rsbuild completed successfully).
 - The focused `mobile-layout` usage-log regression test passed. Other selected component tests
   require the repository's browser test environment and fail before rendering because `window`
   and `localStorage` are unavailable in the default Bun runner.

@@ -34,7 +34,11 @@ type PublicLayoutProps = {
 
 export function PublicLayout(props: PublicLayoutProps) {
   return (
-    <div className='bg-background text-foreground relative min-h-svh overflow-x-clip'>
+    <div className='bg-background text-foreground relative isolate min-h-svh overflow-x-clip'>
+      <div
+        aria-hidden='true'
+        className='pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent_72%)] dark:bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_72%)]'
+      />
       <PublicHeader
         navContent={props.navContent}
         navLinks={props.navLinks}
@@ -47,11 +51,11 @@ export function PublicLayout(props: PublicLayoutProps) {
       />
 
       {props.showMainContainer !== false ? (
-        <main className='max-w-container-lg container px-4 py-8 pt-20 md:px-6 lg:py-10'>
+        <main className='max-w-container-lg relative z-10 container px-4 py-8 pt-20 md:px-6 lg:py-10'>
           {props.children}
         </main>
       ) : (
-        props.children
+        <div className='relative z-10'>{props.children}</div>
       )}
     </div>
   )

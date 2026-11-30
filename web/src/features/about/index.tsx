@@ -21,7 +21,9 @@ import { Construction } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
+import { PageTransition } from '@/components/page-transition'
 import { RichContent } from '@/components/rich-content'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isHttpUrl, isLikelyHtml } from '@/lib/content-format'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -33,20 +35,22 @@ function EmptyAboutState() {
   const currentYear = new Date().getFullYear()
 
   return (
-    <div className='flex min-h-[60vh] items-center justify-center p-8'>
-      <div className='max-w-2xl space-y-6 text-center'>
-        <div className='flex justify-center'>
-          <Construction className='text-muted-foreground h-24 w-24' />
-        </div>
-        <div className='space-y-2'>
-          <h2 className='text-2xl font-bold'>{t('No About Content Set')}</h2>
-          <p className='text-muted-foreground'>
+    <PageTransition className='flex min-h-[60vh] items-center justify-center py-10 sm:py-16'>
+      <Card className='bg-card/75 w-full max-w-2xl border-dashed shadow-sm backdrop-blur'>
+        <CardHeader className='items-center text-center'>
+          <div className='bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-xl border'>
+            <Construction className='size-6' />
+          </div>
+          <CardTitle className='text-2xl'>
+            {t('No About Content Set')}
+          </CardTitle>
+          <p className='text-muted-foreground text-sm leading-6'>
             {t(
               'The administrator has not configured any about content yet. You can set it in the settings page, supporting HTML or URL.'
             )}
           </p>
-        </div>
-        <div className='space-y-4 text-sm'>
+        </CardHeader>
+        <CardContent className='space-y-4 text-center text-sm'>
           <p>
             {t('New API Project Repository:')}{' '}
             <a
@@ -107,9 +111,9 @@ function EmptyAboutState() {
             </a>
             .
           </p>
-        </div>
-      </div>
-    </div>
+        </CardContent>
+      </Card>
+    </PageTransition>
   )
 }
 
@@ -174,7 +178,7 @@ export function About() {
 
   return (
     <PublicLayout>
-      <div className='mx-auto max-w-6xl px-4 py-8'>
+      <div className='mx-auto max-w-6xl px-4 py-8 sm:py-12'>
         <RichContent
           mode='markdown'
           content={rawContent}

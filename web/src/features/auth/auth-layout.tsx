@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { LanguageSwitcher } from '@/components/language-switcher'
+import { ThemeSwitch } from '@/components/theme-switch'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
@@ -71,8 +73,12 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           <h1 className='text-xl font-medium'>{systemName}</h1>
         )}
       </Link>
+      <div className='absolute top-3 right-3 z-20 flex items-center gap-0.5 sm:top-7 sm:right-7'>
+        <LanguageSwitcher />
+        <ThemeSwitch />
+      </div>
       <div className='relative z-10 flex items-center justify-center px-4 pt-20 pb-8 sm:px-8 sm:pt-24 lg:px-12 lg:pt-16'>
-        <div className='border-border/70 bg-card/85 mx-auto flex w-full max-w-[480px] flex-col justify-center rounded-2xl border p-5 shadow-[0_24px_80px_-36px_color-mix(in_oklab,var(--foreground)_35%,transparent)] backdrop-blur-xl sm:p-8'>
+        <div className='border-border/70 bg-card/85 mx-auto flex w-full max-w-[480px] flex-col justify-center rounded-2xl border p-5 shadow-[0_24px_80px_-36px_color-mix(in_oklab,var(--foreground)_35%,transparent)] backdrop-blur-xl sm:p-8 lg:max-w-[520px]'>
           {children}
         </div>
       </div>

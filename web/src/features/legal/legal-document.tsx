@@ -21,6 +21,7 @@ import { FileWarning } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
+import { PageTransition } from '@/components/page-transition'
 import { RichContent } from '@/components/rich-content'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -71,8 +72,8 @@ export function LegalDocument({
   if (!success || !hasContent) {
     return (
       <PublicLayout>
-        <div className='mx-auto max-w-2xl py-12'>
-          <Card className='border-dashed'>
+        <PageTransition className='mx-auto max-w-2xl py-12'>
+          <Card className='bg-card/75 border-dashed shadow-sm backdrop-blur'>
             <CardHeader className='flex flex-row items-center gap-4'>
               <div className='bg-muted rounded-lg p-2'>
                 <FileWarning className='text-muted-foreground h-5 w-5' />
@@ -85,7 +86,7 @@ export function LegalDocument({
               </div>
             </CardHeader>
           </Card>
-        </div>
+        </PageTransition>
       </PublicLayout>
     )
   }
@@ -93,8 +94,8 @@ export function LegalDocument({
   if (isUrl) {
     return (
       <PublicLayout>
-        <div className='mx-auto max-w-2xl py-12'>
-          <Card>
+        <PageTransition className='mx-auto max-w-2xl py-12'>
+          <Card className='bg-card/75 shadow-sm backdrop-blur'>
             <CardHeader>
               <CardTitle>{title}</CardTitle>
             </CardHeader>
@@ -117,7 +118,7 @@ export function LegalDocument({
               </Button>
             </CardContent>
           </Card>
-        </div>
+        </PageTransition>
       </PublicLayout>
     )
   }
@@ -127,7 +128,7 @@ export function LegalDocument({
       {contentIsHtml ? (
         <RichContent mode='html' htmlVariant='isolated' content={rawContent} />
       ) : (
-        <div className='mx-auto max-w-4xl space-y-6 py-12'>
+        <PageTransition className='mx-auto max-w-4xl space-y-6 py-12 sm:py-16'>
           <div className='space-y-2'>
             <h1 className='text-3xl font-semibold tracking-tight'>{title}</h1>
           </div>
@@ -137,7 +138,7 @@ export function LegalDocument({
             content={rawContent}
             className='prose-neutral dark:prose-invert max-w-none'
           />
-        </div>
+        </PageTransition>
       )}
     </PublicLayout>
   )
