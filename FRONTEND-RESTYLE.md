@@ -35,15 +35,5 @@ Completed:
 - The focused `mobile-layout` usage-log regression test passed. Other selected component tests
   require the repository's browser test environment and fail before rendering because `window`
   and `localStorage` are unavailable in the default Bun runner.
-- `bun run lint` — still reports pre-existing repository errors (including `scripts/sync-i18n.mjs`,
-  `src/assets/*.tsx`, and other untouched legacy files); no lint errors were introduced in the
-  changed files.
-
-## Known repository issue
-
-The full `bun run lint` remains blocked by pre-existing errors in files outside this change:
-
-- `web/scripts/sync-i18n.mjs`
-- `web/src/assets/*.tsx`
-
-Those existing lint errors were not changed as part of this frontend restyle.
+- `bun run lint` — passed with zero errors after mechanical fixes across the frontend. The
+  command still reports 23 non-blocking style warnings.
