@@ -94,7 +94,7 @@ export function Playground() {
       </div>
 
       {/* Input area: center content and constrain to the same container width */}
-      <div className='mx-auto w-full max-w-4xl'>
+      <div className='mx-auto w-full max-w-3xl px-3 sm:px-4'>
         <PlaygroundInput
           config={config}
           disabled={isGenerating}

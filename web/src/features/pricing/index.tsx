@@ -161,49 +161,40 @@ export function Pricing() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      <div className='relative'>
-        <div
-          aria-hidden
-          className='pointer-events-none absolute inset-x-0 top-0 h-[600px] opacity-20 dark:opacity-[0.10]'
-          style={{
-            background: [
-              'radial-gradient(ellipse 60% 50% at 20% 20%, oklch(0.72 0.18 250 / 80%) 0%, transparent 70%)',
-              'radial-gradient(ellipse 50% 40% at 80% 15%, oklch(0.65 0.15 200 / 60%) 0%, transparent 70%)',
-              'radial-gradient(ellipse 40% 35% at 50% 70%, oklch(0.70 0.12 280 / 40%) 0%, transparent 70%)',
-            ].join(', '),
-            maskImage:
-              'linear-gradient(to bottom, black 40%, transparent 100%)',
-            WebkitMaskImage:
-              'linear-gradient(to bottom, black 40%, transparent 100%)',
-          }}
-        />
-        <PageTransition className='relative mx-auto w-full max-w-[1800px] px-3 pt-24 pb-10 sm:px-6 sm:pt-28 sm:pb-14 xl:px-8'>
-          <header className='mx-auto mb-7 max-w-3xl pt-2 text-center sm:mb-10'>
-            <h1 className='text-[clamp(2rem,5.5vw,3.5rem)] leading-[1.08] font-semibold tracking-[-0.04em]'>
+      <PageTransition className='mx-auto w-full max-w-[1800px] px-3 pt-20 pb-10 sm:px-6 sm:pt-24 sm:pb-14 xl:px-8'>
+        <header className='mb-7 flex flex-col gap-5 border-b border-border/70 pb-7 sm:mb-8 sm:flex-row sm:items-end sm:justify-between'>
+          <div className='min-w-0 max-w-2xl'>
+            <p className='text-muted-foreground mb-2 text-xs font-medium tracking-[0.18em] uppercase'>
+              {t('Model Square')}
+            </p>
+            <h1 className='text-[clamp(2rem,5vw,3.25rem)] leading-[1.05] font-semibold tracking-[-0.04em]'>
               {t('Model Square')}
             </h1>
-            <p className='text-muted-foreground/80 mt-3 text-sm sm:mt-4 sm:text-base'>
-              {t('This site currently has {{count}} models enabled', {
-                count: models?.length || 0,
-              })}
-            </p>
-            <p className='text-muted-foreground/60 mx-auto mt-2 max-w-2xl text-xs leading-relaxed sm:text-sm'>
+            <p className='text-muted-foreground mt-3 max-w-xl text-sm leading-6 sm:text-base'>
               {t(
                 'Discover curated AI models, compare pricing and capabilities, and choose the right model for every scenario.'
               )}
             </p>
-            <SearchBar
-              value={searchInput}
-              onChange={setSearchInput}
-              onClear={clearSearch}
-              placeholder={t(
-                'Search model name, provider, endpoint, or tag...'
-              )}
-              className='mx-auto mt-4 max-w-2xl sm:mt-6'
-            />
-          </header>
+          </div>
+          <div className='shrink-0 rounded-lg border border-border/70 bg-card px-4 py-3 sm:min-w-40'>
+            <div className='font-mono text-2xl font-semibold tabular-nums'>
+              {models?.length || 0}
+            </div>
+            <div className='text-muted-foreground mt-1 text-xs'>
+              {t('Models')}
+            </div>
+          </div>
+        </header>
 
-          <div className='grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]'>
+        <SearchBar
+          value={searchInput}
+          onChange={setSearchInput}
+          onClear={clearSearch}
+          placeholder={t('Search model name, provider, endpoint, or tag...')}
+          className='mb-5 max-w-2xl'
+        />
+
+        <div className='grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]'>
             <PricingSidebar
               quotaTypeFilter={quotaTypeFilter}
               endpointTypeFilter={endpointTypeFilter}
@@ -259,7 +250,7 @@ export function Pricing() {
 
               {renderPricingContent()}
             </main>
-          </div>
+        </div>
 
           {selectedModel && (
             <ModelDetailsDrawer
@@ -283,8 +274,7 @@ export function Pricing() {
               showRechargePrice={showRechargePrice}
             />
           )}
-        </PageTransition>
-      </div>
+      </PageTransition>
     </PublicLayout>
   )
 }

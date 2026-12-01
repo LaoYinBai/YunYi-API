@@ -33,7 +33,7 @@ export const Route = createFileRoute('/_authenticated/playground/')({
 
 function PlaygroundPage() {
   return (
-    <Main className='bg-muted/10 p-0'>
+    <Main className='bg-background p-0'>
       <Playground />
     </Main>
   )
