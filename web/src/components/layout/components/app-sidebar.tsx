@@ -52,11 +52,11 @@ export function AppSidebar() {
     <Sidebar
       collapsible={collapsible}
       variant={variant}
-      className='border-sidebar-border/70 bg-sidebar/95 shadow-[1px_0_0_0_color-mix(in_oklab,var(--sidebar-border),transparent_35%)] backdrop-blur-xl'
+      className='border-sidebar-border/70 bg-sidebar/90 shadow-none backdrop-blur-xl'
     >
       {view && <SidebarViewHeader view={view} />}
 
-      <SidebarContent className='px-2 py-3'>
+      <SidebarContent className='px-1.5 py-2'>
         <AnimatePresence mode='wait' initial={false}>
           <motion.div
             key={key}

@@ -47,16 +47,16 @@ export function Profile() {
   const quotaRemindThreshold = status?.quota_remind_threshold ?? 0
 
   return (
-    <Main>
-      <div className='min-h-0 flex-1 overflow-auto px-3 py-3 sm:px-4 sm:py-6'>
-        <div className='mx-auto w-full max-w-7xl rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:p-3'>
+    <Main className='bg-muted/20'>
+      <div className='min-h-0 flex-1 overflow-auto px-5 py-6 sm:px-8 sm:py-8'>
+        <div className='mx-auto w-full max-w-6xl'>
           <CardStaggerContainer className='flex w-full flex-col gap-4 sm:gap-6'>
             <CardStaggerItem>
               <ProfileHeader profile={profile} loading={loading} />
             </CardStaggerItem>
 
             <CardStaggerItem>
-              <div className='grid gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.46fr)] xl:items-start'>
+              <div className='grid gap-6 sm:gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.38fr)] xl:items-start'>
                 <div className='space-y-4 sm:space-y-6'>
                   <ProfileSettingsCard
                     profile={profile}

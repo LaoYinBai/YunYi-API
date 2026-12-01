@@ -330,7 +330,7 @@ export function Dashboard() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='space-y-3 rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:space-y-4 sm:p-3'>
+        <div className='mx-auto w-full max-w-6xl space-y-5 sm:space-y-6'>
           <div className='flex flex-wrap items-center justify-between gap-1.5 sm:gap-2'>
             {showSectionTabs ? (
               <Tabs value={activeSection} onValueChange={handleSectionChange}>

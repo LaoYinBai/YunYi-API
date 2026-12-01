@@ -142,7 +142,7 @@ export function Security() {
         {t('Security & Access')}
       </SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='mx-auto w-full max-w-7xl rounded-2xl border border-border/70 bg-card/30 p-2 shadow-xs sm:p-3'>
+        <div className='mx-auto w-full max-w-6xl'>
           {content}
         </div>
       </SectionPageLayout.Content>

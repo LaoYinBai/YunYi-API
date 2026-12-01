@@ -80,8 +80,8 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
 
   return (
     <PageFooterProvider container={footerContainer}>
-      <Main>
-        <div className='border-border/50 bg-background/80 shrink-0 border-b px-3 pt-4 pb-3 backdrop-blur-sm sm:px-6 sm:pt-6 sm:pb-4'>
+      <Main className='bg-muted/20'>
+        <div className='border-border/60 bg-background/92 shrink-0 border-b px-5 pt-6 pb-5 backdrop-blur-sm sm:px-8 sm:pt-8 sm:pb-6'>
           {breadcrumb != null && (
             <div className='mb-2 sm:mb-3'>{breadcrumb}</div>
           )}
@@ -93,7 +93,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
                   : 'min-w-0 flex-1'
               }
             >
-              <h2 className='truncate text-lg font-semibold tracking-tight sm:text-xl'>
+              <h2 className='truncate text-xl font-semibold tracking-tight sm:text-2xl'>
                 {title}
               </h2>
             </div>
@@ -108,8 +108,8 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
         <div
           className={
             props.fixedContent
-              ? 'min-h-0 flex-1 overflow-hidden px-3 py-4 sm:px-6 sm:py-5'
-              : 'min-h-0 flex-1 overflow-auto px-3 py-4 sm:px-6 sm:py-5'
+              ? 'min-h-0 flex-1 overflow-hidden px-5 py-6 sm:px-8 sm:py-8'
+              : 'min-h-0 flex-1 overflow-auto px-5 py-6 sm:px-8 sm:py-8'
           }
         >
           {content}
@@ -117,7 +117,7 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
 
         <div
           ref={setFooterContainer}
-          className='bg-background/80 border-border/50 shrink-0 border-t px-3 py-3 empty:hidden sm:px-6 sm:py-3.5'
+          className='bg-background/80 border-border/50 shrink-0 border-t px-5 py-3 empty:hidden sm:px-8 sm:py-3.5'
         />
       </Main>
     </PageFooterProvider>
