@@ -165,7 +165,7 @@ export function Pricing() {
         <header className='mb-7 flex flex-col gap-5 border-b border-border/70 pb-7 sm:mb-8 sm:flex-row sm:items-end sm:justify-between'>
           <div className='min-w-0 max-w-2xl'>
             <p className='text-muted-foreground mb-2 text-xs font-medium tracking-[0.18em] uppercase'>
-              {t('Model Square')}
+              {t('Models')}
             </p>
             <h1 className='text-[clamp(2rem,5vw,3.25rem)] leading-[1.05] font-semibold tracking-[-0.04em]'>
               {t('Model Square')}

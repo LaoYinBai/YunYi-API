@@ -45,7 +45,7 @@ export function RankingsHero(props: RankingsHeroProps) {
     <section className='space-y-5 border-b border-border/70 pb-5'>
       <div className='space-y-2'>
         <p className='text-muted-foreground text-xs font-medium tracking-[0.18em] uppercase'>
-          {t('Rankings')}
+          {t('Usage')}
         </p>
         <h1 className='text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.1] font-semibold tracking-tight'>
           {t('Rankings')}
