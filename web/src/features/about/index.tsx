@@ -36,7 +36,7 @@ function EmptyAboutState() {
 
   return (
     <PageTransition className='flex min-h-[60vh] items-center justify-center py-10 sm:py-16'>
-      <Card className='bg-card/75 w-full max-w-2xl border-dashed shadow-sm backdrop-blur'>
+        <Card className='bg-card/90 w-full max-w-2xl border-border/70 shadow-[0_24px_70px_-42px_var(--foreground)] backdrop-blur'>
         <CardHeader className='items-center text-center'>
           <div className='bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-xl border'>
             <Construction className='size-6' />

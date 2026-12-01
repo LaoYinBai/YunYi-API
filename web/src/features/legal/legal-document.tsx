@@ -73,7 +73,7 @@ export function LegalDocument({
     return (
       <PublicLayout>
         <PageTransition className='mx-auto max-w-2xl py-12'>
-          <Card className='bg-card/75 border-dashed shadow-sm backdrop-blur'>
+          <Card className='bg-card/90 border-border/70 shadow-sm backdrop-blur'>
             <CardHeader className='flex flex-row items-center gap-4'>
               <div className='bg-muted rounded-lg p-2'>
                 <FileWarning className='text-muted-foreground h-5 w-5' />
@@ -95,7 +95,7 @@ export function LegalDocument({
     return (
       <PublicLayout>
         <PageTransition className='mx-auto max-w-2xl py-12'>
-          <Card className='bg-card/75 shadow-sm backdrop-blur'>
+          <Card className='bg-card/90 border-border/70 shadow-sm backdrop-blur'>
             <CardHeader>
               <CardTitle>{title}</CardTitle>
             </CardHeader>

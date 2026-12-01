@@ -33,22 +33,33 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const { systemName, logo, loading } = useSystemConfig()
 
   return (
-    <div className='bg-muted/20 relative grid min-h-svh max-w-none overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(420px,560px)]'>
+    <div className='auth-shell bg-background relative grid min-h-svh max-w-none overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(420px,560px)]'>
       <div
         aria-hidden='true'
-        className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_10%,color-mix(in_oklab,var(--primary)_12%,transparent),transparent_38%),radial-gradient(circle_at_82%_90%,color-mix(in_oklab,var(--chart-2)_10%,transparent),transparent_34%)]'
+        className='pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_10%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent_36%),radial-gradient(circle_at_82%_90%,color-mix(in_oklab,var(--primary)_8%,transparent),transparent_38%)]'
       />
       <div
         aria-hidden='true'
-        className='border-border/60 bg-background relative hidden overflow-hidden border-r lg:block'
+        className='auth-showcase border-border/60 bg-muted/10 relative hidden overflow-hidden border-r lg:block'
       >
         <div className='absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--border)_55%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--border)_55%,transparent)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black,transparent_85%)] bg-[size:56px_56px] opacity-45 dark:opacity-20' />
         <div className='absolute inset-x-16 top-1/2 -translate-y-1/2'>
-          <div className='max-w-sm space-y-4'>
-            <div className='bg-primary h-1 w-12 rounded-full' />
-            <div className='border-border/70 bg-card/70 h-12 w-full rounded-xl border shadow-sm backdrop-blur' />
-            <div className='border-border/60 bg-card/50 h-24 w-4/5 rounded-xl border shadow-sm backdrop-blur' />
-            <div className='border-border/60 bg-card/50 h-10 w-2/3 rounded-xl border shadow-sm backdrop-blur' />
+          <div className='max-w-md space-y-7'>
+            <div className='bg-primary h-1 w-10 rounded-full' />
+            <h2 className='max-w-sm text-4xl leading-tight font-semibold tracking-tight'>
+              {t('One API for every model you need.')}
+            </h2>
+            <p className='text-muted-foreground max-w-sm text-base leading-relaxed'>
+              {t('Route, observe, and scale AI requests from one calm workspace.')}
+            </p>
+            <div className='flex items-center gap-3 text-xs font-medium'>
+              <span className='border-border/70 bg-card/70 rounded-full border px-3 py-1.5'>
+                {t('OpenAI compatible')}
+              </span>
+              <span className='border-border/70 bg-card/70 rounded-full border px-3 py-1.5'>
+                {t('Built for teams')}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -78,7 +89,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         <ThemeSwitch />
       </div>
       <div className='relative z-10 flex items-center justify-center px-4 pt-20 pb-8 sm:px-8 sm:pt-24 lg:px-12 lg:pt-16'>
-        <div className='border-border/70 bg-card/85 mx-auto flex w-full max-w-[480px] flex-col justify-center rounded-2xl border p-5 shadow-[0_24px_80px_-36px_color-mix(in_oklab,var(--foreground)_35%,transparent)] backdrop-blur-xl sm:p-8 lg:max-w-[520px]'>
+        <div className='border-border/70 bg-card/90 mx-auto flex w-full max-w-[480px] flex-col justify-center rounded-2xl border p-5 shadow-[0_24px_80px_-36px_color-mix(in_oklab,var(--foreground)_30%,transparent)] backdrop-blur-xl sm:p-8 lg:max-w-[520px]'>
           {children}
         </div>
       </div>

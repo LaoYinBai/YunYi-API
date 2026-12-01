@@ -34,10 +34,10 @@ type PublicLayoutProps = {
 
 export function PublicLayout(props: PublicLayoutProps) {
   return (
-    <div className='bg-background text-foreground relative isolate min-h-svh overflow-x-clip'>
+    <div className='public-shell bg-background text-foreground relative isolate min-h-svh overflow-x-clip'>
       <div
         aria-hidden='true'
-        className='pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent_72%)] dark:bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_72%)]'
+        className='public-shell-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem]'
       />
       <PublicHeader
         navContent={props.navContent}
@@ -51,7 +51,7 @@ export function PublicLayout(props: PublicLayoutProps) {
       />
 
       {props.showMainContainer !== false ? (
-        <main className='max-w-container-lg relative z-10 container px-4 py-8 pt-20 md:px-6 lg:py-10'>
+        <main className='public-main max-w-container-lg relative z-10 container px-4 pt-24 pb-10 md:px-6 lg:pt-28 lg:pb-14'>
           {props.children}
         </main>
       ) : (
