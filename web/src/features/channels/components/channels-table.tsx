@@ -233,7 +233,7 @@ export function ChannelsTable() {
 
   // Fetch channels data
   // eslint-disable-next-line @tanstack/query/exhaustive-deps
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: channelsQueryKeys.list({
       keyword: globalFilter,
       model: modelFilter,
@@ -320,6 +320,11 @@ export function ChannelsTable() {
 
   const totalCount = data?.data?.total || 0
   const typeCounts = data?.data?.type_counts
+  const hasActiveFilters =
+    shouldSearch ||
+    statusFilter.length > 0 ||
+    typeFilter.length > 0 ||
+    groupFilter.length > 0
 
   const [viewMode, setViewMode] = useDataTableViewMode({
     storageKey: CHANNELS_VIEW_MODE_STORAGE_KEY,
@@ -529,9 +534,17 @@ export function ChannelsTable() {
           columns={columns}
           isLoading={isLoading}
           isFetching={isFetching}
-          emptyTitle={t('No Channels Found')}
+          isError={isError}
+          errorTitle={t('Failed to load')}
+          errorDescription={t('Please try again later.')}
+          onRetry={() => void refetch()}
+          emptyTitle={t(
+            hasActiveFilters ? 'No results found' : 'No Channels Found'
+          )}
           emptyDescription={t(
-            'No channels available. Create your first channel to get started.'
+            hasActiveFilters
+              ? 'No records found. Try adjusting your filters.'
+              : 'No channels available. Create your first channel to get started.'
           )}
           skeletonKeyPrefix='channel-skeleton'
           enableCardView

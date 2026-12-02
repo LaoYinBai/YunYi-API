@@ -41,6 +41,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import * as React from 'react'
 
+import { ErrorState } from '@/components/error-state'
 import { PageFooterPortal } from '@/components/layout/components/page-footer'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -91,6 +92,16 @@ export type DataTablePageProps<TData> = {
    * Refetch / background loading — dims the table without removing rows.
    */
   isFetching?: boolean
+
+  /** Whether the initial data request failed. Existing rows remain visible during background errors. */
+  isError?: boolean
+
+  /** Error-state title and description shown when no rows are available. */
+  errorTitle?: string
+  errorDescription?: string
+
+  /** Retry callback for the error state. */
+  onRetry?: () => void
 
   /**
    * Empty-state title (used for both desktop {@link TableEmpty} and mobile fallback).
@@ -419,6 +430,18 @@ function renderMobile<TData>(
     return null
   }
 
+  if (props.isError && props.table.getRowModel().rows.length === 0) {
+    return (
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <ErrorState
+          title={props.errorTitle}
+          description={props.errorDescription}
+          onRetry={props.onRetry}
+        />
+      </div>
+    )
+  }
+
   const isFetchingOnly = props.isFetching && !props.isLoading
   const ownGetRowClassName = props.getRowClassName
   const mobileGetRowClassName =
@@ -498,6 +521,18 @@ function renderDesktop<TData>(
 ): React.ReactNode {
   if (showMobile) {
     return null
+  }
+
+  if (props.isError && props.table.getRowModel().rows.length === 0) {
+    return (
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <ErrorState
+          title={props.errorTitle}
+          description={props.errorDescription}
+          onRetry={props.onRetry}
+        />
+      </div>
+    )
   }
 
   const isFetchingOnly = props.isFetching && !props.isLoading
