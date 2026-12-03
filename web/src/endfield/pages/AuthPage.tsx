@@ -1,0 +1,601 @@
+import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+
+import { loginUser, registerUser, submitSetup, type SystemStatus } from '../api'
+import brandLogo from '../brand-logo.png'
+import { pick, tr, type Lang } from '../i18n'
+
+interface AuthPageProps {
+  mode: 'login' | 'register' | 'setup'
+  status: SystemStatus
+  lang: Lang
+  onSuccess: (nextPath: string) => Promise<void>
+  onNavigate: (path: string) => void
+}
+
+const PAGER_ITEMS = [
+  { code: '01', label: 'UNIFIED_PROTOCOL', value: '/v1/*' },
+  { code: '02', label: 'TOKEN_QUOTA', value: 'REALTIME_METERING' },
+  { code: '03', label: 'CHANNEL_ROUTING', value: 'AUTO_FAILOVER' },
+] as const
+
+export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPageProps) {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [email, setEmail] = useState('')
+  const [affCode, setAffCode] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('aff') || ''
+      : ''
+  )
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [pagerIdx, setPagerIdx] = useState(0)
+
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const turnstileBoxRef = useRef<HTMLDivElement>(null)
+  const turnstileWidgetIdRef = useRef<string | null>(null)
+
+  const turnstileEnabled =
+    mode !== 'setup' &&
+    Boolean(status.turnstile_check) &&
+    Boolean(status.turnstile_site_key)
+
+  useEffect(() => {
+    if (!turnstileEnabled || !status.turnstile_site_key) return
+    let cancelled = false
+
+    const renderWidget = () => {
+      if (cancelled || !turnstileBoxRef.current) return
+      const win = window as unknown as {
+        turnstile?: {
+          render: (
+            el: HTMLElement,
+            opts: { sitekey: string; callback: (token: string) => void; 'expired-callback': () => void }
+          ) => string
+          remove: (id: string) => void
+          reset: (id: string) => void
+        }
+      }
+      if (!win.turnstile) return
+      if (turnstileWidgetIdRef.current) {
+        try {
+          win.turnstile.remove(turnstileWidgetIdRef.current)
+        } catch {
+          // ignore
+        }
+      }
+      turnstileWidgetIdRef.current = win.turnstile.render(turnstileBoxRef.current, {
+        sitekey: status.turnstile_site_key!,
+        callback: (token: string) => setTurnstileToken(token),
+        'expired-callback': () => setTurnstileToken(''),
+      })
+    }
+
+    const existing = document.getElementById('cf-turnstile-script') as HTMLScriptElement | null
+    if (existing) {
+      renderWidget()
+    } else {
+      const script = document.createElement('script')
+      script.id = 'cf-turnstile-script'
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      script.async = true
+      script.defer = true
+      script.onload = renderWidget
+      document.head.appendChild(script)
+    }
+
+    return () => {
+      cancelled = true
+      const win = window as unknown as { turnstile?: { remove: (id: string) => void } }
+      if (turnstileWidgetIdRef.current && win.turnstile) {
+        try {
+          win.turnstile.remove(turnstileWidgetIdRef.current)
+        } catch {
+          // ignore
+        }
+        turnstileWidgetIdRef.current = null
+      }
+    }
+  }, [turnstileEnabled, status.turnstile_site_key, mode])
+
+  const systemName =
+    status.system_name && status.system_name !== 'New API'
+      ? status.system_name
+      : '云驿 · YUNYI API'
+
+  // Auto-cycle bottom-left protocol pager every 4s
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setPagerIdx((i) => (i + 1) % PAGER_ITEMS.length)
+    }, 4000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  // 60fps Endfield orbital precision dial + scanline sweep canvas
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    let raf = 0
+    let mx = 0.5
+    let my = 0.5
+    let cx = 0.5
+    let cy = 0.5
+
+    const onMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) {
+        mx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+        my = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+      }
+    }
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const w = canvas.clientWidth
+      const h = canvas.clientHeight
+      if (w > 0 && h > 0) {
+        canvas.width = Math.floor(w * dpr)
+        canvas.height = Math.floor(h * dpr)
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      }
+    }
+
+    resize()
+    window.addEventListener('resize', resize)
+    window.addEventListener('pointermove', onMove, { passive: true })
+
+    const start = performance.now()
+    const draw = (now: number) => {
+      const t = (now - start) / 1000
+      const w = canvas.clientWidth
+      const h = canvas.clientHeight
+      if (w === 0 || h === 0) {
+        raf = requestAnimationFrame(draw)
+        return
+      }
+
+      cx += (mx - cx) * 0.06
+      cy += (my - cy) * 0.06
+
+      ctx.clearRect(0, 0, w, h)
+
+      // Orbital center offset slightly right/up with gentle pointer parallax
+      const ox = w * 0.62 + (cx - 0.5) * -28
+      const oy = h * 0.44 + (cy - 0.5) * -22
+      const baseR = Math.min(w, h) * 0.38
+
+      // 1. Outer dashed ring (slow CW)
+      ctx.save()
+      ctx.translate(ox, oy)
+      ctx.rotate(t * 0.06)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
+      ctx.lineWidth = 1
+      ctx.setLineDash([4, 8])
+      ctx.beginPath()
+      ctx.arc(0, 0, baseR * 1.15, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+
+      // 2. Precision tick ring (CCW)
+      ctx.save()
+      ctx.translate(ox, oy)
+      ctx.rotate(-t * 0.09)
+      for (let i = 0; i < 72; i++) {
+        const angle = (i / 72) * Math.PI * 2
+        const major = i % 6 === 0
+        const r1 = baseR * (major ? 0.88 : 0.93)
+        const r2 = baseR * 0.97
+        ctx.strokeStyle = major
+          ? 'rgba(255, 250, 0, 0.38)'
+          : 'rgba(255, 255, 255, 0.14)'
+        ctx.lineWidth = major ? 1.5 : 1
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(angle) * r1, Math.sin(angle) * r1)
+        ctx.lineTo(Math.cos(angle) * r2, Math.sin(angle) * r2)
+        ctx.stroke()
+      }
+      ctx.restore()
+
+      // 3. Inner arc + rotating vernier sweep
+      ctx.save()
+      ctx.translate(ox, oy)
+      ctx.rotate(t * 0.24)
+      ctx.strokeStyle = 'rgba(255, 250, 0, 0.45)'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.arc(0, 0, baseR * 0.62, -0.4, 0.9)
+      ctx.stroke()
+
+      ctx.strokeStyle = 'rgba(0, 255, 162, 0.28)'
+      ctx.beginPath()
+      ctx.arc(0, 0, baseR * 0.62, Math.PI - 0.3, Math.PI + 0.6)
+      ctx.stroke()
+
+      // Sweep ray
+      const grad = ctx.createLinearGradient(0, 0, baseR * 0.95, 0)
+      grad.addColorStop(0, 'rgba(255, 250, 0, 0.22)')
+      grad.addColorStop(1, 'rgba(255, 250, 0, 0)')
+      ctx.strokeStyle = grad
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(baseR * 0.95, 0)
+      ctx.stroke()
+      ctx.restore()
+
+      // 4. Center crosshair
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(ox - 12, oy)
+      ctx.lineTo(ox + 12, oy)
+      ctx.moveTo(ox, oy - 12)
+      ctx.lineTo(ox, oy + 12)
+      ctx.stroke()
+
+      // 5. Horizontal scanline wave looping top-to-bottom
+      const scanY = ((t * 46) % (h + 80)) - 40
+      const scanGrad = ctx.createLinearGradient(0, scanY - 30, 0, scanY + 2)
+      scanGrad.addColorStop(0, 'rgba(255, 250, 0, 0)')
+      scanGrad.addColorStop(1, 'rgba(255, 250, 0, 0.08)')
+      ctx.fillStyle = scanGrad
+      ctx.fillRect(0, scanY - 30, w, 32)
+      ctx.fillStyle = 'rgba(255, 250, 0, 0.22)'
+      ctx.fillRect(0, scanY, w, 1)
+
+      raf = requestAnimationFrame(draw)
+    }
+
+    raf = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', resize)
+      window.removeEventListener('pointermove', onMove)
+    }
+  }, [])
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+
+    if (!username.trim() || !password) {
+      setError(pick(lang, '请输入用户名和密码', 'Please enter username and password'))
+      return
+    }
+    if ((mode === 'register' || mode === 'setup') && password !== confirmPassword) {
+      setError(pick(lang, '两次输入的密码不一致', 'Passwords do not match'))
+      return
+    }
+    if (turnstileEnabled && !turnstileToken) {
+      setError(pick(lang, '请先完成人机安全验证', 'Please complete the security check'))
+      return
+    }
+
+    setLoading(true)
+    try {
+      if (mode === 'setup') {
+        const res = await submitSetup({
+          username: username.trim(),
+          password,
+          confirmPassword,
+        })
+        if (!res?.success) {
+          setError(res?.message || pick(lang, '初始化失败', 'Setup failed'))
+          return
+        }
+        setNotice(
+          pick(lang, '系统初始化完成，正在跳转登录...', 'Setup complete, redirecting to sign in...')
+        )
+        window.setTimeout(() => onNavigate('/sign-in'), 800)
+        return
+      }
+
+      if (mode === 'register') {
+        const res = await registerUser(
+          username.trim(),
+          password,
+          email.trim(),
+          affCode.trim(),
+          turnstileToken
+        )
+        if (!res?.success) {
+          setError(res?.message || pick(lang, '注册失败', 'Registration failed'))
+          return
+        }
+        setNotice(pick(lang, '注册成功，正在自动登录...', 'Registered, signing in...'))
+        const loginRes = await loginUser(username.trim(), password, turnstileToken)
+        if (loginRes?.success) {
+          await onSuccess('/dashboard')
+        } else {
+          onNavigate('/sign-in')
+        }
+        return
+      }
+
+      const res = await loginUser(username.trim(), password, turnstileToken)
+      if (!res?.success) {
+        setError(res?.message || pick(lang, '用户名或密码错误', 'Invalid username or password'))
+        return
+      }
+      await onSuccess('/dashboard')
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })
+          ?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        pick(lang, '请求失败，请检查网络连接', 'Request failed, check network connection')
+      setError(msg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const titleMap = {
+    login: tr(lang, 'authLogin'),
+    register: tr(lang, 'authRegister'),
+    setup: tr(lang, 'authSetup'),
+  }
+
+  const eyebrowMap = {
+    login: '// AUTH · SIGN_IN',
+    register: '// AUTH · REGISTER',
+    setup: '// AUTH · SETUP',
+  }
+
+  const activePager = PAGER_ITEMS[pagerIdx]
+
+  return (
+    <div className='grid min-h-[calc(100vh-52px)] grid-cols-1 lg:grid-cols-12'>
+      {/* Left Endfield Orbital Canvas Showcase */}
+      <div className='relative hidden flex-col justify-between overflow-hidden border-r border-white/10 bg-[#121317] p-10 text-[#ededed] lg:col-span-6 lg:flex xl:p-12'>
+        {/* 60fps Orbital Dial + Scanline Canvas */}
+        <canvas
+          ref={canvasRef}
+          aria-hidden='true'
+          className='pointer-events-none absolute inset-0 h-full w-full'
+        />
+
+        {/* Giant Marquee Ghost Typography */}
+        <div
+          aria-hidden='true'
+          className='pointer-events-none absolute inset-x-0 top-20 overflow-hidden select-none opacity-[0.06]'
+        >
+          <div className='ef-marquee-track ef-mono text-[6.5rem] leading-none font-black tracking-tighter text-transparent'>
+            <span className='pr-16' style={{ WebkitTextStroke: '1.5px #ffffff' }}>
+              {'YUNYI // RELAY_POST · UNIFIED_GATEWAY //'}
+            </span>
+            <span className='pr-16' style={{ WebkitTextStroke: '1.5px #ffffff' }}>
+              {'YUNYI // RELAY_POST · UNIFIED_GATEWAY //'}
+            </span>
+          </div>
+        </div>
+
+        {/* Top Status Line */}
+        <div className='relative z-10 flex items-center justify-between border-b border-white/10 pb-4'>
+          <span className='ef-mono text-xs tracking-widest text-[#a3a3a3] uppercase'>
+            {`// ${systemName.toUpperCase()}`}
+          </span>
+          <span className='ef-mono flex items-center gap-2 text-xs text-[#00ffa2]'>
+            <span className='inline-block size-2 bg-[#00ffa2]' />
+            NODE_ONLINE
+          </span>
+        </div>
+
+        {/* Center Facility Title */}
+        <div className='relative z-10 my-auto max-w-lg space-y-5'>
+          <div className='flex items-center gap-3'>
+            <img
+              src={brandLogo}
+              alt='YUNYI API'
+              className='size-14 shrink-0 object-contain'
+            />
+            <div className='h-1.5 w-12 bg-[#fffa00]' />
+          </div>
+          <h2 className='ef-mono text-4xl leading-tight font-extrabold tracking-tight text-white xl:text-5xl'>
+            YUNYI API
+          </h2>
+          <p className='text-base leading-relaxed text-[#a3a3a3]'>
+            {tr(lang, 'authSub')}
+          </p>
+        </div>
+
+        {/* Bottom-Left Endfield Pager */}
+        <div className='relative z-10 flex items-center justify-between gap-4 border border-white/10 bg-[#0d0e11]/90 px-4 py-3'>
+          <div className='min-w-0 flex-1'>
+            <div className='ef-mono flex items-center gap-2.5 text-xs'>
+              <span className='font-bold text-[#fffa00]'>{activePager.code} / 03</span>
+              <span className='text-[#525252]'>·</span>
+              <span className='truncate font-semibold text-white'>{activePager.label}</span>
+              <span className='text-[#525252]'>·</span>
+              <span className='truncate text-[#a3a3a3]'>{activePager.value}</span>
+            </div>
+            <div className='mt-2 h-0.5 w-full bg-white/10'>
+              <div key={pagerIdx} className='ef-pager-bar h-full w-full bg-[#fffa00]' />
+            </div>
+          </div>
+          <div className='flex shrink-0 items-center gap-1'>
+            <button
+              type='button'
+              aria-label='Previous'
+              onClick={() =>
+                setPagerIdx((i) => (i - 1 + PAGER_ITEMS.length) % PAGER_ITEMS.length)
+              }
+              className='flex size-7 items-center justify-center border border-white/15 bg-white/5 text-[#a3a3a3] hover:text-white'
+            >
+              <ChevronLeft className='size-3.5' />
+            </button>
+            <button
+              type='button'
+              aria-label='Next'
+              onClick={() => setPagerIdx((i) => (i + 1) % PAGER_ITEMS.length)}
+              className='flex size-7 items-center justify-center border border-white/15 bg-white/5 text-[#a3a3a3] hover:text-white'
+            >
+              <ChevronRight className='size-3.5' />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Auth Panel */}
+      <div className='relative z-10 flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-6'>
+        <div className='ef-cut-panel ef-panel ef-assemble w-full max-w-[440px] shadow-xl'>
+          <div className='h-1 w-full bg-[var(--ef-signal)]' />
+          <div className='flex items-center justify-between border-b border-[var(--ef-rule)] px-6 py-3'>
+            <span className='ef-eyebrow text-[var(--ef-ink)]'>{eyebrowMap[mode]}</span>
+            <button
+              type='button'
+              onClick={() => onNavigate('/')}
+              className='ef-mono inline-flex items-center gap-1 text-xs text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+            >
+              <ArrowLeft className='size-3.5' />
+              <span>{tr(lang, 'backHome')}</span>
+            </button>
+          </div>
+
+          <div className='p-7 sm:p-8'>
+            <h1 className='text-2xl font-extrabold tracking-tight'>{titleMap[mode]}</h1>
+
+            {error && (
+              <div className='mt-4 flex items-start gap-2 border border-[var(--ef-red)] bg-[var(--ef-red)]/10 p-3 text-xs text-[var(--ef-red)]'>
+                <AlertCircle className='mt-0.5 size-4 shrink-0' />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {notice && (
+              <div className='mt-4 flex items-start gap-2 border border-[var(--ef-green)] bg-[var(--ef-green)]/10 p-3 text-xs text-[var(--ef-green)]'>
+                <ShieldCheck className='mt-0.5 size-4 shrink-0' />
+                <span>{notice}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className='mt-6 space-y-4'>
+              <div>
+                <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'username')}</label>
+                <input
+                  type='text'
+                  className='ef-input ef-mono'
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={tr(lang, 'username')}
+                  autoComplete='username'
+                />
+              </div>
+
+              {mode === 'register' && (
+                <div>
+                  <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'emailOpt')}</label>
+                  <input
+                    type='email'
+                    className='ef-input ef-mono'
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder='name@example.com'
+                    autoComplete='email'
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'password')}</label>
+                <input
+                  type='password'
+                  className='ef-input ef-mono'
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={tr(lang, 'password')}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                />
+              </div>
+
+              {(mode === 'register' || mode === 'setup') && (
+                <div>
+                  <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'confirmPassword')}</label>
+                  <input
+                    type='password'
+                    className='ef-input ef-mono'
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder={tr(lang, 'confirmPassword')}
+                    autoComplete='new-password'
+                  />
+                </div>
+              )}
+
+              {mode === 'register' && (
+                <div>
+                  <label className='ef-eyebrow mb-1.5 block'>
+                    {pick(lang, '邀请码（可选）', 'Invite Code (Optional)')}
+                  </label>
+                  <input
+                    type='text'
+                    className='ef-input ef-mono'
+                    value={affCode}
+                    onChange={(e) => setAffCode(e.target.value)}
+                    placeholder={pick(lang, '如有邀请码可填写', 'Optional referral code')}
+                  />
+                </div>
+              )}
+
+              {turnstileEnabled && (
+                <div className='pt-1'>
+                  <div ref={turnstileBoxRef} />
+                </div>
+              )}
+
+              <button
+                type='submit'
+                disabled={loading}
+                className='ef-btn-signal ef-cut-btn mt-2 h-11 w-full text-sm tracking-wider uppercase'
+              >
+                {loading
+                  ? tr(lang, 'processing')
+                  : mode === 'setup'
+                    ? tr(lang, 'setupBtn')
+                    : mode === 'register'
+                      ? tr(lang, 'registerBtn')
+                      : tr(lang, 'signIn')}
+              </button>
+            </form>
+
+            {mode !== 'setup' && (
+              <div className='mt-6 border-t border-[var(--ef-rule)] pt-4 text-center text-xs text-[var(--ef-ink-2)]'>
+                {mode === 'login' ? (
+                  <>
+                    {tr(lang, 'noAccount')}{' '}
+                    <button
+                      type='button'
+                      onClick={() => onNavigate('/sign-up')}
+                      className='font-bold text-[var(--ef-ink)] underline underline-offset-4'
+                    >
+                      {tr(lang, 'registerNow')}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {tr(lang, 'hasAccount')}{' '}
+                    <button
+                      type='button'
+                      onClick={() => onNavigate('/sign-in')}
+                      className='font-bold text-[var(--ef-ink)] underline underline-offset-4'
+                    >
+                      {tr(lang, 'backLogin')}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

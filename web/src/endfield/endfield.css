@@ -1,0 +1,300 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/public-sans';
+
+:root,
+html.light {
+  --ef-paper: #f4f4f2;
+  --ef-panel: #ffffff;
+  --ef-panel-muted: #ecece8;
+  --ef-ink: #161616;
+  --ef-ink-2: #5c5c5c;
+  --ef-ink-3: #8c8c88;
+  --ef-rule: #d6d6d2;
+  --ef-rule-strong: #161616;
+  --ef-chip: #e4e4e0;
+  --ef-signal: #fffa00;
+  --ef-on-signal: #161616;
+  --ef-signal-ink: #161616;
+  --ef-cmd: #161616;
+  --ef-cmd-text: #ededed;
+  --ef-blue: #0284c7;
+  --ef-green: #0d9468;
+  --ef-orange: #ea580c;
+  --ef-red: #b3261e;
+  color-scheme: light;
+}
+
+html.dark {
+  --ef-paper: #111215;
+  --ef-panel: #1a1c21;
+  --ef-panel-muted: #23262e;
+  --ef-ink: #ededed;
+  --ef-ink-2: #a3a3a3;
+  --ef-ink-3: #737373;
+  --ef-rule: #343844;
+  --ef-rule-strong: #ededed;
+  --ef-chip: #282c36;
+  --ef-signal: #fffa00;
+  --ef-on-signal: #161616;
+  --ef-signal-ink: #161616;
+  --ef-cmd: #0d0e11;
+  --ef-cmd-text: #ededed;
+  --ef-blue: #38bdf8;
+  --ef-green: #00ffa2;
+  --ef-orange: #fb923c;
+  --ef-red: #ff6b6b;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--ef-rule);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--ef-paper);
+  color: var(--ef-ink);
+  font-family: 'Public Sans Variable', 'Public Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--ef-signal);
+  color: var(--ef-on-signal);
+}
+
+.ef-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ef-eyebrow {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ef-ink-2);
+}
+
+.ef-cut-sm {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+
+.ef-cut-btn {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+}
+
+.ef-cut-panel {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+}
+
+.ef-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--ef-ink) 12%, transparent) 5px 6.5px
+  );
+}
+
+.ef-grid-bg {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--ef-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--ef-ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.ef-btn-signal {
+  background-color: var(--ef-signal);
+  color: var(--ef-on-signal);
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: transform 100ms cubic-bezier(0.7, 0, 0.2, 1), filter 120ms ease;
+}
+
+.ef-btn-signal:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.ef-btn-signal:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ef-btn-signal:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ef-btn-ink {
+  background-color: var(--ef-ink);
+  color: var(--ef-paper);
+  font-weight: 600;
+  border: 1px solid var(--ef-ink);
+  cursor: pointer;
+  transition: opacity 120ms ease, transform 100ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.ef-btn-ink:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.ef-btn-outline {
+  background-color: var(--ef-panel);
+  color: var(--ef-ink);
+  border: 1px solid var(--ef-rule);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.ef-btn-outline:hover:not(:disabled) {
+  border-color: var(--ef-ink);
+  background-color: var(--ef-panel-muted);
+}
+
+.ef-panel {
+  background-color: var(--ef-panel);
+  border: 1px solid var(--ef-rule);
+}
+
+@layer components {
+  .ef-input {
+    width: 100%;
+    background-color: var(--ef-panel);
+    color: var(--ef-ink);
+    border: 1px solid var(--ef-rule);
+    padding: 9px 12px;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 120ms ease;
+  }
+
+  .ef-input:focus {
+    border-color: var(--ef-ink);
+  }
+}
+
+.ef-corner-box {
+  position: relative;
+}
+
+.ef-corner-box::before,
+.ef-corner-box::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.ef-corner-box::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--ef-ink);
+  border-left: 2px solid var(--ef-ink);
+}
+
+.ef-corner-box::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--ef-ink);
+  border-right: 2px solid var(--ef-ink);
+}
+
+/* Endfield mechanical motion system */
+@keyframes ef-assemble {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ef-wipe-in {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes ef-drive {
+  from {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  to {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+
+.ef-assemble {
+  animation: ef-assemble 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.ef-wipe-in {
+  animation: ef-wipe-in 260ms cubic-bezier(0.7, 0, 0.2, 1) backwards;
+}
+
+.ef-drive {
+  animation: ef-drive 480ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@keyframes ef-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ef-pager-fill {
+  from {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  to {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+
+.ef-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: ef-marquee 38s linear infinite;
+}
+
+.ef-pager-bar {
+  animation: ef-pager-fill 4s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ef-assemble,
+  .ef-wipe-in,
+  .ef-drive,
+  .ef-marquee-track,
+  .ef-pager-bar {
+    animation: none !important;
+  }
+}

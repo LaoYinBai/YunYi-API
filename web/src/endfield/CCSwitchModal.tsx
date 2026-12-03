@@ -1,0 +1,543 @@
+import { Check, Copy, ExternalLink, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import {
+  revealTokenKey,
+  updateToken,
+  type SystemStatus,
+  type TokenItem,
+} from './api'
+import { pick, type Lang } from './i18n'
+
+type CCSwitchApp = 'claude' | 'codex' | 'gemini' | 'opencode' | 'openclaw'
+
+interface AppPreset {
+  id: CCSwitchApp
+  label: string
+  apiFormat: 'anthropic' | 'openai_responses' | 'gemini_native' | 'openai_chat'
+  includeV1: boolean
+  hintZh: string
+  hintEn: string
+}
+
+const APP_PRESETS: AppPreset[] = [
+  {
+    id: 'claude',
+    label: 'Claude Code',
+    apiFormat: 'anthropic',
+    includeV1: false,
+    hintZh: 'Anthropic Messages 协议（端点不带 /v1）',
+    hintEn: 'Anthropic Messages format (root origin without /v1)',
+  },
+  {
+    id: 'codex',
+    label: 'Codex',
+    apiFormat: 'openai_responses',
+    includeV1: true,
+    hintZh: 'OpenAI Responses 协议（端点含 /v1）',
+    hintEn: 'OpenAI Responses format (endpoint with /v1)',
+  },
+  {
+    id: 'gemini',
+    label: 'Gemini CLI',
+    apiFormat: 'gemini_native',
+    includeV1: false,
+    hintZh: 'Gemini 原生协议（端点不带 /v1）',
+    hintEn: 'Gemini native format (root origin without /v1)',
+  },
+  {
+    id: 'opencode',
+    label: 'OpenCode',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'openclaw',
+    label: 'OpenClaw',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+]
+
+function encodeBase64Utf8(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let binary = ''
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b)
+  })
+  return btoa(binary)
+}
+
+function buildUsageScript(quotaPerUnit: number): string {
+  const ratio = Math.max(1, Math.round(quotaPerUnit || 500000))
+  return `({
+  request: {
+    url: "{{baseUrl}}".replace(/\\/+$/, "").replace(/\\/v1$/, "") + "/api/usage/token/",
+    method: "GET",
+    headers: {
+      "Authorization": "Bearer {{apiKey}}"
+    }
+  },
+  extractor: function (res) {
+    var d = res && res.data;
+    if (!d) {
+      return { isValid: false, invalidMessage: (res && res.message) || "Query failed" };
+    }
+    var r = ${ratio};
+    var uq = d.user_quota;
+    var rd = function (v) { return Math.round(v * 10000) / 10000; };
+    if (d.unlimited_quota) {
+      if (uq && typeof uq.total_available === "number") {
+        var rem = rd(uq.total_available / r);
+        var used = rd((uq.total_used || 0) / r);
+        return {
+          isValid: true,
+          planName: d.name || "Account Balance",
+          remaining: rem,
+          used: used,
+          total: rd(rem + used),
+          unit: "USD",
+          extra: "Account quota"
+        };
+      }
+      return {
+        isValid: true,
+        planName: d.name || "Unlimited",
+        used: rd((d.total_used || 0) / r),
+        unit: "USD",
+        extra: "Unlimited token"
+      };
+    }
+    var tRem = rd((d.total_available || 0) / r);
+    var tUsed = rd((d.total_used || 0) / r);
+    var out = {
+      isValid: true,
+      planName: d.name || "Token Quota",
+      remaining: tRem,
+      used: tUsed,
+      total: rd(tRem + tUsed),
+      unit: "USD"
+    };
+    if (uq && typeof uq.total_available === "number") {
+      out.extra = "Acct: $" + (uq.total_available / r).toFixed(2);
+    }
+    return out;
+  }
+})`
+}
+
+interface CCSwitchModalProps {
+  open: boolean
+  token: TokenItem | null
+  revealedKey?: string
+  status: SystemStatus
+  availableModels: string[]
+  lang: Lang
+  onClose: () => void
+  onTokenUpdated: () => Promise<void>
+}
+
+export function CCSwitchModal({
+  open,
+  token,
+  revealedKey,
+  status,
+  availableModels,
+  lang,
+  onClose,
+  onTokenUpdated,
+}: CCSwitchModalProps) {
+  const [app, setApp] = useState<CCSwitchApp>('claude')
+  const [providerName, setProviderName] = useState('')
+  const [model, setModel] = useState('')
+  const [haikuModel, setHaikuModel] = useState('')
+  const [sonnetModel, setSonnetModel] = useState('')
+  const [opusModel, setOpusModel] = useState('')
+  const [syncBalance, setSyncBalance] = useState(true)
+  const [enableUserQuotaOnToken, setEnableUserQuotaOnToken] = useState(true)
+  const [autoInterval, setAutoInterval] = useState('10')
+  const [busy, setBusy] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
+  const [err, setErr] = useState('')
+
+  const siteName =
+    status.system_name && status.system_name !== 'New API'
+      ? status.system_name
+      : 'YunYi API'
+  const rawOrigin = (status.server_address || window.location.origin).replace(/\/+$/, '')
+  const quotaPerUnit = status.quota_per_unit || 500000
+
+  useEffect(() => {
+    if (!open || !token) return
+    setErr('')
+    setCopiedLink(false)
+    setApp('claude')
+    setProviderName(`${token.name} · ${siteName}`)
+    setModel('')
+    setHaikuModel('')
+    setSonnetModel('')
+    setOpusModel('')
+    setSyncBalance(true)
+    setEnableUserQuotaOnToken(true)
+    setAutoInterval('10')
+  }, [open, token, siteName])
+
+  if (!open || !token || typeof document === 'undefined') return null
+
+  const preset = APP_PRESETS.find((p) => p.id === app) || APP_PRESETS[0]
+  const endpoint = preset.includeV1 ? `${rawOrigin}/v1` : rawOrigin
+
+  const isNonHttpsNonLocal = (() => {
+    try {
+      const u = new URL(rawOrigin)
+      const isLocal =
+        u.hostname === 'localhost' ||
+        u.hostname === '127.0.0.1' ||
+        u.hostname === '::1'
+      return u.protocol !== 'https:' && !isLocal
+    } catch {
+      return false
+    }
+  })()
+
+  const buildDeepLink = async (): Promise<string | null> => {
+    setErr('')
+    if (syncBalance && token.allow_user_quota_query === false && enableUserQuotaOnToken) {
+      const upd = await updateToken(
+        {
+          id: token.id,
+          name: token.name,
+          expired_time: token.expired_time,
+          remain_quota: token.remain_quota,
+          unlimited_quota: token.unlimited_quota,
+          model_limits_enabled: token.model_limits_enabled,
+          model_limits: token.model_limits,
+          allow_ips: token.allow_ips,
+          group: token.group,
+          allow_user_quota_query: true,
+        },
+        false
+      )
+      if (!upd?.success) {
+        setErr(
+          upd?.message ||
+            pick(lang, '开启密钥账户余额查询权限失败', 'Failed to enable account quota query')
+        )
+        return null
+      }
+      await onTokenUpdated()
+    }
+
+    let key = revealedKey || token.key
+    if (!key || key.includes('***')) {
+      const fetched = await revealTokenKey(token.id)
+      if (fetched) key = fetched
+    }
+    if (!key || key.includes('***')) {
+      setErr(pick(lang, '未能读取完整密钥，请重试', 'Could not reveal full API key'))
+      return null
+    }
+    const fullKey = key.startsWith('sk-') ? key : `sk-${key}`
+
+    const params = new URLSearchParams()
+    params.set('resource', 'provider')
+    params.set('app', app)
+    params.set('name', providerName.trim() || `${token.name} · ${siteName}`)
+    params.set('endpoint', endpoint)
+    params.set('apiKey', fullKey)
+    params.set('apiFormat', preset.apiFormat)
+    params.set('homepage', rawOrigin)
+    if (rawOrigin.startsWith('https://') && !isNonHttpsNonLocal) {
+      params.set('iconUrl', `${rawOrigin}/logo.png`)
+    }
+    if (model.trim()) params.set('model', model.trim())
+    if (app === 'claude') {
+      if (haikuModel.trim()) params.set('haikuModel', haikuModel.trim())
+      if (sonnetModel.trim()) params.set('sonnetModel', sonnetModel.trim())
+      if (opusModel.trim()) params.set('opusModel', opusModel.trim())
+    }
+    if (syncBalance) {
+      params.set('usageScript', encodeBase64Utf8(buildUsageScript(quotaPerUnit)))
+      params.set('usageEnabled', 'true')
+      if (Number(autoInterval) > 0) {
+        params.set('usageAutoInterval', autoInterval)
+      }
+    }
+    return `ccswitch://v1/import?${params.toString()}`
+  }
+
+  const handleLaunch = async () => {
+    setBusy(true)
+    try {
+      const link = await buildDeepLink()
+      if (!link) return
+      window.location.href = link
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCopyLink = async () => {
+    setBusy(true)
+    try {
+      const link = await buildDeepLink()
+      if (!link) return
+      await navigator.clipboard?.writeText(link)
+      setCopiedLink(true)
+      window.setTimeout(() => setCopiedLink(false), 1800)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return createPortal(
+    <div className='fixed inset-0 z-[105] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs'>
+      <div className='ef-cut-panel ef-panel ef-assemble max-h-[90vh] w-full max-w-xl overflow-y-auto border border-[var(--ef-rule)] shadow-2xl'>
+        <div className='h-1 w-full bg-[var(--ef-signal)]' />
+
+        <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-6 py-3.5'>
+          <div>
+            <div className='ef-eyebrow'>{'// CC_SWITCH · ONE_CLICK_IMPORT'}</div>
+            <h2 className='mt-0.5 text-lg font-extrabold tracking-tight'>
+              {pick(lang, '一键接入 CC Switch', 'Import to CC Switch')}
+            </h2>
+          </div>
+          <button
+            type='button'
+            aria-label='Close'
+            onClick={onClose}
+            className='flex size-8 items-center justify-center border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+          >
+            <X className='size-4' />
+          </button>
+        </div>
+
+        <div className='space-y-4 p-6 text-xs'>
+          {err && (
+            <div className='border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-[var(--ef-red)]'>
+              {err}
+            </div>
+          )}
+
+          {/* Client Picker */}
+          <div>
+            <div className='ef-eyebrow mb-2'>
+              {pick(lang, 'TARGET_CLIENT // 选择目标客户端', 'TARGET CLIENT')}
+            </div>
+            <div className='flex flex-wrap gap-1.5'>
+              {APP_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type='button'
+                  onClick={() => setApp(p.id)}
+                  className={`ef-mono px-3 py-1.5 text-xs font-bold transition-colors ${
+                    app === p.id
+                      ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                      : 'border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <div className='mt-1.5 text-[11px] text-[var(--ef-ink-2)]'>
+              {lang === 'zh' ? preset.hintZh : preset.hintEn} ·{' '}
+              <span className='ef-mono'>{endpoint}</span>
+            </div>
+          </div>
+
+          <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+            <div>
+              <label className='ef-eyebrow mb-1 block'>
+                {pick(lang, '供应商卡片名称', 'PROVIDER NAME')}
+              </label>
+              <input
+                className='ef-input'
+                value={providerName}
+                onChange={(e) => setProviderName(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className='ef-eyebrow mb-1 block'>
+                {pick(lang, '默认模型（原生模型可留空）', 'DEFAULT MODEL (OPTIONAL)')}
+              </label>
+              <input
+                className='ef-input ef-mono'
+                list='ef-ccswitch-models'
+                placeholder={
+                  app === 'claude'
+                    ? pick(lang, '原生 Claude 留空即可', 'Leave blank for native Claude')
+                    : 'gpt-5-codex / deepseek-chat'
+                }
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+              />
+              <datalist id='ef-ccswitch-models'>
+                {availableModels.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </div>
+          </div>
+
+          {app === 'claude' && (
+            <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/40 p-3.5'>
+              <div className='ef-eyebrow mb-2 text-[10px]'>
+                {pick(
+                  lang,
+                  'CLAUDE_MODEL_MAP // 模型别名映射（仅非原生模型如 DeepSeek/Kimi 需填写）',
+                  'CLAUDE MODEL ALIASES (OPTIONAL)'
+                )}
+              </div>
+              <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
+                <input
+                  className='ef-input ef-mono py-1.5'
+                  list='ef-ccswitch-models'
+                  placeholder='Haiku model'
+                  value={haikuModel}
+                  onChange={(e) => setHaikuModel(e.target.value)}
+                />
+                <input
+                  className='ef-input ef-mono py-1.5'
+                  list='ef-ccswitch-models'
+                  placeholder='Sonnet model'
+                  value={sonnetModel}
+                  onChange={(e) => setSonnetModel(e.target.value)}
+                />
+                <input
+                  className='ef-input ef-mono py-1.5'
+                  list='ef-ccswitch-models'
+                  placeholder='Opus model'
+                  value={opusModel}
+                  onChange={(e) => setOpusModel(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Balance Query Script Settings */}
+          <div className='space-y-2.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-4'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <label className='inline-flex cursor-pointer items-center gap-2 font-semibold'>
+                <input
+                  type='checkbox'
+                  className='size-3.5 accent-[var(--ef-signal)]'
+                  checked={syncBalance}
+                  onChange={(e) => setSyncBalance(e.target.checked)}
+                />
+                <span>
+                  {pick(
+                    lang,
+                    '同时写入余额查询脚本（直接在 CC Switch 查看额度余额）',
+                    'Include Balance Query Script (view quota inside CC Switch)'
+                  )}
+                </span>
+              </label>
+
+              {syncBalance && (
+                <select
+                  className='ef-input ef-mono w-auto py-1 text-[11px]'
+                  value={autoInterval}
+                  onChange={(e) => setAutoInterval(e.target.value)}
+                >
+                  <option value='0'>{pick(lang, '仅手动刷新', 'Manual only')}</option>
+                  <option value='5'>{pick(lang, '每 5 分钟刷新', 'Every 5m')}</option>
+                  <option value='10'>{pick(lang, '每 10 分钟刷新', 'Every 10m')}</option>
+                  <option value='30'>{pick(lang, '每 30 分钟刷新', 'Every 30m')}</option>
+                </select>
+              )}
+            </div>
+
+            <div className='text-[11px] text-[var(--ef-ink-2)]'>
+              {pick(
+                lang,
+                '仅使用当前 API Key 请求只读接口 /api/usage/token/，无需暴露账号登录令牌。',
+                'Authenticates read-only /api/usage/token/ using this API key only.'
+              )}
+            </div>
+
+            {syncBalance && token.allow_user_quota_query === false && (
+              <label className='flex cursor-pointer items-center gap-2 border-t border-[var(--ef-rule)] pt-2 text-[11px] text-[var(--ef-signal)]'>
+                <input
+                  type='checkbox'
+                  className='size-3.5 accent-[var(--ef-signal)]'
+                  checked={enableUserQuotaOnToken}
+                  onChange={(e) => setEnableUserQuotaOnToken(e.target.checked)}
+                />
+                <span>
+                  {pick(
+                    lang,
+                    '该旧密钥当前未开启「账户总余额查询权限」，导入时自动为我开启',
+                    'This legacy key currently disables account quota query — enable automatically on import'
+                  )}
+                </span>
+              </label>
+            )}
+
+            {syncBalance && isNonHttpsNonLocal && (
+              <div className='border-l-2 border-[var(--ef-signal)] bg-[var(--ef-panel)] px-3 py-2 text-[11px] text-[var(--ef-ink-2)]'>
+                {pick(
+                  lang,
+                  '提示：当前站点地址为 HTTP 非本机域名。生产环境启用 HTTPS 并在「系统参数 -> 站点公网地址」填写 https://... 后，CC Switch 才能正常执行余额查询。',
+                  'Note: CC Switch requires an HTTPS endpoint for balance queries on non-localhost domains.'
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className='flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-6 py-3.5'>
+          <a
+            href='https://ccswitch.io'
+            target='_blank'
+            rel='noreferrer'
+            className='ef-mono inline-flex items-center gap-1 text-[11px] text-[var(--ef-ink-2)] underline underline-offset-4 hover:text-[var(--ef-ink)]'
+          >
+            <span>{pick(lang, '尚未安装 CC Switch？前往下载', 'Need CC Switch?')}</span>
+            <ExternalLink className='size-3' />
+          </a>
+
+          <div className='flex items-center gap-2'>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => void handleCopyLink()}
+              className='ef-btn-outline inline-flex items-center gap-1.5 px-3.5 py-2 text-xs'
+            >
+              {copiedLink ? (
+                <Check className='size-3.5 text-[var(--ef-green)]' />
+              ) : (
+                <Copy className='size-3.5' />
+              )}
+              <span>
+                {copiedLink
+                  ? pick(lang, '已复制链接', 'Copied')
+                  : pick(lang, '复制导入链接', 'Copy Link')}
+              </span>
+            </button>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => void handleLaunch()}
+              className='ef-btn-signal ef-cut-btn inline-flex items-center gap-1.5 px-5 py-2 text-xs uppercase'
+            >
+              <ExternalLink className='size-3.5' />
+              <span>
+                {busy
+                  ? 'PREPARING...'
+                  : pick(lang, '一键拉起 CC Switch', 'Open CC Switch')}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
