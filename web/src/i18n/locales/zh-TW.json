@@ -102,6 +102,7 @@
     "{{name}} failed: {{error}}": "{{name}} 執行失敗：{{error}}",
     "{{name}} stops processing requests, including on channels that added it.": "{{name}} 將停止處理請求，包括新增了它的渠道。",
     "{{name}}: {{reason}}": "{{name}}：{{reason}}",
+    "{{on}} of {{total}} on": "已開啟 {{on}}/{{total}}",
     "{{operation}} (ID: {{id}})": "{{operation}}（ID: {{id}}）",
     "{{percent}}% OFF": "優惠 {{percent}}%",
     "{{percent}}% used": "已用 {{percent}}%",
@@ -1896,6 +1897,7 @@
     "Declared capabilities": "宣告的能力",
     "Decrease quota for user “{{name}}”": "減少使用者「{{name}}」的額度",
     "Decrease user quota": "減少使用者額度",
+    "Decrease value": "減少數值",
     "Decreased user quota by {{quota}}": "減少用戶額度 {{quota}}",
     "Deducted by subscription": "由訂閱抵扣",
     "DeepSeek": "DeepSeek",
@@ -3361,6 +3363,7 @@
     "Incomplete": "未完成",
     "Increase quota for user “{{name}}”": "增加使用者「{{name}}」的額度",
     "Increase user quota": "增加使用者額度",
+    "Increase value": "增加數值",
     "Increased user quota by {{quota}}": "增加用戶額度 {{quota}}",
     "Index": "索引",
     "Information unavailable": "暫時無法讀取",
@@ -5026,6 +5029,7 @@
     "Plugin login failed: {{error}}": "外掛登入失敗：{{error}}",
     "Plugin metadata": "外掛元数据",
     "Plugin metadata contains an unknown field \"{{field}}\". If this plugin was downloaded from the official marketplace, it may require a newer version of new-api. Try updating new-api and installing the plugin again.": "外掛中繼資料包含未知欄位「{{field}}」。如果外掛來自官方市集，可能需要較新版本的 new-api。請嘗試更新 new-api 後重新安裝外掛。",
+    "Plugin routes": "外掛路由",
     "Plugin sandbox": "外掛沙盒",
     "Plugin saved, activation required": "外掛已儲存，待啟用",
     "Plugin setting updated": "外掛設定已更新",
@@ -7560,6 +7564,7 @@
     "View audit records from user and admin roles. Root records are always excluded.": "查看 user 和 admin 角色的稽核記錄，一律排除 root 層級記錄。",
     "View balance, top-up records, subscriptions, and referral information.": "檢視餘額、儲值記錄、訂閱和邀請資訊。",
     "View changelog source": "檢視日誌原始檔",
+    "View channel affinity details": "查看渠道親和性詳細資料",
     "View channel lists and details without secrets.": "查看不含金鑰的渠道列表和詳情。",
     "View channel secrets": "查看渠道金鑰",
     "View complete API keys.": "檢視完整的 API 金鑰。",
@@ -7816,8 +7821,6 @@
     "Zhipu": "智譜",
     "Zhipu GLM": "智譜GLM",
     "Zhipu V4": "智譜 V4",
-    "Zoom": "縮放",
-    "Plugin routes": "外掛路由",
-    "{{on}} of {{total}} on": "已開啟 {{on}}/{{total}}"
+    "Zoom": "縮放"
   }
 }

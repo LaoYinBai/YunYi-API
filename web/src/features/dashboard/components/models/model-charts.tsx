@@ -139,11 +139,12 @@ export function ModelCharts(props: ModelChartsProps) {
               key={tab.value}
               type='button'
               onClick={() => setActiveTab(tab.value)}
+              aria-pressed={activeTab === tab.value}
               className={`shrink-0 rounded-md px-3 text-xs font-medium transition-colors ${
                 activeTab === tab.value
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+              } focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none`}
             >
               {t(tab.labelKey)}
             </button>

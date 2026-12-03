@@ -130,6 +130,7 @@ function parseIonetMeta(otherInfo: string | null | undefined): null | {
  * Upstream update tags (+N / -N) shown on channel name for model-fetchable channels
  */
 function UpstreamUpdateTags({ channel }: { channel: Channel }) {
+  const { t } = useTranslation()
   const { upstream, setCurrentRow } = useChannels()
   const modelFetchable = useChannelModelFetchable(channel)
   if (!modelFetchable) {
@@ -155,6 +156,7 @@ function UpstreamUpdateTags({ channel }: { channel: Channel }) {
           variant='success'
           size='sm'
           copyable={false}
+          aria-label={`${t('Add')} ${addCount} ${t('models')}`}
           className='cursor-pointer'
           onClick={(e: React.MouseEvent) => {
             e.stopPropagation()
@@ -174,6 +176,7 @@ function UpstreamUpdateTags({ channel }: { channel: Channel }) {
           variant='danger'
           size='sm'
           copyable={false}
+          aria-label={`${t('Remove')} ${removeCount} ${t('models')}`}
           className='cursor-pointer'
           onClick={(e: React.MouseEvent) => {
             e.stopPropagation()
@@ -756,11 +759,13 @@ export function useChannelsColumns(
                   size='sm'
                   className='h-6 w-6 p-0'
                   onClick={row.getToggleExpandedHandler()}
+                  aria-expanded={row.getIsExpanded()}
+                  aria-label={`${t(row.getIsExpanded() ? 'Collapse' : 'Expand')} ${tag}`}
                 >
                   {row.getIsExpanded() ? (
-                    <ChevronDown className='h-4 w-4' />
+                    <ChevronDown className='h-4 w-4' aria-hidden='true' />
                   ) : (
-                    <ChevronRight className='h-4 w-4' />
+                    <ChevronRight className='h-4 w-4' aria-hidden='true' />
                   )}
                 </Button>
                 <div className='flex items-center gap-1.5'>

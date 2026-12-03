@@ -102,6 +102,7 @@
     "{{name}} failed: {{error}}": "{{name}} が失敗しました：{{error}}",
     "{{name}} stops processing requests, including on channels that added it.": "{{name}} はリクエストの処理を停止します。追加したチャネルでも同様です。",
     "{{name}}: {{reason}}": "{{name}}：{{reason}}",
+    "{{on}} of {{total}} on": "{{total}} 件中 {{on}} 件オン",
     "{{operation}} (ID: {{id}})": "{{operation}}（ID: {{id}}）",
     "{{percent}}% OFF": "{{percent}}% オフ",
     "{{percent}}% used": "{{percent}}% 使用済み",
@@ -1896,6 +1897,7 @@
     "Declared capabilities": "宣言された権限",
     "Decrease quota for user “{{name}}”": "ユーザー「{{name}}」のクォータを減額",
     "Decrease user quota": "ユーザーのクォータを減額",
+    "Decrease value": "値を減らす",
     "Decreased user quota by {{quota}}": "ユーザーのクォータを {{quota}} 減らしました",
     "Deducted by subscription": "サブスクリプションで控除",
     "DeepSeek": "DeepSeek",
@@ -3361,6 +3363,7 @@
     "Incomplete": "未完了",
     "Increase quota for user “{{name}}”": "ユーザー「{{name}}」のクォータを増額",
     "Increase user quota": "ユーザーのクォータを増額",
+    "Increase value": "値を増やす",
     "Increased user quota by {{quota}}": "ユーザーのクォータを {{quota}} 増やしました",
     "Index": "インデックス",
     "Information unavailable": "情報を取得できません",
@@ -5026,6 +5029,7 @@
     "Plugin login failed: {{error}}": "プラグインのログインに失敗しました：{{error}}",
     "Plugin metadata": "プラグインメタデータ",
     "Plugin metadata contains an unknown field \"{{field}}\". If this plugin was downloaded from the official marketplace, it may require a newer version of new-api. Try updating new-api and installing the plugin again.": "プラグインのメタデータに不明なフィールド「{{field}}」が含まれています。公式マーケットプレイスから入手したプラグインの場合、より新しいバージョンの new-api が必要な可能性があります。new-api を更新してから、プラグインを再インストールしてください。",
+    "Plugin routes": "プラグインルート",
     "Plugin sandbox": "プラグインサンドボックス",
     "Plugin saved, activation required": "プラグインを保存しました。有効化が必要です",
     "Plugin setting updated": "プラグイン設定を更新しました",
@@ -7560,6 +7564,7 @@
     "View audit records from user and admin roles. Root records are always excluded.": "user と admin ロールの監査記録を表示します。root ロールの記録は常に除外されます。",
     "View balance, top-up records, subscriptions, and referral information.": "残高、チャージ履歴、サブスクリプション、紹介情報を表示します。",
     "View changelog source": "変更履歴のソースを表示",
+    "View channel affinity details": "チャネル親和性の詳細を表示",
     "View channel lists and details without secrets.": "シークレットを含まないチャネル一覧と詳細を表示します。",
     "View channel secrets": "チャンネルシークレットを表示",
     "View complete API keys.": "API キーを完全な形で表示します。",
@@ -7816,8 +7821,6 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V 4",
-    "Zoom": "ズーム",
-    "Plugin routes": "プラグインルート",
-    "{{on}} of {{total}} on": "{{total}} 件中 {{on}} 件オン"
+    "Zoom": "ズーム"
   }
 }

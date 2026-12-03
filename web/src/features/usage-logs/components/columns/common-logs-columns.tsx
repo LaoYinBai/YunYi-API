@@ -490,7 +490,8 @@ export function useCommonLogsColumns(
                       {affinity && (
                         <button
                           type='button'
-                          className='absolute -top-1 -right-1 leading-none text-amber-500'
+                          className='focus-visible:ring-ring absolute -top-1 -right-1 leading-none text-amber-500 focus-visible:ring-2 focus-visible:outline-none'
+                          aria-label={t('View channel affinity details')}
                           onClick={(e) => {
                             e.stopPropagation()
                             setAffinityTarget({
@@ -505,7 +506,10 @@ export function useCommonLogsColumns(
                             setAffinityDialogOpen(true)
                           }}
                         >
-                          <Sparkles className='size-3 fill-current' />
+                          <Sparkles
+                            className='size-3 fill-current'
+                            aria-hidden='true'
+                          />
                         </button>
                       )}
                     </div>

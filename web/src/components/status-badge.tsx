@@ -167,6 +167,13 @@ export function StatusBadge({
     onClick?.(e)
   }
 
+  const isInteractive = onClick != null
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLSpanElement>) => {
+    if (!isInteractive || (e.key !== 'Enter' && e.key !== ' ')) return
+    e.preventDefault()
+    handleClick(e as unknown as React.MouseEvent<HTMLSpanElement>)
+  }
+
   const content =
     children ??
     (label ? (
@@ -193,9 +200,14 @@ export function StatusBadge({
         pulse && 'animate-pulse',
         copyable &&
           'cursor-copy hover:brightness-95 active:scale-95 dark:hover:brightness-110',
+        isInteractive &&
+          'focus-visible:ring-ring cursor-pointer focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none',
         className
       )}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      role={isInteractive ? 'button' : undefined}
+      tabIndex={isInteractive ? 0 : undefined}
       title={title}
       {...props}
     >

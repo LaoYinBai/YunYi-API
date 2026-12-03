@@ -102,6 +102,7 @@
     "{{name}} failed: {{error}}": "Сбой {{name}}: {{error}}",
     "{{name}} stops processing requests, including on channels that added it.": "{{name}} перестанет обрабатывать запросы, в том числе на каналах, которые его добавили.",
     "{{name}}: {{reason}}": "{{name}}: {{reason}}",
+    "{{on}} of {{total}} on": "Включено {{on}} из {{total}}",
     "{{operation}} (ID: {{id}})": "{{operation}} (ID: {{id}})",
     "{{percent}}% OFF": "Скидка {{percent}}%",
     "{{percent}}% used": "Использовано {{percent}}%",
@@ -1896,6 +1897,7 @@
     "Declared capabilities": "Заявленные возможности",
     "Decrease quota for user “{{name}}”": "Уменьшить квоту пользователя «{{name}}»",
     "Decrease user quota": "Уменьшить квоту пользователя",
+    "Decrease value": "Уменьшить значение",
     "Decreased user quota by {{quota}}": "Квота пользователя уменьшена на {{quota}}",
     "Deducted by subscription": "Списано по подписке",
     "DeepSeek": "DeepSeek",
@@ -3361,6 +3363,7 @@
     "Incomplete": "Не завершено",
     "Increase quota for user “{{name}}”": "Увеличить квоту пользователя «{{name}}»",
     "Increase user quota": "Увеличить квоту пользователя",
+    "Increase value": "Увеличить значение",
     "Increased user quota by {{quota}}": "Квота пользователя увеличена на {{quota}}",
     "Index": "Индекс",
     "Information unavailable": "Информация недоступна",
@@ -5026,6 +5029,7 @@
     "Plugin login failed: {{error}}": "Не удалось войти через плагин: {{error}}",
     "Plugin metadata": "Метаданные плагина",
     "Plugin metadata contains an unknown field \"{{field}}\". If this plugin was downloaded from the official marketplace, it may require a newer version of new-api. Try updating new-api and installing the plugin again.": "Метаданные плагина содержат неизвестное поле «{{field}}». Если плагин загружен из официального маркетплейса, ему может требоваться более новая версия new-api. Обновите new-api и установите плагин заново.",
+    "Plugin routes": "Маршруты плагина",
     "Plugin sandbox": "Песочница плагина",
     "Plugin saved, activation required": "Плагин сохранён, требуется активация",
     "Plugin setting updated": "Настройка плагинов обновлена",
@@ -7560,6 +7564,7 @@
     "View audit records from user and admin roles. Root records are always excluded.": "Просмотр записей аудита ролей user и admin. Записи роли root всегда исключены.",
     "View balance, top-up records, subscriptions, and referral information.": "Просмотр баланса, истории пополнений, подписок и реферальной информации.",
     "View changelog source": "Открыть исходный файл",
+    "View channel affinity details": "Просмотреть сведения о привязке канала",
     "View channel lists and details without secrets.": "Просмотр списков и сведений о каналах без секретов.",
     "View channel secrets": "Просматривать секреты каналов",
     "View complete API keys.": "Просмотр API-ключей целиком.",
@@ -7816,8 +7821,6 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom",
-    "Plugin routes": "Маршруты плагина",
-    "{{on}} of {{total}} on": "Включено {{on}} из {{total}}"
+    "Zoom": "Zoom"
   }
 }

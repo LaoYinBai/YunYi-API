@@ -102,6 +102,7 @@
     "{{name}} failed: {{error}}": "Échec de {{name}} : {{error}}",
     "{{name}} stops processing requests, including on channels that added it.": "{{name}} cesse de traiter les requêtes, y compris sur les canaux qui l'ont ajoutée.",
     "{{name}}: {{reason}}": "{{name}} : {{reason}}",
+    "{{on}} of {{total}} on": "{{on}} sur {{total}} activées",
     "{{operation}} (ID: {{id}})": "{{operation}} (ID : {{id}})",
     "{{percent}}% OFF": "-{{percent}} %",
     "{{percent}}% used": "{{percent}} % utilisé",
@@ -1896,6 +1897,7 @@
     "Declared capabilities": "Capacités déclarées",
     "Decrease quota for user “{{name}}”": "Réduire le quota de « {{name}} »",
     "Decrease user quota": "Réduire le quota utilisateur",
+    "Decrease value": "Diminuer la valeur",
     "Decreased user quota by {{quota}}": "Quota de l'utilisateur diminué de {{quota}}",
     "Deducted by subscription": "Déduit par abonnement",
     "DeepSeek": "DeepSeek",
@@ -3361,6 +3363,7 @@
     "Incomplete": "Incomplet",
     "Increase quota for user “{{name}}”": "Augmenter le quota de « {{name}} »",
     "Increase user quota": "Augmenter le quota utilisateur",
+    "Increase value": "Augmenter la valeur",
     "Increased user quota by {{quota}}": "Quota de l'utilisateur augmenté de {{quota}}",
     "Index": "Index",
     "Information unavailable": "Information indisponible",
@@ -5026,6 +5029,7 @@
     "Plugin login failed: {{error}}": "La connexion via le plugin a échoué : {{error}}",
     "Plugin metadata": "Métadonnées du plugin",
     "Plugin metadata contains an unknown field \"{{field}}\". If this plugin was downloaded from the official marketplace, it may require a newer version of new-api. Try updating new-api and installing the plugin again.": "Les métadonnées du plugin contiennent un champ inconnu « {{field}} ». Si ce plugin provient de la marketplace officielle, il peut nécessiter une version plus récente de new-api. Mettez à jour new-api puis réinstallez le plugin.",
+    "Plugin routes": "Routes du plugin",
     "Plugin sandbox": "Bac à sable du plugin",
     "Plugin saved, activation required": "Plugin enregistré, activation requise",
     "Plugin setting updated": "Paramètre des plugins mis à jour",
@@ -7560,6 +7564,7 @@
     "View audit records from user and admin roles. Root records are always excluded.": "Consulter les audits des rôles user et admin. Les événements du rôle root sont toujours exclus.",
     "View balance, top-up records, subscriptions, and referral information.": "Afficher le solde, l’historique des recharges, les abonnements et les informations de parrainage.",
     "View changelog source": "Voir le fichier source",
+    "View channel affinity details": "Afficher les détails de l'affinité du canal",
     "View channel lists and details without secrets.": "Afficher les listes et détails des canaux sans secrets.",
     "View channel secrets": "Voir les secrets des canaux",
     "View complete API keys.": "Afficher les clés API complètes.",
@@ -7816,8 +7821,6 @@
     "Zhipu": "Zhipu",
     "Zhipu GLM": "Zhipu GLM",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom",
-    "Plugin routes": "Routes du plugin",
-    "{{on}} of {{total}} on": "{{on}} sur {{total}} activées"
+    "Zoom": "Zoom"
   }
 }

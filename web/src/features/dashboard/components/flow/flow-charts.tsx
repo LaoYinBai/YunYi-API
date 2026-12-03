@@ -555,12 +555,12 @@ export function FlowCharts(props: FlowChartsProps) {
                     render={
                       <button
                         type='button'
-                        className='text-muted-foreground/60 hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-md'
+                        className='text-muted-foreground/60 hover:text-foreground focus-visible:ring-ring flex size-5 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none'
                         aria-label={t('Flow width metric')}
                       />
                     }
                   >
-                    <Info className='size-3.5' />
+                    <Info className='size-3.5' aria-hidden='true' />
                   </TooltipTrigger>
                   <TooltipContent className='max-w-[14rem]'>
                     {t('Choose how flow widths are calculated.')}
@@ -689,12 +689,12 @@ export function FlowCharts(props: FlowChartsProps) {
                   render={
                     <button
                       type='button'
-                      className='text-muted-foreground/60 hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md'
+                      className='text-muted-foreground/60 hover:text-foreground focus-visible:ring-ring flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none'
                       aria-label={t('Show or hide flow columns')}
                     />
                   }
                 >
-                  <Info className='size-3.5' />
+                  <Info className='size-3.5' aria-hidden='true' />
                 </TooltipTrigger>
                 <TooltipContent className='max-w-[16rem]'>
                   {t('Click a stage to show or hide that column')}

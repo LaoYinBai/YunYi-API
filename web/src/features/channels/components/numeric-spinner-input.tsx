@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Minus, Plus } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,7 @@ export function NumericSpinnerInput({
   className,
   label,
 }: NumericSpinnerInputProps) {
+  const { t } = useTranslation()
   const [localValue, setLocalValue] = useState(String(value ?? 0))
   const [editing, setEditing] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -150,19 +152,18 @@ export function NumericSpinnerInput({
       >
         <button
           type='button'
-          tabIndex={-1}
-          aria-label='Decrement'
+          aria-label={t('Decrease value')}
           onClick={handleDecrement}
           disabled={disabled || atMin}
           className={cn(
-            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-l-md transition-colors',
+            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground focus-visible:ring-ring flex h-7 w-6 shrink-0 items-center justify-center rounded-l-md transition-colors focus-visible:ring-2 focus-visible:outline-none',
             !disabled &&
               !atMin &&
               'group-hover/spinner:hover:text-foreground group-hover/spinner:hover:bg-muted',
             (disabled || atMin) && 'group-hover/spinner:opacity-30'
           )}
         >
-          <Minus className='size-3' />
+          <Minus className='size-3' aria-hidden='true' />
         </button>
 
         {editing ? (
@@ -185,7 +186,7 @@ export function NumericSpinnerInput({
             disabled={disabled}
             title={localValue}
             className={cn(
-              'h-7 min-w-8 max-w-16 cursor-text truncate px-1 text-center font-mono text-sm tabular-nums',
+              'focus-visible:ring-ring h-7 min-w-8 max-w-16 cursor-text truncate px-1 text-center font-mono text-sm tabular-nums focus-visible:ring-2 focus-visible:outline-none',
               disabled && 'cursor-default opacity-50'
             )}
           >
@@ -195,19 +196,18 @@ export function NumericSpinnerInput({
 
         <button
           type='button'
-          tabIndex={-1}
-          aria-label='Increment'
+          aria-label={t('Increase value')}
           onClick={handleIncrement}
           disabled={disabled || atMax}
           className={cn(
-            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground flex h-7 w-6 shrink-0 items-center justify-center rounded-r-md transition-colors',
+            'text-muted-foreground/0 group-hover/spinner:text-muted-foreground focus-visible:ring-ring flex h-7 w-6 shrink-0 items-center justify-center rounded-r-md transition-colors focus-visible:ring-2 focus-visible:outline-none',
             !disabled &&
               !atMax &&
               'group-hover/spinner:hover:text-foreground group-hover/spinner:hover:bg-muted',
             (disabled || atMax) && 'group-hover/spinner:opacity-30'
           )}
         >
-          <Plus className='size-3' />
+          <Plus className='size-3' aria-hidden='true' />
         </button>
       </div>
     </div>
