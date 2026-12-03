@@ -1,0 +1,18 @@
+# File path: /etc/systemd/system/yunyi-api.service
+# sudo systemctl daemon-reload
+# sudo systemctl start yunyi-api
+# sudo systemctl enable yunyi-api
+# sudo systemctl status yunyi-api
+[Unit]
+Description=云驿 · YunYi API Service
+After=network.target
+
+[Service]
+User=ubuntu  # 注意修改用户名
+WorkingDirectory=/path/to/yunyi-api  # 注意修改路径
+ExecStart=/path/to/yunyi-api/yunyi-api --port 3000 --log-dir /path/to/yunyi-api/logs  # 注意修改路径和端口号
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
