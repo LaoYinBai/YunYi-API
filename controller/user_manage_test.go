@@ -724,3 +724,59 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 		})
 	}
 }
+
+func TestRegisterRequiresInvitationAndGeneratesUsername(t *testing.T) {
+	db := setupManageUserTestDB(t)
+	previousRegister, previousPasswordRegister, previousEmailVerification := common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled
+	common.RegisterEnabled = true
+	common.PasswordRegisterEnabled = true
+	common.EmailVerificationEnabled = true
+	t.Cleanup(func() {
+		common.RegisterEnabled, common.PasswordRegisterEnabled, common.EmailVerificationEnabled = previousRegister, previousPasswordRegister, previousEmailVerification
+	})
+
+	inviter := model.User{
+		Username: "register-inviter", Password: "password", Email: "inviter@qq.com",
+		AffCode: "inv123", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, Group: "default",
+	}
+	require.NoError(t, db.Create(&inviter).Error)
+
+	plantCode := func(email string) {
+		common.RegisterVerificationCodeWithKey(model.NormalizeEmail(email), "123456", common.EmailVerificationPurpose)
+	}
+	callRegister := func(body string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/register", strings.NewReader(body))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		Register(ctx)
+		return recorder
+	}
+
+	// Missing invitation code is rejected even with a valid email code.
+	plantCode("a@qq.com")
+	recorder := callRegister(`{"email":"a@qq.com","password":"password123","verification_code":"123456"}`)
+	assert.Contains(t, recorder.Body.String(), "Invalid invitation code")
+
+	// An invitation code that belongs to nobody is rejected.
+	recorder = callRegister(`{"email":"a@qq.com","password":"password123","verification_code":"123456","aff_code":"nope99"}`)
+	assert.Contains(t, recorder.Body.String(), "Invalid invitation code")
+
+	// A valid invitation code registers the user and derives the username
+	// from the email local part plus a random suffix.
+	recorder = callRegister(`{"email":"a@qq.com","password":"password123","verification_code":"123456","aff_code":"inv123"}`)
+	assert.Contains(t, recorder.Body.String(), `"success":true`)
+	var created model.User
+	require.NoError(t, db.Where("email = ?", "a@qq.com").First(&created).Error)
+	assert.Len(t, created.Username, 5)
+	assert.True(t, strings.HasPrefix(created.Username, "a"))
+	assert.Equal(t, inviter.Id, created.InviterId)
+
+	// A caller-supplied username is still accepted.
+	plantCode("b@qq.com")
+	recorder = callRegister(`{"email":"b@qq.com","username":"keepname","password":"password123","verification_code":"123456","aff_code":"inv123"}`)
+	assert.Contains(t, recorder.Body.String(), `"success":true`)
+	var kept model.User
+	require.NoError(t, db.Where("email = ?", "b@qq.com").First(&kept).Error)
+	assert.Equal(t, "keepname", kept.Username)
+}

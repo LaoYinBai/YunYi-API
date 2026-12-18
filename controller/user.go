@@ -232,8 +232,45 @@ func Register(c *gin.Context) {
 	user.Username = strings.TrimSpace(user.Username)
 	user.Email = model.NormalizeEmail(user.Email)
 	if user.Username == "" {
-		common.ApiErrorT(c, "Invalid parameters")
-		return
+		if user.Email == "" {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+		// No username is collected at sign-up: derive one from the verified
+		// email address and add a random suffix so it stays unpredictable
+		// and unique.
+		localPart, _, _ := strings.Cut(user.Email, "@")
+		var base strings.Builder
+		for _, r := range strings.ToLower(localPart) {
+			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' {
+				base.WriteRune(r)
+			}
+			if base.Len() >= 12 {
+				break
+			}
+		}
+		if base.Len() == 0 {
+			base.WriteString("user")
+		}
+		username := ""
+		for range 10 {
+			candidate := base.String() + common.GetRandomString(4)
+			exist, err := model.CheckUserExistOrDeleted(candidate, "")
+			if err != nil {
+				common.ApiErrorT(c, "Database error, please contact the administrator")
+				common.SysLog(common.LogText("CheckUserExistOrDeleted error: %v", err))
+				return
+			}
+			if !exist {
+				username = candidate
+				break
+			}
+		}
+		if username == "" {
+			common.ApiErrorT(c, "Failed to generate username, please try again")
+			return
+		}
+		user.Username = username
 	}
 	if err := common.Validate.Struct(&user); err != nil {
 		common.ApiErrorT(c, "Invalid input {{error}}", map[string]any{"error": err.Error()})
@@ -271,8 +308,15 @@ func Register(c *gin.Context) {
 		common.ApiErrorT(c, "Username already exists or has been deleted")
 		return
 	}
-	affCode := user.AffCode // this code is the inviter's code, not the user's own code
-	inviterId, _ := model.GetUserIdByAffCode(affCode)
+	// The invitation code is checked only after the email verification code,
+	// so a valid email code is required before the invitation code is even
+	// evaluated.
+	affCode := strings.TrimSpace(user.AffCode) // this code is the inviter's code, not the user's own code
+	inviterId, err := model.GetUserIdByAffCode(affCode)
+	if err != nil || inviterId == 0 {
+		common.ApiErrorT(c, "Invalid invitation code")
+		return
+	}
 	cleanUser := model.User{
 		Username:    user.Username,
 		Password:    user.Password,
