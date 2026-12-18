@@ -1,7 +1,13 @@
 import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
-import { loginUser, registerUser, submitSetup, type SystemStatus } from '../api'
+import {
+  loginUser,
+  registerUser,
+  sendEmailVerificationCode,
+  submitSetup,
+  type SystemStatus,
+} from '../api'
 import brandLogo from '../brand-logo.png'
 import { pick, tr, type Lang } from '../i18n'
 
@@ -24,6 +30,9 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [email, setEmail] = useState('')
+  const [verificationCode, setVerificationCode] = useState('')
+  const [isSendingCode, setIsSendingCode] = useState(false)
+  const [secondsLeft, setSecondsLeft] = useState(0)
   const [affCode, setAffCode] = useState(() =>
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('aff') || ''
@@ -43,6 +52,49 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
     mode !== 'setup' &&
     Boolean(status.turnstile_check) &&
     Boolean(status.turnstile_site_key)
+
+  const emailVerificationRequired =
+    mode === 'register' && Boolean(status.email_verification)
+
+  // 30s resend countdown for the email verification code
+  useEffect(() => {
+    if (secondsLeft <= 0) return
+    const timer = window.setInterval(
+      () => setSecondsLeft((s) => Math.max(0, s - 1)),
+      1000
+    )
+    return () => window.clearInterval(timer)
+  }, [secondsLeft])
+
+  const handleSendVerificationCode = async () => {
+    if (!email.trim()) {
+      setError(pick(lang, '请先输入邮箱', 'Please enter your email first'))
+      return
+    }
+    if (turnstileEnabled && !turnstileToken) {
+      setError(pick(lang, '请先完成人机安全验证', 'Please complete the security check'))
+      return
+    }
+    setIsSendingCode(true)
+    try {
+      const res = await sendEmailVerificationCode(email.trim(), turnstileToken)
+      if (res?.success) {
+        setSecondsLeft(30)
+        setNotice(pick(lang, '验证码已发送，请查收邮箱', 'Verification code sent, check your inbox'))
+        return
+      }
+      setError(res?.message || pick(lang, '验证码发送失败', 'Failed to send verification code'))
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })
+          ?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        pick(lang, '验证码发送失败', 'Failed to send verification code')
+      setError(msg)
+    } finally {
+      setIsSendingCode(false)
+    }
+  }
 
   useEffect(() => {
     if (!turnstileEnabled || !status.turnstile_site_key) return
@@ -266,7 +318,20 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
     setError('')
     setNotice('')
 
-    if (!username.trim() || !password) {
+    if (mode === 'register') {
+      if (!email.trim()) {
+        setError(pick(lang, '请先输入邮箱', 'Please enter your email first'))
+        return
+      }
+      if (emailVerificationRequired && !verificationCode.trim()) {
+        setError(pick(lang, '请输入邮箱验证码', 'Please enter the email verification code'))
+        return
+      }
+      if (!password) {
+        setError(pick(lang, '请输入密码', 'Please enter your password'))
+        return
+      }
+    } else if (!username.trim() || !password) {
       setError(pick(lang, '请输入用户名和密码', 'Please enter username and password'))
       return
     }
@@ -299,19 +364,23 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
       }
 
       if (mode === 'register') {
+        // No username is collected: the server derives it from the email
+        // local part. Login after registration uses the email, which the
+        // server accepts as a login identifier.
         const res = await registerUser(
-          username.trim(),
+          '',
           password,
           email.trim(),
           affCode.trim(),
-          turnstileToken
+          turnstileToken,
+          verificationCode.trim()
         )
         if (!res?.success) {
           setError(res?.message || pick(lang, '注册失败', 'Registration failed'))
           return
         }
         setNotice(pick(lang, '注册成功，正在自动登录...', 'Registered, signing in...'))
-        const loginRes = await loginUser(username.trim(), password, turnstileToken)
+        const loginRes = await loginUser(email.trim(), password, turnstileToken)
         if (loginRes?.success) {
           await onSuccess('/dashboard')
         } else {
@@ -351,6 +420,13 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
   }
 
   const activePager = PAGER_ITEMS[pagerIdx]
+
+  let sendCodeLabel = tr(lang, 'sendCode')
+  if (isSendingCode) {
+    sendCodeLabel = tr(lang, 'processing')
+  } else if (secondsLeft > 0) {
+    sendCodeLabel = pick(lang, `重新发送 (${secondsLeft}s)`, `Resend (${secondsLeft}s)`)
+  }
 
   return (
     <div className='grid min-h-[calc(100vh-52px)] grid-cols-1 lg:grid-cols-12'>
@@ -478,21 +554,23 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
             )}
 
             <form onSubmit={handleSubmit} className='mt-6 space-y-4'>
-              <div>
-                <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'username')}</label>
-                <input
-                  type='text'
-                  className='ef-input ef-mono'
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder={tr(lang, 'username')}
-                  autoComplete='username'
-                />
-              </div>
+              {mode !== 'register' && (
+                <div>
+                  <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'username')}</label>
+                  <input
+                    type='text'
+                    className='ef-input ef-mono'
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder={tr(lang, 'username')}
+                    autoComplete='username'
+                  />
+                </div>
+              )}
 
               {mode === 'register' && (
                 <div>
-                  <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'emailOpt')}</label>
+                  <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'email')}</label>
                   <input
                     type='email'
                     className='ef-input ef-mono'
@@ -501,6 +579,32 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                     placeholder='name@example.com'
                     autoComplete='email'
                   />
+                </div>
+              )}
+
+              {mode === 'register' && emailVerificationRequired && (
+                <div>
+                  <label className='ef-eyebrow mb-1.5 block'>
+                    {tr(lang, 'verificationCode')}
+                  </label>
+                  <div className='flex gap-2'>
+                    <input
+                      type='text'
+                      className='ef-input ef-mono min-w-0 flex-1'
+                      value={verificationCode}
+                      onChange={(e) => setVerificationCode(e.target.value)}
+                      placeholder={tr(lang, 'verificationCode')}
+                      autoComplete='one-time-code'
+                    />
+                    <button
+                      type='button'
+                      disabled={isSendingCode || secondsLeft > 0 || !email.trim()}
+                      onClick={handleSendVerificationCode}
+                      className='ef-mono shrink-0 border border-white/15 bg-white/5 px-3 text-xs text-[var(--ef-ink)] hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50'
+                    >
+                      {sendCodeLabel}
+                    </button>
+                  </div>
                 </div>
               )}
 

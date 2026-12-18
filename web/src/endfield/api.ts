@@ -17,6 +17,7 @@ export interface SystemStatus {
   register_enabled?: boolean
   password_login_enabled?: boolean
   password_register_enabled?: boolean
+  email_verification?: boolean
   turnstile_check?: boolean
   turnstile_site_key?: string
   docs_link?: string
@@ -227,12 +228,21 @@ export async function loginUser(
   return res.data
 }
 
+export async function sendEmailVerificationCode(email: string, turnstile = '') {
+  const res = await api.get(
+    '/api/verification',
+    { params: { email, turnstile }, skipErrorHandler: true }
+  )
+  return res.data
+}
+
 export async function registerUser(
   username: string,
   password: string,
   email = '',
   affCode = '',
-  turnstile = ''
+  turnstile = '',
+  verificationCode = ''
 ) {
   const url = turnstile
     ? `/api/user/register?turnstile=${encodeURIComponent(turnstile)}`
@@ -242,6 +252,7 @@ export async function registerUser(
     password,
     email,
     aff_code: affCode,
+    verification_code: verificationCode || undefined,
   })
   return res.data
 }
