@@ -36,7 +36,7 @@ export const registerFormSchema = z
     }),
     password: accountPasswordSchema,
     confirmPassword: z.string().min(1, 'Please confirm your password'),
-    affCode: z.string().min(1, 'Please enter your invitation code'),
+    affCode: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match.",

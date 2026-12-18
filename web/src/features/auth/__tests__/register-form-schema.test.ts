@@ -14,9 +14,9 @@ describe('registerFormSchema', () => {
     expect(registerFormSchema.safeParse(valid).success).toBe(true)
   })
 
-  it('rejects a missing invitation code', () => {
+  it('accepts a missing invitation code', () => {
     const { affCode: _affCode, ...rest } = valid
-    expect(registerFormSchema.safeParse(rest).success).toBe(false)
+    expect(registerFormSchema.safeParse(rest).success).toBe(true)
   })
 
   it('rejects a missing or malformed email', () => {

@@ -308,14 +308,20 @@ func Register(c *gin.Context) {
 		common.ApiErrorT(c, "Username already exists or has been deleted")
 		return
 	}
-	// The invitation code is checked only after the email verification code,
-	// so a valid email code is required before the invitation code is even
-	// evaluated.
+	// The invitation code is optional: it only binds the referral reward.
+	// An empty code registers without an inviter; a non-empty code must
+	// belong to an existing user. It is checked only after the email
+	// verification code, so a valid email code is required before the
+	// invitation code is even evaluated.
 	affCode := strings.TrimSpace(user.AffCode) // this code is the inviter's code, not the user's own code
-	inviterId, err := model.GetUserIdByAffCode(affCode)
-	if err != nil || inviterId == 0 {
-		common.ApiErrorT(c, "Invalid invitation code")
-		return
+	inviterId := 0
+	if affCode != "" {
+		id, err := model.GetUserIdByAffCode(affCode)
+		if err != nil || id == 0 {
+			common.ApiErrorT(c, "Invalid invitation code")
+			return
+		}
+		inviterId = id
 	}
 	cleanUser := model.User{
 		Username:    user.Username,

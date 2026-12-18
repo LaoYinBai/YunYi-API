@@ -166,12 +166,7 @@ export function SignUpForm({
       }
     }
 
-    const affCode = data.affCode.trim() || getAffiliateCode()
-    if (!affCode) {
-      toast.error(t('Please enter your invitation code'))
-      return
-    }
-
+    const affCode = data.affCode?.trim() || getAffiliateCode()
     if (!validateTurnstile()) return
 
     setIsLoading(true)
@@ -180,7 +175,7 @@ export function SignUpForm({
         password: data.password,
         email: data.email || undefined,
         verification_code: verificationCode || undefined,
-        aff_code: affCode,
+        aff_code: affCode || undefined,
         turnstile: turnstileToken,
       })
 
