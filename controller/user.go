@@ -701,6 +701,9 @@ func UpdateUser(c *gin.Context) {
 	if _, ok := bodyKeys["aff_ratio"]; !ok {
 		updatedUser.AffRatio = originUser.AffRatio
 	}
+	if _, ok := bodyKeys["quota"]; !ok {
+		updatedUser.Quota = originUser.Quota
+	}
 	if updatedUser.Role != common.RoleGuestUser && updatedUser.Role != originUser.Role {
 		common.ApiErrorT(c, "Invalid parameters")
 		return

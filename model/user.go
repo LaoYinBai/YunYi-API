@@ -894,6 +894,7 @@ func (user *User) EditWithTx(tx *gorm.DB, updatePassword bool) error {
 		"remark":       newUser.Remark,
 		"aff_code":     affCode,
 		"aff_ratio":    affRatio,
+		"quota":        newUser.Quota,
 	}
 	if updatePassword {
 		updates["password"] = newUser.Password
