@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import {
+  fetchUserModelsByGroup,
   revealTokenKey,
   updateToken,
   type SystemStatus,
@@ -164,6 +165,9 @@ export function CCSwitchModal({
   const [busy, setBusy] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [err, setErr] = useState('')
+  // Models scoped to the token's group (null = fall back to all models the
+  // user can see, used when the token follows the user default group).
+  const [groupModels, setGroupModels] = useState<string[] | null>(null)
 
   const siteName =
     status.system_name && status.system_name !== 'New API'
@@ -187,10 +191,34 @@ export function CCSwitchModal({
     setAutoInterval('10')
   }, [open, token, siteName])
 
+  // Only models of the token's own group can actually be called with this
+  // key, so the dropdowns list that group's models. A token without an
+  // explicit group keeps the full list.
+  useEffect(() => {
+    if (!open || !token) return
+    if (!token.group) {
+      setGroupModels(null)
+      return
+    }
+    let cancelled = false
+    void fetchUserModelsByGroup(token.group).then((list) => {
+      if (cancelled) return
+      setGroupModels(list)
+      setModel((prev) => (prev && !list.includes(prev) ? '' : prev))
+      setHaikuModel((prev) => (prev && !list.includes(prev) ? '' : prev))
+      setSonnetModel((prev) => (prev && !list.includes(prev) ? '' : prev))
+      setOpusModel((prev) => (prev && !list.includes(prev) ? '' : prev))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, token])
+
   if (!open || !token || typeof document === 'undefined') return null
 
   const preset = APP_PRESETS.find((p) => p.id === app) || APP_PRESETS[0]
   const endpoint = preset.includeV1 ? `${rawOrigin}/v1` : rawOrigin
+  const modelList = groupModels ?? availableModels
 
   const isNonHttpsNonLocal = (() => {
     try {
@@ -364,25 +392,22 @@ export function CCSwitchModal({
             </div>
 
             <div>
-              <label className='ef-eyebrow mb-1 block'>
+              <label className='ef-eyebrow mb-1 block' htmlFor='ef-ccswitch-model'>
                 {pick(lang, '默认模型（原生模型可留空）', 'DEFAULT MODEL (OPTIONAL)')}
               </label>
-              <input
+              <select
+                id='ef-ccswitch-model'
                 className='ef-input ef-mono'
-                list='ef-ccswitch-models'
-                placeholder={
-                  app === 'claude'
-                    ? pick(lang, '原生 Claude 留空即可', 'Leave blank for native Claude')
-                    : 'gpt-5-codex / deepseek-chat'
-                }
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-              />
-              <datalist id='ef-ccswitch-models'>
-                {availableModels.map((m) => (
-                  <option key={m} value={m} />
+              >
+                <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
+                {modelList.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
                 ))}
-              </datalist>
+              </select>
             </div>
           </div>
 
@@ -396,27 +421,45 @@ export function CCSwitchModal({
                 )}
               </div>
               <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
-                <input
+                <select
                   className='ef-input ef-mono py-1.5'
-                  list='ef-ccswitch-models'
-                  placeholder='Haiku model'
+                  aria-label='Haiku model'
                   value={haikuModel}
                   onChange={(e) => setHaikuModel(e.target.value)}
-                />
-                <input
+                >
+                  <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
+                  {modelList.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
                   className='ef-input ef-mono py-1.5'
-                  list='ef-ccswitch-models'
-                  placeholder='Sonnet model'
+                  aria-label='Sonnet model'
                   value={sonnetModel}
                   onChange={(e) => setSonnetModel(e.target.value)}
-                />
-                <input
+                >
+                  <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
+                  {modelList.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
                   className='ef-input ef-mono py-1.5'
-                  list='ef-ccswitch-models'
-                  placeholder='Opus model'
+                  aria-label='Opus model'
                   value={opusModel}
                   onChange={(e) => setOpusModel(e.target.value)}
-                />
+                >
+                  <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
+                  {modelList.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           )}

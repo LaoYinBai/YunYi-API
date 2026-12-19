@@ -317,6 +317,18 @@ export async function fetchUserModels(): Promise<string[]> {
   }
 }
 
+export async function fetchUserModelsByGroup(group: string): Promise<string[]> {
+  try {
+    const res = await api.get('/api/user/models', {
+      params: { group },
+      skipErrorHandler: true,
+    })
+    return Array.isArray(res.data?.data) ? (res.data.data as string[]) : []
+  } catch {
+    return []
+  }
+}
+
 // ============================================================================
 // Aggregated Telemetry (/api/data)
 // ============================================================================
