@@ -368,7 +368,7 @@ export async function logoutUser() {
 export async function restoreSession(): Promise<UserInfo | null> {
   try {
     const outcome = await bootstrapAuthentication()
-    if (outcome.status !== 'authenticated') return null
+    if (outcome.kind !== 'authenticated') return null
     const res = await api.get('/api/user/self', { skipErrorHandler: true })
     if (res.data?.success && res.data?.data) {
       return res.data.data as UserInfo
