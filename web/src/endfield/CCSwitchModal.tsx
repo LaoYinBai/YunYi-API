@@ -175,7 +175,13 @@ export function CCSwitchModal({
     status.system_name && status.system_name !== 'New API'
       ? status.system_name
       : 'YunYi API'
-  const rawOrigin = (status.server_address || window.location.origin).replace(/\/+$/, '')
+  const rawOrigin = (() => {
+    const base = (status.server_address || window.location.origin).trim().replace(/\/+$/, '')
+    if (!base) return window.location.origin.replace(/\/+$/, '')
+    if (/^https?:\/\//i.test(base)) return base
+    const proto = typeof window !== 'undefined' && window.location.protocol ? window.location.protocol : 'https:'
+    return `${proto}//${base.replace(/^\/+/, '')}`
+  })()
   const quotaPerUnit = status.quota_per_unit || 500000
 
   useEffect(() => {
