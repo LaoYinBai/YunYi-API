@@ -50,8 +50,8 @@ export function ContactAdminQrModal({ open, lang, onClose }: ContactAdminQrModal
             <div className='font-bold text-[var(--ef-ink)]'>
               {pick(
                 lang,
-                '新人福利：加站长微信领 2 云币兑换码',
-                'Welcome Credit: Add admin for a 2-credit voucher'
+                '额度充值、渠道对接与售后支持',
+                'Top-up, channel onboarding & support'
               )}
             </div>
             <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
@@ -106,15 +106,12 @@ export function ContactAdminCard({ lang }: { lang: Lang }) {
               <span className='text-base font-extrabold tracking-tight'>
                 {pick(lang, '扫码添加站长微信', 'Scan to Add Admin on WeChat')}
               </span>
-              <span className='ef-mono bg-[var(--ef-signal)] px-2 py-0.5 text-[11px] font-bold text-[var(--ef-on-signal)]'>
-                {pick(lang, '新人福利：加站长微信领 2 云币兑换码', '2-Credit Welcome Voucher')}
-              </span>
             </div>
             <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
               {pick(
                 lang,
-                '好友验证备注请填写「云驿+用户名」（一微信号限领一份）；同时支持额度充值、定制渠道对接与售后技术支持。',
-                'Include "YunYi + username" in your friend request note. Supports welcome vouchers, quota top-ups, and technical support.'
+                '好友验证备注请填写「云驿+用户名」，支持额度充值、定制渠道对接与售后技术支持。',
+                'Include "YunYi + username" in your friend request note for quota top-ups, channel onboarding, and technical support.'
               )}
             </p>
           </div>

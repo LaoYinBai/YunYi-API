@@ -97,6 +97,13 @@ export function NoticeModal({ open, lang, onClose }: NoticeModalProps) {
               <li>
                 {pick(
                   lang,
+                  '新注册账号默认赠送 0.50 初始体验额度，可用于直接测试各模型连通性与响应速度。',
+                  'New accounts automatically receive 0.50 initial trial credit to test model connectivity and latency.'
+                )}
+              </li>
+              <li>
+                {pick(
+                  lang,
                   '全站采用标准 Bearer API Key 鉴权，请勿将个人密钥上传至公开仓库或暴露在前端代码中。',
                   'All endpoints use standard Bearer API Key auth. Never expose your keys in public repos or client code.'
                 )}
