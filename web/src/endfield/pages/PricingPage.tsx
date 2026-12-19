@@ -1,7 +1,12 @@
-import { Search } from 'lucide-react'
+import { Check, Copy, LayoutGrid, List, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { fetchPricing, type PricingItem } from '../api'
+import {
+  fetchModelHealth,
+  fetchPricing,
+  type ModelHealthItem,
+  type PricingItem,
+} from '../api'
 import { pick, tr, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
 
@@ -19,23 +24,121 @@ function formatPerMillion(amount: number, currency = '$'): string {
   return `${currency}${amount.toFixed(2)} / 1M`
 }
 
+interface ModelMeta {
+  zh: string
+  en: string
+  tags: string[]
+}
+
+const MODEL_META_MAP: Record<string, ModelMeta> = {
+  'gpt-6.3-astra': {
+    zh: 'OpenAI 旗舰前沿推理模型，适合复杂架构设计、长程编程与深度研究。',
+    en: 'Flagship frontier reasoning model for complex coding and deep research.',
+    tags: ['推理', '编程', '旗舰'],
+  },
+  'gpt-6.2-astra': {
+    zh: 'OpenAI 旗舰 Astra 系列，擅长高难度推理、代码重构与文档创作。',
+    en: 'Flagship Astra tier built for heavy reasoning, coding, and writing.',
+    tags: ['推理', '编程', '旗舰'],
+  },
+  'gpt-6-astra': {
+    zh: 'GPT-6 旗舰推理底座，兼顾复杂分析与多步骤 Agent 任务规划。',
+    en: 'GPT-6 flagship reasoning foundation for analysis and agent workflows.',
+    tags: ['推理', 'Agent', '旗舰'],
+  },
+  'gpt-6.2-sol': {
+    zh: '主力高性能编程与日常工作流模型，速度、智能与成本均衡。',
+    en: 'Balanced high-performance model for coding and everyday workflows.',
+    tags: ['编程', '均衡', 'Agent'],
+  },
+  'gpt-6.1-sol': {
+    zh: '面向复杂编程、工具调用与智能体协作的高性价比主力模型。',
+    en: 'High-value workhorse for complex coding, tools, and agents.',
+    tags: ['编程', '工具', 'Agent'],
+  },
+  'gpt-6-sol': {
+    zh: 'GPT-6 Sol 系列，适合稳定生产环境与日常开发任务。',
+    en: 'Reliable GPT-6 Sol tier for production and daily engineering.',
+    tags: ['编程', '稳定'],
+  },
+  'gpt-6.1-terra': {
+    zh: '轻量均衡型模型，适合高频写作、视觉理解与桌面操作任务。',
+    en: 'Lightweight balanced tier for writing, vision, and computer use.',
+    tags: ['均衡', '高频', '工具'],
+  },
+  'gpt-6-luna': {
+    zh: '超低价高速模型，适合高并发路由、信息提取与轻量分类。',
+    en: 'Ultra-low-cost fast model for routing, extraction, and classification.',
+    tags: ['高速', '低价'],
+  },
+  'gpt-5.6-sol': {
+    zh: 'GPT-5.6 主力档位，适合既有工作流与兼容性项目调用。',
+    en: 'GPT-5.6 flagship tier retained for established workflows.',
+    tags: ['经典', '编程'],
+  },
+  'gpt-5.6-terra': {
+    zh: 'GPT-5.6 均衡档位，适合常规文本处理与代码辅助。',
+    en: 'GPT-5.6 balanced tier for general text and coding tasks.',
+    tags: ['经典', '均衡'],
+  },
+  'gpt-5.6-luna': {
+    zh: 'GPT-5.6 轻量高速档位，低成本完成简单问答与批处理。',
+    en: 'GPT-5.6 lightweight fast tier for simple QA and batch jobs.',
+    tags: ['经典', '高速'],
+  },
+  'deepseek-v4-pro': {
+    zh: 'DeepSeek 旗舰推理模型，长上下文强悍，按官方高峰价 3 折全天一口价。',
+    en: 'DeepSeek flagship reasoning model with strong context caching.',
+    tags: ['推理', '长文本', '缓存'],
+  },
+  'deepseek-v4.1-flash': {
+    zh: 'DeepSeek 高速轻量模型，响应快、性价比极高，支持缓存命中折扣。',
+    en: 'Fast, cost-effective DeepSeek model with prefix cache discounts.',
+    tags: ['高速', '低价', '缓存'],
+  },
+}
+
+function getModelMeta(modelName: string): ModelMeta {
+  if (MODEL_META_MAP[modelName]) return MODEL_META_MAP[modelName]
+  if (isDomesticModel(modelName)) {
+    return {
+      zh: '国产主流模型，按站内透明单价实时计费。',
+      en: 'Domestic model billed transparently at real-time rates.',
+      tags: ['国模'],
+    }
+  }
+  return {
+    zh: '海外官方模型，直连低延迟，按站内折后单价实时计费。',
+    en: 'Direct low-latency model billed at discounted site rates.',
+    tags: ['直连'],
+  }
+}
+
 export function PricingPage({ lang }: { lang: Lang }) {
   const [models, setModels] = useState<PricingItem[]>([])
+  const [healthMap, setHealthMap] = useState<Record<string, ModelHealthItem>>({})
   const [groupRatioMap, setGroupRatioMap] = useState<Record<string, number>>({})
   const [usableGroupMap, setUsableGroupMap] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [selectedGroup, setSelectedGroup] = useState('ALL')
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
+  const [copiedModel, setCopiedModel] = useState<string | null>(null)
 
   useEffect(() => {
     const run = async () => {
       setLoading(true)
       try {
-        const res = await fetchPricing()
+        const [res, healthList] = await Promise.all([fetchPricing(), fetchModelHealth()])
         const list = res?.data ?? []
         setModels(Array.isArray(list) ? list : [])
         setGroupRatioMap((res?.group_ratio ?? {}) as Record<string, number>)
         setUsableGroupMap((res?.usable_group ?? {}) as Record<string, string>)
+        const hMap: Record<string, ModelHealthItem> = {}
+        healthList.forEach((h) => {
+          hMap[h.model_name] = h
+        })
+        setHealthMap(hMap)
       } finally {
         setLoading(false)
       }
@@ -77,13 +180,21 @@ export function PricingPage({ lang }: { lang: Lang }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return models.filter((m) => {
-      const matchQ = !q || m.model_name.toLowerCase().includes(q)
-      const matchG =
-        selectedGroup === 'ALL' || (m.enable_groups || []).includes(selectedGroup)
-      return matchQ && matchG
-    })
+    return models
+      .filter((m) => {
+        const matchQ = !q || m.model_name.toLowerCase().includes(q)
+        const matchG =
+          selectedGroup === 'ALL' || (m.enable_groups || []).includes(selectedGroup)
+        return matchQ && matchG
+      })
+      .sort((a, b) => a.model_name.localeCompare(b.model_name))
   }, [models, query, selectedGroup])
+
+  const handleCopyModel = (name: string) => {
+    void navigator.clipboard?.writeText(name)
+    setCopiedModel(name)
+    window.setTimeout(() => setCopiedModel(null), 1500)
+  }
 
   return (
     <div className='space-y-6'>
@@ -97,19 +208,47 @@ export function PricingPage({ lang }: { lang: Lang }) {
             {activeGroupRatio !== null
               ? pick(
                   lang,
-                  `计费参考：外模 1 元 = $1.00 美元额度；国模 1 元 = 1.00 元额度。下表输入 / 输出 / 缓存单价已按当前分组「${selectedGroup}」倍率 ×${activeGroupRatio} 实时折算。`,
-                  `Billing reference: Overseas ¥1 = $1.00 USD; Domestic ¥1 = ¥1.00 CNY. Rates below reflect group "${selectedGroup}" multiplier ×${activeGroupRatio}.`
+                  `计费参考：外模 1 元 = $1.00 美元额度；国模 1 元 = 1.00 元额度。当前按分组「${selectedGroup}」倍率 ×${activeGroupRatio} 实时折算。`,
+                  `Billing reference: Overseas ¥1 = $1.00 USD; Domestic ¥1 = ¥1.00 CNY. Rates reflect group "${selectedGroup}" multiplier ×${activeGroupRatio}.`
                 )
               : pick(
                   lang,
-                  '计费参考：外模 1 元 = $1.00 美元额度；国模 1 元 = 1.00 元额度。全部视图下按每个模型可用分组中的最低倍率实时折算，切换上方分组可查看对应分组价。',
-                  'Billing reference: Overseas ¥1 = $1.00 USD; Domestic ¥1 = ¥1.00 CNY. ALL view shows each model at its lowest enabled group multiplier; select a group above for exact rates.'
+                  '计费参考：外模 1 元 = $1.00 美元额度；国模 1 元 = 1.00 元额度。全部视图按可用分组最低倍率折算，延迟与可用率取自近 7 天真实调用日志。',
+                  'Billing reference: Overseas ¥1 = $1.00 USD; Domestic ¥1 = ¥1.00 CNY. ALL view uses each model’s lowest group multiplier; latency & uptime come from real 7-day logs.'
                 )}
           </p>
         </div>
-        <div className='ef-cut-sm border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-4 py-2'>
-          <span className='ef-eyebrow mr-2'>ACTIVE_MODELS</span>
-          <span className='ef-mono text-lg font-extrabold'>{filtered.length}</span>
+        <div className='flex items-center gap-2'>
+          <div className='flex border border-[var(--ef-rule)] bg-[var(--ef-panel)]'>
+            <button
+              type='button'
+              onClick={() => setViewMode('cards')}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold ${
+                viewMode === 'cards'
+                  ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                  : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+              }`}
+            >
+              <LayoutGrid className='size-3.5' />
+              <span>{pick(lang, '卡片', 'Cards')}</span>
+            </button>
+            <button
+              type='button'
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 border-l border-[var(--ef-rule)] px-3 py-2 text-xs font-bold ${
+                viewMode === 'table'
+                  ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                  : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+              }`}
+            >
+              <List className='size-3.5' />
+              <span>{pick(lang, '表格', 'Table')}</span>
+            </button>
+          </div>
+          <div className='ef-cut-sm border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-4 py-2'>
+            <span className='ef-eyebrow mr-2'>ACTIVE_MODELS</span>
+            <span className='ef-mono text-lg font-extrabold'>{filtered.length}</span>
+          </div>
         </div>
       </div>
 
@@ -152,39 +291,241 @@ export function PricingPage({ lang }: { lang: Lang }) {
         </div>
       </div>
 
-      {/* Model Table */}
-      <div className='ef-panel overflow-x-auto'>
-        <table className='w-full text-left text-xs'>
-          <thead>
-            <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
-              <th className='ef-eyebrow px-4 py-3'>{pick(lang, '模型名称', 'Model')}</th>
-              <th className='ef-eyebrow px-3 py-3'>{pick(lang, '计费模式', 'Billing')}</th>
-              <th className='ef-eyebrow px-3 py-3'>{pick(lang, '输入单价', 'Input')}</th>
-              <th className='ef-eyebrow px-3 py-3'>{pick(lang, '输出单价', 'Output')}</th>
-              <th className='ef-eyebrow px-3 py-3'>{pick(lang, '缓存读取', 'Cache Read')}</th>
-              <th className='ef-eyebrow px-3 py-3'>{pick(lang, '缓存写入', 'Cache Write')}</th>
-              <th className='ef-eyebrow px-3 py-3'>{pick(lang, '可用分组', 'Groups')}</th>
-            </tr>
-          </thead>
-          <tbody className='divide-y divide-[var(--ef-rule)]'>
-            {loading ? (
-              <tr>
-                <td colSpan={7} className='ef-mono px-4 py-8 text-center text-[var(--ef-ink-2)]'>
-                  LOADING_CATALOG...
-                </td>
-              </tr>
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan={7} className='ef-hatch ef-mono px-4 py-12 text-center text-[var(--ef-ink-2)]'>
-                  {pick(
-                    lang,
-                    '当前站点尚未启用渠道模型，或没有匹配的模型。管理员在「调度 -> 渠道矩阵」添加并启用渠道后将自动在此展示实时价格。',
-                    'No enabled channel models yet. Models appear automatically once channels are added & enabled.'
+      {loading ? (
+        <div className='ef-panel ef-mono p-12 text-center text-xs text-[var(--ef-ink-2)]'>
+          LOADING_CATALOG...
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className='ef-panel ef-hatch ef-mono p-12 text-center text-xs text-[var(--ef-ink-2)]'>
+          {pick(
+            lang,
+            '当前站点尚未启用渠道模型，或没有匹配的模型。',
+            'No enabled channel models match your filter.'
+          )}
+        </div>
+      ) : viewMode === 'cards' ? (
+        <div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
+          {filtered.map((m) => {
+            const { ratio: rowRatio } = getEffectiveGroupForModel(m)
+            const cur = isDomesticModel(m.model_name) ? '¥' : '$'
+            const isPerCall = m.quota_type === 1
+            const inPerM = m.model_ratio * 2 * rowRatio
+            const outPerM = inPerM * (m.completion_ratio || 1)
+            const cacheReadRatio =
+              typeof m.cache_ratio === 'number' ? m.cache_ratio : null
+            const cacheReadPerM =
+              cacheReadRatio !== null ? inPerM * cacheReadRatio : null
+            const callPrice = m.model_price * rowRatio
+            const meta = getModelMeta(m.model_name)
+            const health = healthMap[m.model_name]
+            const hasHealth = Boolean(health && health.total > 0)
+            const healthy = hasHealth ? health!.availability_pct >= 90 : true
+            const bars = hasHealth ? health!.recent : []
+
+            return (
+              <div
+                key={m.model_name}
+                className='ef-panel ef-corner-box relative flex flex-col justify-between gap-4 overflow-hidden p-5 transition-colors hover:border-[var(--ef-ink)]'
+              >
+                {/* Giant subtle vendor watermark behind card */}
+                <div
+                  aria-hidden='true'
+                  className='pointer-events-none absolute -right-5 -bottom-5 select-none opacity-[0.07] dark:opacity-[0.09]'
+                >
+                  <ProviderIcon hints={[m.model_name]} size={136} />
+                </div>
+
+                {/* Card Header */}
+                <div className='relative z-10 flex items-start justify-between gap-3'>
+                  <div className='flex min-w-0 items-center gap-2.5'>
+                    <ProviderIcon hints={[m.model_name]} size={22} />
+                    <div className='min-w-0'>
+                      <div className='flex items-center gap-1.5'>
+                        <h3 className='ef-mono truncate text-base font-extrabold'>
+                          {m.model_name}
+                        </h3>
+                        <button
+                          type='button'
+                          title={pick(lang, '复制模型名', 'Copy model ID')}
+                          onClick={() => handleCopyModel(m.model_name)}
+                          className='shrink-0 p-1 text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                        >
+                          {copiedModel === m.model_name ? (
+                            <Check className='size-3.5 text-[var(--ef-green)]' />
+                          ) : (
+                            <Copy className='size-3.5' />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`ef-mono shrink-0 px-2 py-0.5 text-[10px] font-bold ${
+                      !hasHealth
+                        ? 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                        : healthy
+                          ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
+                          : 'bg-[var(--ef-orange)]/15 text-[var(--ef-orange)]'
+                    }`}
+                  >
+                    {!hasHealth
+                      ? pick(lang, '待采样', 'IDLE')
+                      : healthy
+                        ? pick(lang, '正常', 'ONLINE')
+                        : pick(lang, '波动', 'DEGRADED')}
+                  </span>
+                </div>
+
+                {/* Description & tags */}
+                <div className='relative z-10 space-y-2'>
+                  <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
+                    {lang === 'zh' ? meta.zh : meta.en}
+                  </p>
+                  <div className='flex flex-wrap gap-1.5'>
+                    {meta.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className='ef-mono border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/70 px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Real Latency & Availability strip */}
+                <div className='relative z-10 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3'>
+                  <div className='flex items-center justify-between gap-2 text-xs'>
+                    <div className='flex items-center gap-3'>
+                      <div>
+                        <span className='ef-eyebrow mr-1.5 text-[10px]'>
+                          {pick(lang, '延迟', 'LAT')}
+                        </span>
+                        <span className='ef-mono font-bold'>
+                          {hasHealth && health!.avg_latency_ms > 0
+                            ? `${(health!.avg_latency_ms / 1000).toFixed(1)}s`
+                            : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className='ef-eyebrow mr-1.5 text-[10px]'>
+                          {pick(lang, '可用率', 'UP')}
+                        </span>
+                        <span
+                          className={`ef-mono font-bold ${
+                            !hasHealth
+                              ? 'text-[var(--ef-ink-2)]'
+                              : healthy
+                                ? 'text-[var(--ef-green)]'
+                                : 'text-[var(--ef-orange)]'
+                          }`}
+                        >
+                          {hasHealth ? `${health!.availability_pct.toFixed(1)}%` : '—'}
+                        </span>
+                      </div>
+                    </div>
+                    {hasHealth && (
+                      <span className='ef-mono text-[10px] text-[var(--ef-ink-2)]'>
+                        {pick(lang, `近 ${health!.total} 次`, `${health!.total} reqs`)}
+                      </span>
+                    )}
+                  </div>
+                  <div className='mt-2 flex h-2.5 items-center gap-[2px]'>
+                    {bars.length === 0 ? (
+                      <div className='h-full w-full bg-[var(--ef-chip)]/70' />
+                    ) : (
+                      bars.map((ok, i) => (
+                        <span
+                          key={i}
+                          className={`h-full flex-1 ${
+                            ok === 1 ? 'bg-[var(--ef-green)]' : 'bg-[var(--ef-red)]'
+                          }`}
+                        />
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Price Strip */}
+                <div className='relative z-10 grid grid-cols-3 gap-2 border-t border-[var(--ef-rule)] pt-3'>
+                  {isPerCall ? (
+                    <div className='col-span-3'>
+                      <div className='ef-eyebrow text-[10px]'>
+                        {pick(lang, '按次计费', 'PER CALL')}
+                      </div>
+                      <div className='ef-mono mt-0.5 text-sm font-extrabold text-[var(--ef-green)]'>
+                        {cur}{callPrice.toFixed(4)} / {pick(lang, '次', 'call')}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <div className='ef-eyebrow text-[10px]'>
+                          {pick(lang, '输入', 'INPUT')}
+                        </div>
+                        <div className='ef-mono mt-0.5 text-xs font-extrabold'>
+                          {formatPerMillion(inPerM, cur)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className='ef-eyebrow text-[10px]'>
+                          {pick(lang, '输出', 'OUTPUT')}
+                        </div>
+                        <div className='ef-mono mt-0.5 text-xs font-extrabold'>
+                          {formatPerMillion(outPerM, cur)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className='ef-eyebrow text-[10px]'>
+                          {pick(lang, '缓存读取', 'CACHED')}
+                        </div>
+                        <div className='ef-mono mt-0.5 text-xs font-extrabold text-[var(--ef-green)]'>
+                          {cacheReadPerM !== null ? formatPerMillion(cacheReadPerM, cur) : '—'}
+                        </div>
+                      </div>
+                    </>
                   )}
-                </td>
+                </div>
+
+                {/* Group Chips */}
+                <div className='relative z-10 flex flex-wrap gap-1.5'>
+                  {(m.enable_groups || []).map((g) => {
+                    const r = groupRatioMap[g]
+                    return (
+                      <span
+                        key={g}
+                        className='ef-mono inline-flex items-center gap-1 bg-[var(--ef-chip)] px-2 py-0.5 text-[11px]'
+                      >
+                        <ProviderIcon hints={[g, usableGroupMap[g]]} size={12} />
+                        <span>{g}</span>
+                        {r !== undefined && (
+                          <span className='font-bold text-[var(--ef-signal)]'>×{r}</span>
+                        )}
+                      </span>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        /* Table View */
+        <div className='ef-panel overflow-x-auto'>
+          <table className='w-full text-left text-xs'>
+            <thead>
+              <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
+                <th className='ef-eyebrow px-4 py-3'>{pick(lang, '模型名称', 'Model')}</th>
+                <th className='ef-eyebrow px-3 py-3'>{pick(lang, '计费模式', 'Billing')}</th>
+                <th className='ef-eyebrow px-3 py-3'>{pick(lang, '输入单价', 'Input')}</th>
+                <th className='ef-eyebrow px-3 py-3'>{pick(lang, '输出单价', 'Output')}</th>
+                <th className='ef-eyebrow px-3 py-3'>{pick(lang, '缓存读取', 'Cache Read')}</th>
+                <th className='ef-eyebrow px-3 py-3'>{pick(lang, '缓存写入', 'Cache Write')}</th>
+                <th className='ef-eyebrow px-3 py-3'>{pick(lang, '可用分组', 'Groups')}</th>
               </tr>
-            ) : (
-              filtered.map((m) => {
+            </thead>
+            <tbody className='divide-y divide-[var(--ef-rule)]'>
+              {filtered.map((m) => {
                 const { ratio: rowRatio } = getEffectiveGroupForModel(m)
                 const cur = isDomesticModel(m.model_name) ? '¥' : '$'
                 const isPerCall = m.quota_type === 1
@@ -268,11 +609,11 @@ export function PricingPage({ lang }: { lang: Lang }) {
                     </td>
                   </tr>
                 )
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

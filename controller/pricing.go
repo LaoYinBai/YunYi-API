@@ -2,7 +2,9 @@ package controller
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -130,4 +132,100 @@ func ResetModelRatio(c *gin.Context) {
 		return
 	}
 	common.ApiSuccessT(c, "Model ratios reset", nil)
+}
+
+type ModelHealthStat struct {
+	ModelName       string  `json:"model_name"`
+	Total           int     `json:"total"`
+	Success         int     `json:"success"`
+	AvailabilityPct float64 `json:"availability_pct"`
+	AvgLatencyMs    int     `json:"avg_latency_ms"`
+	Recent          []int   `json:"recent"`
+}
+
+// GetModelHealth returns strictly aggregated, non-PII model reliability and
+// average latency metrics computed from the last 7 days of consume/error logs.
+func GetModelHealth(c *gin.Context) {
+	if model.LOG_DB == nil {
+		common.ApiSuccess(c, []ModelHealthStat{})
+		return
+	}
+	type logSample struct {
+		ModelName string `gorm:"column:model_name"`
+		Type      int    `gorm:"column:type"`
+		UseTime   int    `gorm:"column:use_time"`
+	}
+	since := time.Now().Add(-7 * 24 * time.Hour).Unix()
+	var rows []logSample
+	err := model.LOG_DB.Table("logs").
+		Select("model_name, type, use_time").
+		Where("created_at >= ? AND model_name <> '' AND type IN ?", since, []int{model.LogTypeConsume, model.LogTypeError}).
+		Order("created_at desc").
+		Limit(2000).
+		Scan(&rows).Error
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+
+	type acc struct {
+		total      int
+		success    int
+		latencySum int64
+		latencyCnt int64
+		recentDesc []int
+	}
+	stats := make(map[string]*acc)
+	for _, r := range rows {
+		a, ok := stats[r.ModelName]
+		if !ok {
+			a = &acc{}
+			stats[r.ModelName] = a
+		}
+		a.total++
+		okFlag := 0
+		if r.Type == model.LogTypeConsume {
+			a.success++
+			okFlag = 1
+			if r.UseTime > 0 {
+				a.latencySum += int64(r.UseTime) * 1000
+				a.latencyCnt++
+			}
+		}
+		if len(a.recentDesc) < 24 {
+			a.recentDesc = append(a.recentDesc, okFlag)
+		}
+	}
+
+	out := make([]ModelHealthStat, 0, len(stats))
+	for name, a := range stats {
+		pct := 0.0
+		if a.total > 0 {
+			pct = float64(a.success) * 100.0 / float64(a.total)
+		}
+		avgMs := 0
+		if a.latencyCnt > 0 {
+			avgMs = int(a.latencySum / a.latencyCnt)
+		}
+		recent := slices.Clone(a.recentDesc)
+		slices.Reverse(recent)
+		out = append(out, ModelHealthStat{
+			ModelName:       name,
+			Total:           a.total,
+			Success:         a.success,
+			AvailabilityPct: pct,
+			AvgLatencyMs:    avgMs,
+			Recent:          recent,
+		})
+	}
+	slices.SortFunc(out, func(x, y ModelHealthStat) int {
+		if x.ModelName < y.ModelName {
+			return -1
+		}
+		if x.ModelName > y.ModelName {
+			return 1
+		}
+		return 0
+	})
+	common.ApiSuccess(c, out)
 }

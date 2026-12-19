@@ -500,6 +500,26 @@ export async function revealTokenKey(id: number): Promise<string | null> {
 // Pricing & Logs
 // ============================================================================
 
+export interface ModelHealthItem {
+  model_name: string
+  total: number
+  success: number
+  availability_pct: number
+  avg_latency_ms: number
+  recent: number[]
+}
+
+export async function fetchModelHealth(): Promise<ModelHealthItem[]> {
+  try {
+    const res = await api.get('/api/pricing/health', { skipErrorHandler: true })
+    return res.data?.success && Array.isArray(res.data?.data)
+      ? (res.data.data as ModelHealthItem[])
+      : []
+  } catch {
+    return []
+  }
+}
+
 export async function fetchPricing() {
   const res = await api.get('/api/pricing', { skipErrorHandler: true })
   return res.data
