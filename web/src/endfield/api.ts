@@ -284,10 +284,11 @@ export async function fetch2FAStatus(): Promise<TwoFAStatusData> {
 }
 
 export async function requestSecurityProof(payload: {
-  scope: '2fa.setup' | '2fa.disable' | '2fa.backup_codes'
+  scope: '2fa.setup' | '2fa.disable' | '2fa.backup_codes' | 'admin.user.delete'
   method: 'password' | '2fa'
   password?: string
   code?: string
+  context?: Record<string, unknown>
 }) {
   const res = await api.post('/api/verify', payload, { skipErrorHandler: true })
   return res.data
@@ -774,8 +775,11 @@ export async function manageUser(
   return res.data
 }
 
-export async function deleteUser(id: number) {
-  const res = await api.delete(`/api/user/${id}`)
+export async function deleteUser(id: number, proofToken?: string) {
+  const res = await api.delete(`/api/user/${id}`, {
+    headers: proofToken ? { 'X-Security-Proof': proofToken } : undefined,
+    skipErrorHandler: true,
+  })
   return res.data
 }
 

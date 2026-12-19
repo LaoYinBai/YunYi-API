@@ -16,6 +16,7 @@ import {
   fetchUsers,
   formatQuota,
   manageUser,
+  requestSecurityProof,
   updateUser,
   type UserInfo,
 } from '../../api'
@@ -70,6 +71,9 @@ export function AdminUsersTab({
 
   // Delete confirm
   const [pendingDelete, setPendingDelete] = useState<UserInfo | null>(null)
+  const [deletePassword, setDeletePassword] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   const load = async (targetPage = page, kw = keyword) => {
     setLoading(true)
@@ -203,14 +207,45 @@ export function AdminUsersTab({
 
   const confirmDelete = async () => {
     if (!pendingDelete) return
+    if (!deletePassword.trim()) {
+      setDeleteError(
+        pick(lang, '请输入当前管理员密码以验证身份', 'Enter your admin password to verify')
+      )
+      return
+    }
     const target = pendingDelete
-    setPendingDelete(null)
-    const res = await deleteUser(target.id)
-    if (res?.success) {
-      onNotify(pick(lang, `用户 ${target.username} 已删除`, `User ${target.username} deleted`))
-      await load(page, keyword)
-    } else {
-      onNotify(res?.message || pick(lang, '删除失败', 'Delete failed'))
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const proofRes = await requestSecurityProof({
+        scope: 'admin.user.delete',
+        method: 'password',
+        password: deletePassword,
+        context: { user_id: target.id },
+      })
+      const proofToken: string | undefined = proofRes?.data?.proof_token
+      if (!proofRes?.success || !proofToken) {
+        setDeleteError(
+          proofRes?.message || pick(lang, '身份验证失败，请检查密码', 'Verification failed')
+        )
+        return
+      }
+      const res = await deleteUser(target.id, proofToken)
+      if (res?.success) {
+        setPendingDelete(null)
+        setDeletePassword('')
+        setDeleteError('')
+        onNotify(pick(lang, `用户 ${target.username} 已删除`, `User ${target.username} deleted`))
+        await load(page, keyword)
+      } else {
+        setDeleteError(res?.message || pick(lang, '删除失败', 'Delete failed'))
+      }
+    } catch (err: unknown) {
+      const respMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      const msg = respMsg || (err instanceof Error ? err.message : pick(lang, '删除失败', 'Delete failed'))
+      setDeleteError(msg)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -630,15 +665,42 @@ export function AdminUsersTab({
       <ConfirmModal
         open={Boolean(pendingDelete)}
         lang={lang}
+        busy={deleting}
+        confirmDisabled={!deletePassword.trim()}
         title={pick(lang, '确认删除用户', 'Delete User')}
         message={pick(
           lang,
           `即将永久删除用户「${pendingDelete?.username || ''}」(#${pendingDelete?.id ?? ''}) 及其关联数据，该操作不可恢复。`,
           `Permanently delete user "${pendingDelete?.username || ''}" (#${pendingDelete?.id ?? ''})? This cannot be undone.`
         )}
-        onCancel={() => setPendingDelete(null)}
+        onCancel={() => {
+          setPendingDelete(null)
+          setDeletePassword('')
+          setDeleteError('')
+        }}
         onConfirm={() => void confirmDelete()}
-      />
+      >
+        <div className='mt-4 space-y-2'>
+          <label className='ef-eyebrow block' htmlFor='ef-delete-user-pwd'>
+            {pick(lang, '管理员密码验证', 'Admin Password Verification')}
+          </label>
+          <input
+            id='ef-delete-user-pwd'
+            type='password'
+            autoComplete='new-password'
+            className='ef-input w-full'
+            placeholder={pick(lang, '请输入你的管理员登录密码', 'Enter your admin password')}
+            value={deletePassword}
+            onChange={(e) => {
+              setDeletePassword(e.target.value)
+              if (deleteError) setDeleteError('')
+            }}
+          />
+          {deleteError && (
+            <p className='text-xs font-bold text-[var(--ef-red)]'>{deleteError}</p>
+          )}
+        </div>
+      </ConfirmModal>
     </div>
   )
 }
