@@ -219,6 +219,9 @@ export function PricingPage({ lang }: { lang: Lang }) {
   const [selectedGroup, setSelectedGroup] = useState('ALL')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
   const [copiedModel, setCopiedModel] = useState<string | null>(null)
+  // Per-card group override, used only when the global filter is ALL:
+  // clicking a group chip on a card switches that card's prices to that group.
+  const [cardGroup, setCardGroup] = useState<Record<string, string>>({})
 
   useEffect(() => {
     const run = async () => {
@@ -278,6 +281,22 @@ export function PricingPage({ lang }: { lang: Lang }) {
       }
     }
     return { group: bestGroup, ratio: bestRatio }
+  }
+
+  // Cards view only: in ALL mode, a per-card chip click overrides the
+  // default (lowest-ratio) group for that card alone. In a specific-group
+  // view, or when no chip was clicked, this is identical to
+  // getEffectiveGroupForModel. A stale override (group no longer enabled
+  // for the model) is ignored.
+  const getCardGroupForModel = (m: PricingItem): { group: string; ratio: number } => {
+    if (selectedGroup === 'ALL') {
+      const override = cardGroup[m.model_name]
+      const enabled = m.enable_groups || []
+      if (override && enabled.includes(override)) {
+        return { group: override, ratio: groupRatioMap[override] ?? 1 }
+      }
+    }
+    return getEffectiveGroupForModel(m)
   }
 
   const filtered = useMemo(() => {
@@ -423,7 +442,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
       ) : viewMode === 'cards' ? (
         <div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
           {filtered.map((m) => {
-            const { group: rowGroup, ratio: rowRatio } = getEffectiveGroupForModel(m)
+            const { group: rowGroup, ratio: rowRatio } = getCardGroupForModel(m)
             const baseRowRatio = baseGroupRatioMap[rowGroup] ?? rowRatio
             const isRowDiscounted = baseRowRatio > rowRatio
             const cur = isDomesticModel(m.model_name) ? '¥' : '$'
@@ -622,32 +641,59 @@ export function PricingPage({ lang }: { lang: Lang }) {
                   )}
                 </div>
 
-                {/* Group Chips */}
+                {/* Group Chips — clickable in ALL view: switches this card's prices to that group */}
                 <div className='relative z-10 flex flex-wrap gap-1.5'>
                   {(m.enable_groups || []).map((g) => {
                     const r = groupRatioMap[g]
                     const baseR = baseGroupRatioMap[g]
                     const discounted = hasGroupDiscount(g)
-                    return (
-                      <span
-                        key={g}
-                        className={`ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] ${
-                          discounted
-                            ? 'border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/10'
-                            : 'bg-[var(--ef-chip)]'
-                        }`}
-                      >
+                    const isActive = selectedGroup === 'ALL' && rowGroup === g
+                    let chipClass =
+                      'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[var(--ef-chip)]'
+                    if (isActive) {
+                      chipClass =
+                        'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                    } else if (discounted) {
+                      chipClass =
+                        'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/10'
+                    }
+                    const chipInner = (
+                      <>
                         <ProviderIcon hints={[g, usableGroupMap[g]]} size={12} />
                         <span>{g}</span>
                         {discounted && baseR !== undefined && r !== undefined ? (
                           <>
                             <span className='line-through opacity-55'>×{baseR}</span>
-                            <span className='font-bold text-[var(--ef-green)]'>×{r}</span>
+                            <span className={isActive ? 'font-bold' : 'font-bold text-[var(--ef-green)]'}>
+                              ×{r}
+                            </span>
                           </>
                         ) : r !== undefined ? (
-                          <span className='font-bold text-[var(--ef-signal)]'>×{r}</span>
+                          <span className={isActive ? 'font-bold' : 'font-bold text-[var(--ef-signal)]'}>
+                            ×{r}
+                          </span>
                         ) : null}
-                      </span>
+                      </>
+                    )
+                    if (selectedGroup !== 'ALL') {
+                      return (
+                        <span key={g} className={chipClass}>
+                          {chipInner}
+                        </span>
+                      )
+                    }
+                    return (
+                      <button
+                        key={g}
+                        type='button'
+                        title={pick(lang, `按「${g}」分组计价`, `Price by group "${g}"`)}
+                        onClick={() =>
+                          setCardGroup((prev) => ({ ...prev, [m.model_name]: g }))
+                        }
+                        className={chipClass}
+                      >
+                        {chipInner}
+                      </button>
                     )
                   })}
                 </div>
