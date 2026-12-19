@@ -35,8 +35,9 @@ func GetUserGroups(c *gin.Context) {
 		// UserUsableGroups contains the groups that the user can use
 		if desc, ok := userUsableGroups[groupName]; ok {
 			usableGroups[groupName] = map[string]any{
-				"ratio": service.GetUserGroupRatio(userGroup, groupName),
-				"desc":  desc,
+				"ratio":      service.GetUserGroupRatio(userGroup, groupName),
+				"base_ratio": ratio_setting.GetGroupRatio(groupName),
+				"desc":       desc,
 			}
 		}
 	}

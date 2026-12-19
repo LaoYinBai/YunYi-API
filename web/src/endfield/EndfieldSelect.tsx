@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 export interface EndfieldSelectOption {
   value: string
   label: string
+  display?: ReactNode
   icon?: ReactNode
   disabled?: boolean
 }
@@ -54,7 +55,7 @@ export function EndfieldSelect({
         <span className='flex min-w-0 flex-1 items-center gap-2 truncate'>
           {selected?.icon}
           <span className={`truncate ${!selected && placeholder ? 'text-[var(--ef-ink-3)]' : ''}`}>
-            {selected ? selected.label : (placeholder ?? '')}
+            {selected ? (selected.display ?? selected.label) : (placeholder ?? '')}
           </span>
         </span>
         <SelectPrimitive.Icon className='shrink-0 text-[var(--ef-ink-2)]'>
@@ -85,7 +86,7 @@ export function EndfieldSelect({
                   <span className='flex min-w-0 items-center gap-2 truncate'>
                     {opt.icon}
                     <SelectPrimitive.ItemText className='truncate'>
-                      {opt.label}
+                      {opt.display ?? opt.label}
                     </SelectPrimitive.ItemText>
                   </span>
                   <SelectPrimitive.ItemIndicator className='shrink-0'>

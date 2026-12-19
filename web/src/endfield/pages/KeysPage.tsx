@@ -85,7 +85,7 @@ export function KeysPage({ status, lang }: KeysPageProps) {
   const [copiedId, setCopiedId] = useState<number | null>(null)
   const [copiedCurlId, setCopiedCurlId] = useState<number | null>(null)
   const [groups, setGroups] = useState<
-    Record<string, { desc: string; ratio: number | string }>
+    Record<string, { desc: string; ratio: number | string; base_ratio?: number }>
   >({})
   const [availableModels, setAvailableModels] = useState<string[]>([])
   const [modelSearch, setModelSearch] = useState('')
@@ -430,15 +430,29 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                   },
                   ...groupKeys.map((g) => {
                     const entry = groups[g]
+                    const ratio = typeof entry?.ratio === 'number' ? entry.ratio : null
+                    const baseRatio = typeof entry?.base_ratio === 'number' ? entry.base_ratio : null
+                    const discounted = ratio !== null && baseRatio !== null && baseRatio > ratio
                     const suffix =
-                      typeof entry?.ratio === 'number'
-                        ? ` (×${entry.ratio})`
+                      ratio !== null
+                        ? discounted
+                          ? ` (×${baseRatio} → ×${ratio})`
+                          : ` (×${ratio})`
                         : entry?.desc
                           ? ` (${entry.desc})`
                           : ''
                     return {
                       value: g,
                       label: `${g}${suffix}`,
+                      display: discounted ? (
+                        <span className='inline-flex items-center gap-1'>
+                          <span>{g}</span>
+                          <span className='opacity-60'>(</span>
+                          <span className='line-through opacity-60'>×{baseRatio}</span>
+                          <span className='font-bold text-[var(--ef-green)]'>×{ratio}</span>
+                          <span className='opacity-60'>)</span>
+                        </span>
+                      ) : undefined,
                       icon: <ProviderIcon hints={[g, entry?.desc]} size={14} />,
                     }
                   }),
