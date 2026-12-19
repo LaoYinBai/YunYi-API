@@ -14,6 +14,7 @@ const FRIENDLY_VENDOR_PATTERNS: ReadonlyArray<{
   { pattern: /\bkimi\b|moonshot|月之暗面/i, icon: 'Moonshot.Color' },
   { pattern: /\bgrok\b|\bxai\b/i, icon: 'XAI' },
   { pattern: /\bminimax\b|minimax|海螺/i, icon: 'Minimax.Color' },
+  { pattern: /\bmimo\b|xiaomi|小米/i, icon: 'Xiaomi' },
   { pattern: /\bdoubao\b|豆包|volc|火山/i, icon: 'Doubao.Color' },
   { pattern: /\bmidjourney\b|\bmj\b/i, icon: 'Midjourney' },
   { pattern: /\bkling\b|可灵/i, icon: 'Kling.Color' },

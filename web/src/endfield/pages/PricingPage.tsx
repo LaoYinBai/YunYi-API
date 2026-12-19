@@ -11,7 +11,7 @@ import { pick, tr, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
 
 const DOMESTIC_MODEL_PATTERN =
-  /deepseek|qwen|glm|chatglm|kimi|moonshot|doubao|minimax|ernie|hunyuan|step-/i
+  /deepseek|qwen|glm|chatglm|kimi|moonshot|doubao|minimax|mimo|ernie|hunyuan|step-/i
 
 function isDomesticModel(modelName: string): boolean {
   return DOMESTIC_MODEL_PATTERN.test(modelName)
@@ -95,6 +95,91 @@ const MODEL_META_MAP: Record<string, ModelMeta> = {
     zh: 'DeepSeek 高速轻量模型，响应快、性价比极高，支持缓存命中折扣。',
     en: 'Fast, cost-effective DeepSeek model with prefix cache discounts.',
     tags: ['高速', '低价', '缓存'],
+  },
+  'claude-opus-5-5': {
+    zh: 'Claude 旗舰长程编程与专业知识推理模型，支持缓存读取折扣。',
+    en: 'Flagship Claude model for long-horizon coding and expert reasoning.',
+    tags: ['旗舰', '编程', '推理'],
+  },
+  'claude-sonnet-5-5': {
+    zh: 'Claude 均衡主力编程模型，适合智能体协作与高并发日常开发。',
+    en: 'Balanced Claude workhorse for agents and high-concurrency coding.',
+    tags: ['编程', '均衡', 'Agent'],
+  },
+  'claude-haiku-5-5': {
+    zh: 'Claude 轻量快速模型，适合高响应对话、路由与办公批处理。',
+    en: 'Fast lightweight Claude tier for routing and everyday tasks.',
+    tags: ['高速', '低价'],
+  },
+  'claude-fable-5-2': {
+    zh: 'Claude Fable 5.2 高难推理模型，擅长长程智能体任务与深度分析。',
+    en: 'Claude Fable 5.2 for hard reasoning and long-horizon agent workflows.',
+    tags: ['推理', 'Agent', '旗舰'],
+  },
+  'claude-fable-5-1': {
+    zh: 'Claude Fable 5.1 推理底座，兼顾复杂规划与创意写作质量。',
+    en: 'Claude Fable 5.1 reasoning tier for planning and writing.',
+    tags: ['推理', '规划'],
+  },
+  'claude-fable-5': {
+    zh: 'Claude Fable 5 系列，适合创意写作、深度分析与可控智能体。',
+    en: 'Claude Fable 5 for creative writing and controllable agents.',
+    tags: ['写作', '分析'],
+  },
+  'claude-opus-5': {
+    zh: 'Claude Opus 5 旗舰模型，面向复杂编程、智能体与专业工作。',
+    en: 'Claude Opus 5 flagship for complex coding and professional work.',
+    tags: ['旗舰', '编程'],
+  },
+  'claude-sonnet-5': {
+    zh: 'Claude Sonnet 5 均衡模型，适合日常编程、网页浏览与通用任务。',
+    en: 'Claude Sonnet 5 balanced tier for coding and general tasks.',
+    tags: ['编程', '均衡'],
+  },
+  'glm-5.3-flashx': {
+    zh: 'GLM-5.3 FlashX 高效增强版，兼顾响应速度与多模态理解。',
+    en: 'GLM-5.3 FlashX enhanced fast multimodal model.',
+    tags: ['国模', '高速', '多模态'],
+  },
+  'glm-5.3-flash': {
+    zh: '原生多模态 GLM 高速轻量模型，成本低、适合高频调用。',
+    en: 'Lightweight native multimodal GLM model for high-frequency calls.',
+    tags: ['国模', '低价', '多模态'],
+  },
+  'glm-5.3': {
+    zh: '智谱 GLM 旗舰模型，面向长程编程与复杂智能体工作流。',
+    en: 'Zhipu GLM flagship for long-horizon coding and agent workflows.',
+    tags: ['国模', '旗舰', '编程'],
+  },
+  'glm-5.2': {
+    zh: '智谱开源 GLM 旗舰底座，擅长长程推理与工具调用。',
+    en: 'Open-source GLM flagship for reasoning and tool calling.',
+    tags: ['国模', '旗舰', '推理'],
+  },
+  'MiniMax-M3': {
+    zh: 'MiniMax M3 主力模型，官方原生通道直连、高并发稳定。',
+    en: 'MiniMax M3 workhorse with stable native concurrency.',
+    tags: ['国模', '均衡'],
+  },
+  'mimo-v2.6-flash': {
+    zh: '小米 MiMo V2.6 Flash 高速轻量模型，缓存命中极其便宜。',
+    en: 'Xiaomi MiMo V2.6 Flash fast model with ultra-cheap cache hits.',
+    tags: ['国模', '高速', '缓存'],
+  },
+  'mimo-v2.6-pro': {
+    zh: '小米 MiMo V2.6 Pro 主力推理模型，性价比与缓存表现优异。',
+    en: 'Xiaomi MiMo V2.6 Pro reasoning model with strong cache discounts.',
+    tags: ['国模', '推理', '缓存'],
+  },
+  'kimi-k3.1-pro': {
+    zh: '月之暗面 Kimi K3.1 Pro 旗舰长文本模型，支持缓存写入/读取。',
+    en: 'Moonshot Kimi K3.1 Pro flagship long-context model.',
+    tags: ['国模', '旗舰', '长文本'],
+  },
+  'qwen3.8-max': {
+    zh: '通义千问 Qwen 3.8 Max 旗舰模型，中文理解与工具调用出色。',
+    en: 'Qwen 3.8 Max flagship with strong Chinese and tool-calling capabilities.',
+    tags: ['国模', '旗舰', '工具'],
   },
 }
 
