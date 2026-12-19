@@ -10,7 +10,7 @@ const FRIENDLY_VENDOR_PATTERNS: ReadonlyArray<{
 }> = [
   { pattern: /\bdeepseek\b|deepseek/i, icon: 'DeepSeek.Color' },
   { pattern: /\bopenai\b|\bgpt\b|gpt|codex|\bo[134]\b|sora/i, icon: 'OpenAI.Color' },
-  { pattern: /\bclaude\b|\banthropic\b|claude/i, icon: 'Claude.Color' },
+  { pattern: /\bclaude\b|\banthropic\b|\bccmax\b|claude|ccmax/i, icon: 'Claude.Color' },
   { pattern: /\bgemini\b|gemini|google/i, icon: 'Gemini.Color' },
   { pattern: /\bqwen\b|qwen|通义|千问|dashscope/i, icon: 'Qwen.Color' },
   { pattern: /\bglm\b|zhipu|智谱/i, icon: 'Zhipu.Color' },
