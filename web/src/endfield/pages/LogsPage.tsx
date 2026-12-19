@@ -7,6 +7,7 @@ import {
   Search,
 } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
+import { EndfieldSelect } from '../EndfieldSelect'
 
 import {
   calcCostSavings,
@@ -276,35 +277,35 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
               </>
             )}
 
-            <select
-              className='ef-input'
-              value={typeFilter}
-              onChange={(e) => {
+            <EndfieldSelect
+              value={String(typeFilter)}
+              onValueChange={(v) => {
                 setPage(1)
-                setTypeFilter(Number(e.target.value))
+                setTypeFilter(Number(v))
               }}
-            >
-              <option value={0}>{pick(lang, '全部类型', 'All Types')}</option>
-              <option value={2}>{pick(lang, '消费记录', 'Consume')}</option>
-              <option value={1}>{pick(lang, '充值记录', 'Top-up')}</option>
-              <option value={3}>{pick(lang, '管理操作', 'Manage')}</option>
-              <option value={4}>{pick(lang, '系统日志', 'System')}</option>
-              <option value={5}>{pick(lang, '调用错误', 'Error')}</option>
-            </select>
+              options={[
+                { value: '0', label: pick(lang, '全部类型', 'All Types') },
+                { value: '2', label: pick(lang, '消费记录', 'Consume') },
+                { value: '1', label: pick(lang, '充值记录', 'Top-up') },
+                { value: '3', label: pick(lang, '管理操作', 'Manage') },
+                { value: '4', label: pick(lang, '系统日志', 'System') },
+                { value: '5', label: pick(lang, '调用错误', 'Error') },
+              ]}
+            />
 
-            <select
-              className='ef-input'
+            <EndfieldSelect
               value={dateRange}
-              onChange={(e) => {
+              onValueChange={(v) => {
                 setPage(1)
-                setDateRange(e.target.value as DateRangeKey)
+                setDateRange(v as DateRangeKey)
               }}
-            >
-              <option value='all'>{pick(lang, '全部时间', 'All Time')}</option>
-              <option value='today'>{pick(lang, '今天', 'Today')}</option>
-              <option value='7d'>{pick(lang, '近 7 天', 'Last 7 Days')}</option>
-              <option value='30d'>{pick(lang, '近 30 天', 'Last 30 Days')}</option>
-            </select>
+              options={[
+                { value: 'all', label: pick(lang, '全部时间', 'All Time') },
+                { value: 'today', label: pick(lang, '今天', 'Today') },
+                { value: '7d', label: pick(lang, '近 7 天', 'Last 7 Days') },
+                { value: '30d', label: pick(lang, '近 30 天', 'Last 30 Days') },
+              ]}
+            />
           </div>
 
           <div className='flex flex-wrap items-center justify-between gap-2'>

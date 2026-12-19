@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchUserModelsByGroup, type TokenItem } from '../api'
@@ -64,48 +64,28 @@ describe('CCSwitchModal model dropdown', () => {
     mockedFetchByGroup.mockResolvedValue(['codex-auto-review', 'gpt-6.3-astra'])
     renderModal(makeToken('GPT Pro'))
 
-    const select = await screen.findByLabelText(/默认模型/)
-    expect(select.tagName).toBe('SELECT')
-
+    const trigger = await screen.findByRole('combobox', { name: /默认模型/ })
     await vi.waitFor(() => {
       expect(mockedFetchByGroup).toHaveBeenCalledWith('GPT Pro')
-      expect(
-        within(select as HTMLElement).queryByRole('option', {
-          name: 'deepseek-v4-pro',
-        })
-      ).toBeNull()
-      expect(
-        within(select as HTMLElement).queryByRole('option', {
-          name: 'deepseek-v4.1-flash',
-        })
-      ).toBeNull()
     })
-    expect(
-      within(select as HTMLElement).getByRole('option', {
-        name: 'gpt-6.3-astra',
-      })
-    ).toBeTruthy()
-    expect(
-      within(select as HTMLElement).getByRole('option', {
-        name: 'codex-auto-review',
-      })
-    ).toBeTruthy()
+    fireEvent.click(trigger)
+
+    const listbox = await screen.findByRole('listbox')
+    expect(listbox.textContent).toContain('gpt-6.3-astra')
+    expect(listbox.textContent).toContain('codex-auto-review')
+    expect(listbox.textContent).not.toContain('deepseek-v4-pro')
+    expect(listbox.textContent).not.toContain('deepseek-v4.1-flash')
   })
 
   it('falls back to all user models when the token has no explicit group', async () => {
     renderModal(makeToken(''))
 
-    const select = await screen.findByLabelText(/默认模型/)
-    expect(
-      within(select as HTMLElement).getByRole('option', {
-        name: 'deepseek-v4-pro',
-      })
-    ).toBeTruthy()
-    expect(
-      within(select as HTMLElement).getByRole('option', {
-        name: 'gpt-6.3-astra',
-      })
-    ).toBeTruthy()
+    const trigger = await screen.findByRole('combobox', { name: /默认模型/ })
+    fireEvent.click(trigger)
+
+    const listbox = await screen.findByRole('listbox')
+    expect(listbox.textContent).toContain('deepseek-v4-pro')
+    expect(listbox.textContent).toContain('gpt-6.3-astra')
     expect(mockedFetchByGroup).not.toHaveBeenCalled()
   })
 
@@ -113,20 +93,15 @@ describe('CCSwitchModal model dropdown', () => {
     mockedFetchByGroup.mockResolvedValue([])
     renderModal(makeToken('GPT Pro'))
 
-    const select = await screen.findByLabelText(/默认模型/)
-    expect(select.tagName).toBe('SELECT')
+    const trigger = await screen.findByRole('combobox', { name: /默认模型/ })
     await vi.waitFor(() => {
       expect(mockedFetchByGroup).toHaveBeenCalledWith('GPT Pro')
-      expect(
-        within(select as HTMLElement).queryByRole('option', {
-          name: 'gpt-6.3-astra',
-        })
-      ).toBeNull()
-      expect(
-        within(select as HTMLElement).queryByRole('option', {
-          name: 'deepseek-v4-pro',
-        })
-      ).toBeNull()
     })
+    fireEvent.click(trigger)
+
+    const listbox = await screen.findByRole('listbox')
+    expect(listbox.textContent).toContain('留空')
+    expect(listbox.textContent).not.toContain('gpt-6.3-astra')
+    expect(listbox.textContent).not.toContain('deepseek-v4-pro')
   })
 })

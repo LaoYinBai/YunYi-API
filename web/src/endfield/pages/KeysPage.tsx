@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { EndfieldSelect } from '../EndfieldSelect'
+import { ProviderIcon } from '../ProviderIcon'
 
 import {
   createToken,
@@ -377,20 +379,22 @@ export function KeysPage({ status, lang }: KeysPageProps) {
               <label className='ef-eyebrow mb-1 block'>
                 {pick(lang, 'QUOTA_MODE // 额度模式', 'QUOTA_MODE')}
               </label>
-              <select
-                className='ef-input'
+              <EndfieldSelect
                 value={form.unlimited ? 'unlimited' : 'limited'}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, unlimited: e.target.value === 'unlimited' }))
+                onValueChange={(v) =>
+                  setForm((f) => ({ ...f, unlimited: v === 'unlimited' }))
                 }
-              >
-                <option value='unlimited'>
-                  {pick(lang, '无限额度（跟随账号余额）', 'Unlimited (account balance)')}
-                </option>
-                <option value='limited'>
-                  {pick(lang, '指定额度上限 (USD)', 'Fixed Quota Limit (USD)')}
-                </option>
-              </select>
+                options={[
+                  {
+                    value: 'unlimited',
+                    label: pick(lang, '无限额度（跟随账号余额）', 'Unlimited (account balance)'),
+                  },
+                  {
+                    value: 'limited',
+                    label: pick(lang, '指定额度上限 (USD)', 'Fixed Quota Limit (USD)'),
+                  },
+                ]}
+              />
             </div>
 
             {!form.unlimited && (
@@ -413,44 +417,43 @@ export function KeysPage({ status, lang }: KeysPageProps) {
               <label className='ef-eyebrow mb-1 block'>
                 {pick(lang, 'GROUP // 令牌分组', 'GROUP')}
               </label>
-              <select
-                className='ef-input ef-mono'
+              <EndfieldSelect
+                mono
                 value={form.group}
-                onChange={(e) => setForm((f) => ({ ...f, group: e.target.value }))}
-              >
-                <option value=''>
-                  {pick(lang, '跟随用户默认分组', 'Follow User Group')}
-                </option>
-                {groupKeys.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                    {groups[g]?.desc ? ` (${groups[g].desc})` : ''}
-                  </option>
-                ))}
-              </select>
+                onValueChange={(v) => setForm((f) => ({ ...f, group: v }))}
+                options={[
+                  {
+                    value: '',
+                    label: pick(lang, '跟随用户默认分组', 'Follow User Group'),
+                  },
+                  ...groupKeys.map((g) => ({
+                    value: g,
+                    label: `${g}${groups[g]?.desc ? ` (${groups[g].desc})` : ''}`,
+                    icon: <ProviderIcon hints={[g, groups[g]?.desc]} size={14} />,
+                  })),
+                ]}
+              />
             </div>
 
             <div>
               <label className='ef-eyebrow mb-1 block'>
                 {pick(lang, 'EXPIRY // 有效期', 'EXPIRY')}
               </label>
-              <select
-                className='ef-input'
+              <EndfieldSelect
                 value={form.expiryMode}
-                onChange={(e) =>
+                onValueChange={(v) =>
                   setForm((f) => ({
                     ...f,
-                    expiryMode: e.target.value as TokenFormState['expiryMode'],
+                    expiryMode: v as TokenFormState['expiryMode'],
                   }))
                 }
-              >
-                <option value='never'>{pick(lang, '永不过期', 'Never Expire')}</option>
-                <option value='7d'>{pick(lang, '7 天后过期', '7 Days')}</option>
-                <option value='30d'>{pick(lang, '30 天后过期', '30 Days')}</option>
-                <option value='custom'>
-                  {pick(lang, '指定到期时间', 'Custom Date/Time')}
-                </option>
-              </select>
+                options={[
+                  { value: 'never', label: pick(lang, '永不过期', 'Never Expire') },
+                  { value: '7d', label: pick(lang, '7 天后过期', '7 Days') },
+                  { value: '30d', label: pick(lang, '30 天后过期', '30 Days') },
+                  { value: 'custom', label: pick(lang, '指定到期时间', 'Custom Date/Time') },
+                ]}
+              />
             </div>
 
             {form.expiryMode === 'custom' && (
@@ -696,8 +699,9 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                     </td>
                     <td className='px-4 py-3'>
                       <div className='flex flex-wrap gap-1'>
-                        <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
-                          {tok.group || 'default'}
+                        <span className='ef-mono inline-flex items-center gap-1 bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
+                          <ProviderIcon hints={[tok.group, groups[tok.group || '']?.desc]} size={12} />
+                          <span>{tok.group || 'default'}</span>
                         </span>
                         {limitCount > 0 && (
                           <span className='ef-mono bg-[var(--ef-signal)]/15 px-1.5 py-0.5 text-[10px] text-[var(--ef-ink)]'>

@@ -1,4 +1,4 @@
-import { Check, Copy, Search, Trash2 } from 'lucide-react'
+import { Check, Copy, Download, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 
 import {
@@ -86,6 +86,48 @@ export function AdminRedemptionsTab({
     void navigator.clipboard?.writeText(r.key)
     setCopiedId(r.id)
     window.setTimeout(() => setCopiedId(null), 1500)
+  }
+
+  const unusedCodes = items.filter((r) => r.status === 1).map((r) => r.key)
+
+  const handleCopyUnusedBatch = () => {
+    if (unusedCodes.length === 0) {
+      onNotify(pick(lang, '当前页没有未使用的兑换码', 'No unused codes on this page'))
+      return
+    }
+    void navigator.clipboard?.writeText(unusedCodes.join('\n'))
+    onNotify(
+      pick(
+        lang,
+        `已复制本页 ${unusedCodes.length} 个未使用兑换码（每行一个）`,
+        `Copied ${unusedCodes.length} unused code(s) (one per line)`
+      )
+    )
+  }
+
+  const handleExportUnusedTxt = () => {
+    if (unusedCodes.length === 0) {
+      onNotify(pick(lang, '当前页没有未使用的兑换码', 'No unused codes on this page'))
+      return
+    }
+    const blob = new Blob([`${unusedCodes.join('\n')}\n`], {
+      type: 'text/plain;charset=utf-8',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `yunyi-redemptions-p${page}.txt`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    onNotify(
+      pick(
+        lang,
+        `已导出本页 ${unusedCodes.length} 个未使用兑换码`,
+        `Exported ${unusedCodes.length} unused code(s)`
+      )
+    )
   }
 
   const confirmDeleteOne = async () => {
@@ -185,13 +227,39 @@ export function AdminRedemptionsTab({
           </button>
         </form>
 
-        <button
-          type='button'
-          onClick={() => setConfirmClean(true)}
-          className='ef-btn-outline h-10 px-4 text-xs text-[var(--ef-red)]'
-        >
-          {pick(lang, '清理已失效兑换码', 'Clean Used / Invalid')}
-        </button>
+        <div className='flex flex-wrap items-center gap-2'>
+          <button
+            type='button'
+            onClick={handleCopyUnusedBatch}
+            disabled={unusedCodes.length === 0}
+            className='ef-btn-outline inline-flex h-10 items-center gap-1.5 px-4 text-xs disabled:opacity-40'
+          >
+            <Copy className='size-3.5' />
+            <span>
+              {pick(
+                lang,
+                `复制未使用 (${unusedCodes.length})`,
+                `Copy Unused (${unusedCodes.length})`
+              )}
+            </span>
+          </button>
+          <button
+            type='button'
+            onClick={handleExportUnusedTxt}
+            disabled={unusedCodes.length === 0}
+            className='ef-btn-outline inline-flex h-10 items-center gap-1.5 px-4 text-xs disabled:opacity-40'
+          >
+            <Download className='size-3.5' />
+            <span>{pick(lang, '导出 TXT', 'Export TXT')}</span>
+          </button>
+          <button
+            type='button'
+            onClick={() => setConfirmClean(true)}
+            className='ef-btn-outline h-10 px-4 text-xs text-[var(--ef-red)]'
+          >
+            {pick(lang, '清理已失效兑换码', 'Clean Used / Invalid')}
+          </button>
+        </div>
       </div>
 
       <div className='ef-panel overflow-x-auto'>

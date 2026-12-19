@@ -9,7 +9,9 @@ import {
   type SystemStatus,
   type TokenItem,
 } from './api'
+import { EndfieldSelect } from './EndfieldSelect'
 import { pick, type Lang } from './i18n'
+import { ProviderIcon } from './ProviderIcon'
 
 type CCSwitchApp = 'claude' | 'codex' | 'gemini' | 'opencode' | 'openclaw'
 
@@ -395,19 +397,20 @@ export function CCSwitchModal({
               <label className='ef-eyebrow mb-1 block' htmlFor='ef-ccswitch-model'>
                 {pick(lang, '默认模型（原生模型可留空）', 'DEFAULT MODEL (OPTIONAL)')}
               </label>
-              <select
+              <EndfieldSelect
                 id='ef-ccswitch-model'
-                className='ef-input ef-mono'
+                mono
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
-              >
-                <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
-                {modelList.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setModel}
+                options={[
+                  { value: '', label: pick(lang, '留空', 'Leave blank') },
+                  ...modelList.map((m) => ({
+                    value: m,
+                    label: m,
+                    icon: <ProviderIcon hints={[m]} size={14} />,
+                  })),
+                ]}
+              />
             </div>
           </div>
 
@@ -421,45 +424,51 @@ export function CCSwitchModal({
                 )}
               </div>
               <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
-                <select
-                  className='ef-input ef-mono py-1.5'
-                  aria-label='Haiku model'
+                <EndfieldSelect
+                  mono
+                  ariaLabel='Haiku model'
+                  triggerClassName='py-1.5'
                   value={haikuModel}
-                  onChange={(e) => setHaikuModel(e.target.value)}
-                >
-                  <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
-                  {modelList.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className='ef-input ef-mono py-1.5'
-                  aria-label='Sonnet model'
+                  onValueChange={setHaikuModel}
+                  options={[
+                    { value: '', label: pick(lang, '留空', 'Leave blank') },
+                    ...modelList.map((m) => ({
+                      value: m,
+                      label: m,
+                      icon: <ProviderIcon hints={[m]} size={14} />,
+                    })),
+                  ]}
+                />
+                <EndfieldSelect
+                  mono
+                  ariaLabel='Sonnet model'
+                  triggerClassName='py-1.5'
                   value={sonnetModel}
-                  onChange={(e) => setSonnetModel(e.target.value)}
-                >
-                  <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
-                  {modelList.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className='ef-input ef-mono py-1.5'
-                  aria-label='Opus model'
+                  onValueChange={setSonnetModel}
+                  options={[
+                    { value: '', label: pick(lang, '留空', 'Leave blank') },
+                    ...modelList.map((m) => ({
+                      value: m,
+                      label: m,
+                      icon: <ProviderIcon hints={[m]} size={14} />,
+                    })),
+                  ]}
+                />
+                <EndfieldSelect
+                  mono
+                  ariaLabel='Opus model'
+                  triggerClassName='py-1.5'
                   value={opusModel}
-                  onChange={(e) => setOpusModel(e.target.value)}
-                >
-                  <option value=''>{pick(lang, '留空', 'Leave blank')}</option>
-                  {modelList.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setOpusModel}
+                  options={[
+                    { value: '', label: pick(lang, '留空', 'Leave blank') },
+                    ...modelList.map((m) => ({
+                      value: m,
+                      label: m,
+                      icon: <ProviderIcon hints={[m]} size={14} />,
+                    })),
+                  ]}
+                />
               </div>
             </div>
           )}
@@ -484,16 +493,18 @@ export function CCSwitchModal({
               </label>
 
               {syncBalance && (
-                <select
-                  className='ef-input ef-mono w-auto py-1 text-[11px]'
+                <EndfieldSelect
+                  mono
+                  triggerClassName='w-auto min-w-[140px] py-1 text-[11px]'
                   value={autoInterval}
-                  onChange={(e) => setAutoInterval(e.target.value)}
-                >
-                  <option value='0'>{pick(lang, '仅手动刷新', 'Manual only')}</option>
-                  <option value='5'>{pick(lang, '每 5 分钟刷新', 'Every 5m')}</option>
-                  <option value='10'>{pick(lang, '每 10 分钟刷新', 'Every 10m')}</option>
-                  <option value='30'>{pick(lang, '每 30 分钟刷新', 'Every 30m')}</option>
-                </select>
+                  onValueChange={setAutoInterval}
+                  options={[
+                    { value: '0', label: pick(lang, '仅手动刷新', 'Manual only') },
+                    { value: '5', label: pick(lang, '每 5 分钟刷新', 'Every 5m') },
+                    { value: '10', label: pick(lang, '每 10 分钟刷新', 'Every 10m') },
+                    { value: '30', label: pick(lang, '每 30 分钟刷新', 'Every 30m') },
+                  ]}
+                />
               )}
             </div>
 

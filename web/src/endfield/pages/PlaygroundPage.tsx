@@ -8,7 +8,9 @@ import {
   type SystemStatus,
   type TokenItem,
 } from '../api'
+import { EndfieldSelect } from '../EndfieldSelect'
 import { pick, type Lang } from '../i18n'
+import { ProviderIcon } from '../ProviderIcon'
 
 interface PlaygroundPageProps {
   status: SystemStatus
@@ -242,22 +244,24 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             <label className='ef-eyebrow mb-1 block'>
               {pick(lang, '使用已有密钥', 'API KEY')}
             </label>
-            <select
-              className='ef-input ef-mono'
+            <EndfieldSelect
+              mono
               value={selectedTokenId}
-              onChange={(e) => setSelectedTokenId(e.target.value)}
-            >
-              <option value=''>
-                {tokens.length
-                  ? pick(lang, '-- 选择账号密钥 --', '-- Select key --')
-                  : pick(lang, '暂无启用密钥，请在下方粘贴', 'No active keys')}
-              </option>
-              {tokens.map((t) => (
-                <option key={t.id} value={String(t.id)}>
-                  {t.name} ({t.group || 'default'})
-                </option>
-              ))}
-            </select>
+              onValueChange={setSelectedTokenId}
+              options={[
+                {
+                  value: '',
+                  label: tokens.length
+                    ? pick(lang, '-- 选择账号密钥 --', '-- Select key --')
+                    : pick(lang, '暂无启用密钥，请在下方粘贴', 'No active keys'),
+                },
+                ...tokens.map((t) => ({
+                  value: String(t.id),
+                  label: `${t.name} (${t.group || 'default'})`,
+                  icon: <ProviderIcon hints={[t.group, t.name]} size={14} />,
+                })),
+              ]}
+            />
           </div>
 
           <div>

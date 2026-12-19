@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { EndfieldSelect } from '../../EndfieldSelect'
+import { ProviderIcon } from '../../ProviderIcon'
 
 import {
   CHANNEL_TYPES,
@@ -419,17 +421,15 @@ export function AdminChannelsTab({ lang, onNotify }: AdminChannelsTabProps) {
 
             <div>
               <label className='ef-eyebrow mb-1 block'>{pick(lang, '渠道类型', 'TYPE')}</label>
-              <select
-                className='ef-input'
-                value={form.type}
-                onChange={(e) => setForm((f) => ({ ...f, type: Number(e.target.value) }))}
-              >
-                {CHANNEL_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label} (Type {t.value})
-                  </option>
-                ))}
-              </select>
+              <EndfieldSelect
+                value={String(form.type)}
+                onValueChange={(v) => setForm((f) => ({ ...f, type: Number(v) }))}
+                options={CHANNEL_TYPES.map((t) => ({
+                  value: String(t.value),
+                  label: `${t.label} (Type ${t.value})`,
+                  icon: <ProviderIcon hints={[t.label]} size={14} />,
+                }))}
+              />
             </div>
 
             <div>
@@ -697,9 +697,22 @@ export function AdminChannelsTab({ lang, onNotify }: AdminChannelsTabProps) {
                 <tr key={c.id} className='hover:bg-[var(--ef-panel-muted)]/60'>
                   <td className='ef-mono px-3 py-3'>#{c.id}</td>
                   <td className='px-3 py-3'>
-                    <div className='font-semibold'>{c.name}</div>
-                    <div className='ef-mono text-[10px] text-[var(--ef-ink-2)]'>
-                      {getChannelTypeLabel(c.type)}
+                    <div className='flex items-center gap-2'>
+                      <ProviderIcon
+                        hints={[
+                          c.name,
+                          c.group,
+                          ...(c.models ? c.models.split(',').slice(0, 3) : []),
+                          getChannelTypeLabel(c.type),
+                        ]}
+                        size={18}
+                      />
+                      <div>
+                        <div className='font-semibold'>{c.name}</div>
+                        <div className='ef-mono text-[10px] text-[var(--ef-ink-2)]'>
+                          {getChannelTypeLabel(c.type)}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td className='px-3 py-3'>
@@ -714,7 +727,10 @@ export function AdminChannelsTab({ lang, onNotify }: AdminChannelsTabProps) {
                     </span>
                   </td>
                   <td className='ef-mono px-3 py-3'>
-                    <div>{c.group || 'default'}</div>
+                    <div className='inline-flex items-center gap-1.5'>
+                      <ProviderIcon hints={[c.group, c.name]} size={13} />
+                      <span>{c.group || 'default'}</span>
+                    </div>
                     <div className='text-[10px] text-[var(--ef-ink-2)]'>
                       P:{c.priority ?? 0} · W:{c.weight ?? 0}
                     </div>
