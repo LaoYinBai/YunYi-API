@@ -1,5 +1,8 @@
+import { Layers } from 'lucide-react'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
+
+const DOMESTIC_GROUP_PATTERN = /国模/
 
 const FRIENDLY_VENDOR_PATTERNS: ReadonlyArray<{
   pattern: RegExp
@@ -47,6 +50,16 @@ export function ProviderIcon({
   size = 16,
   className = '',
 }: ProviderIconProps) {
+  if (hints.some((h) => h && DOMESTIC_GROUP_PATTERN.test(h))) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center align-middle ${className}`}
+        style={{ width: size, height: size }}
+      >
+        <Layers size={size} className='text-[var(--ef-green)]' />
+      </span>
+    )
+  }
   const icon = resolveEndfieldVendorIcon(...hints)
   if (!icon) return null
   return (
