@@ -51,6 +51,10 @@ html.dark {
   border-color: var(--ef-rule);
 }
 
+html {
+  font-size: 17px;
+}
+
 html,
 body {
   margin: 0;
@@ -75,11 +79,20 @@ body {
 
 .ef-eyebrow {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ef-ink-2);
+}
+
+/* Lift micro pixel sizes used across Endfield for comfortable Chinese readability */
+.text-\[10px\] {
+  font-size: 12px;
+}
+
+.text-\[11px\] {
+  font-size: 12.5px;
 }
 
 .ef-cut-sm {
@@ -170,7 +183,7 @@ body {
     color: var(--ef-ink);
     border: 1px solid var(--ef-rule);
     padding: 9px 12px;
-    font-size: 13.5px;
+    font-size: 14.5px;
     outline: none;
     transition: border-color 120ms ease;
   }
