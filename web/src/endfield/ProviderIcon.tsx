@@ -13,7 +13,7 @@ const FRIENDLY_VENDOR_PATTERNS: ReadonlyArray<{
   { pattern: /\bclaude\b|\banthropic\b|\bccmax\b|claude|ccmax/i, icon: 'Claude.Color' },
   { pattern: /\bgemini\b|gemini|google/i, icon: 'Gemini.Color' },
   { pattern: /\bqwen\b|qwen|通义|千问|dashscope/i, icon: 'Qwen.Color' },
-  { pattern: /\bglm\b|zhipu|智谱/i, icon: 'Zhipu.Color' },
+  { pattern: /\bglm\b|zhipu|智谱/i, icon: 'ZCode' },
   { pattern: /\bkimi\b|moonshot|月之暗面/i, icon: 'Moonshot.Color' },
   { pattern: /\bgrok\b|\bxai\b/i, icon: 'XAI' },
   { pattern: /\bminimax\b|minimax|海螺/i, icon: 'Minimax.Color' },

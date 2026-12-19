@@ -61,6 +61,15 @@ describe('resolveModelProvider', () => {
     }
   })
 
+  it('maps the GLM family to Zhipu with the ZCode icon', () => {
+    for (const model of ['glm-5.2', 'glm-5.3', 'glm-5.3-flash', 'glm-5.3-flashx', 'glm-5.4']) {
+      expect(resolveModelProvider(model)).toMatchObject({
+        name: 'Zhipu',
+        icon: 'ZCode',
+      })
+    }
+  })
+
   it('keeps existing matches', () => {
     expect(resolveModelProvider('deepseek-chat')).toMatchObject({
       name: 'DeepSeek',

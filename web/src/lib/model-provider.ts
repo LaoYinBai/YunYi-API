@@ -140,7 +140,7 @@ const MODEL_PROVIDER_RULES: readonly ModelProviderRule[] = [
   },
   {
     name: 'Zhipu',
-    icon: 'Zhipu.Color',
+    icon: 'ZCode',
     fallbackKeywords: ['glm-'],
     keywords: ['zhipu', 'zai-org', 'thudm', 'chatglm', 'cogview', 'cogvideo'],
     pattern: /(?:^|[/._-])glm(?=$|[-._])/,
