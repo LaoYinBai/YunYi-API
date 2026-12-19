@@ -30,6 +30,7 @@ function normalizePath(raw: string): string {
   const path = raw.split('?')[0].replace(/\/+$/, '') || '/'
   if (path === '/login') return '/sign-in'
   if (path === '/register') return '/sign-up'
+  if (path === '/reset') return '/user/reset'
   if (path === '/dashboard/overview' || path === '/dashboard/models') return '/dashboard'
   if (path === '/token') return '/keys'
   if (path.startsWith('/usage-logs')) return '/logs'
@@ -345,6 +346,14 @@ export function App() {
       ) : effectivePath === '/setup' ? (
         <AuthPage
           mode='setup'
+          status={status}
+          lang={lang}
+          onSuccess={handleAuthSuccess}
+          onNavigate={navigate}
+        />
+      ) : effectivePath === '/user/reset' ? (
+        <AuthPage
+          mode='reset'
           status={status}
           lang={lang}
           onSuccess={handleAuthSuccess}

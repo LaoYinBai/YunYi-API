@@ -1,18 +1,21 @@
-import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import {
   loginUser,
   registerUser,
+  resetPasswordWithToken,
   sendEmailVerificationCode,
+  sendPasswordResetEmail,
   submitSetup,
+  verify2FALogin,
   type SystemStatus,
 } from '../api'
 import brandLogo from '../brand-logo.png'
 import { pick, tr, type Lang } from '../i18n'
 
 interface AuthPageProps {
-  mode: 'login' | 'register' | 'setup'
+  mode: 'login' | 'register' | 'setup' | 'reset'
   status: SystemStatus
   lang: Lang
   onSuccess: (nextPath: string) => Promise<void>
@@ -38,6 +41,20 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
       ? new URLSearchParams(window.location.search).get('aff') || ''
       : ''
   )
+  const [resetEmail, setResetEmail] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('email') || ''
+      : ''
+  )
+  const [resetToken] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('token') || ''
+      : ''
+  )
+  const [resetPasswordResult, setResetPasswordResult] = useState('')
+  const [copiedResetPwd, setCopiedResetPwd] = useState(false)
+  const [twoFAFlowToken, setTwoFAFlowToken] = useState('')
+  const [twoFACode, setTwoFACode] = useState('')
   const [turnstileToken, setTurnstileToken] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -50,6 +67,8 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
 
   const turnstileEnabled =
     mode !== 'setup' &&
+    !(mode === 'reset' && Boolean(resetToken)) &&
+    !twoFAFlowToken &&
     Boolean(status.turnstile_check) &&
     Boolean(status.turnstile_site_key)
 
@@ -318,6 +337,75 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
     setError('')
     setNotice('')
 
+    if (twoFAFlowToken) {
+      if (!twoFACode.trim()) {
+        setError(pick(lang, '请输入 6 位动态验证码或备用恢复码', 'Enter your 2FA code'))
+        return
+      }
+      setLoading(true)
+      try {
+        const res = await verify2FALogin(twoFAFlowToken, twoFACode.trim())
+        if (!res?.success) {
+          setError(res?.message || pick(lang, '验证码错误或已过期', 'Invalid or expired code'))
+          return
+        }
+        await onSuccess('/dashboard')
+      } catch {
+        setError(pick(lang, '2FA 验证失败，请重试', '2FA verification failed'))
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
+    if (mode === 'reset') {
+      if (resetToken && resetEmail.trim()) {
+        setLoading(true)
+        try {
+          const res = await resetPasswordWithToken(resetEmail.trim(), resetToken)
+          if (!res?.success || !res?.data) {
+            setError(res?.message || pick(lang, '重置链接无效或已过期', 'Reset link invalid or expired'))
+            return
+          }
+          setResetPasswordResult(String(res.data))
+          setNotice(pick(lang, '密码已重置！请复制临时密码并尽快登录后修改。', 'Password reset! Copy your temporary password and sign in.'))
+        } catch {
+          setError(pick(lang, '重置失败，请重新申请重置邮件', 'Reset failed, request a new link'))
+        } finally {
+          setLoading(false)
+        }
+        return
+      }
+      if (!resetEmail.trim()) {
+        setError(pick(lang, '请输入注册邮箱', 'Please enter your email'))
+        return
+      }
+      if (turnstileEnabled && !turnstileToken) {
+        setError(pick(lang, '请先完成人机安全验证', 'Please complete the security check'))
+        return
+      }
+      setLoading(true)
+      try {
+        const res = await sendPasswordResetEmail(resetEmail.trim(), turnstileToken)
+        if (!res?.success) {
+          setError(res?.message || pick(lang, '发送失败，请稍后重试', 'Failed to send reset email'))
+          return
+        }
+        setNotice(
+          pick(
+            lang,
+            '如果该邮箱已注册，我们已发送密码重置链接，请查收邮箱（含垃圾箱）。',
+            'If this email is registered, a password reset link has been sent.'
+          )
+        )
+      } catch {
+        setError(pick(lang, '发送失败，请稍后重试', 'Failed to send reset email'))
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
     if (mode === 'register') {
       if (!email.trim()) {
         setError(pick(lang, '请先输入邮箱', 'Please enter your email first'))
@@ -394,6 +482,11 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
         setError(res?.message || pick(lang, '用户名或密码错误', 'Invalid username or password'))
         return
       }
+      if (res?.data?.require_verification && res?.data?.flow_token) {
+        setTwoFAFlowToken(String(res.data.flow_token))
+        setNotice(pick(lang, '该账号已开启两步验证，请输入 6 位动态验证码。', 'Enter your 6-digit 2FA code to complete sign-in.'))
+        return
+      }
       await onSuccess('/dashboard')
     } catch (err: unknown) {
       const msg =
@@ -408,15 +501,17 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
   }
 
   const titleMap = {
-    login: tr(lang, 'authLogin'),
+    login: twoFAFlowToken ? pick(lang, '两步验证', 'Two-Factor Check') : tr(lang, 'authLogin'),
     register: tr(lang, 'authRegister'),
     setup: tr(lang, 'authSetup'),
+    reset: pick(lang, '找回密码', 'Reset Password'),
   }
 
   const eyebrowMap = {
-    login: '// AUTH · SIGN_IN',
+    login: twoFAFlowToken ? '// AUTH · 2FA_VERIFY' : '// AUTH · SIGN_IN',
     register: '// AUTH · REGISTER',
     setup: '// AUTH · SETUP',
+    reset: '// AUTH · PASSWORD_RESET',
   }
 
   const activePager = PAGER_ITEMS[pagerIdx]
@@ -554,7 +649,60 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
             )}
 
             <form onSubmit={handleSubmit} className='mt-6 space-y-4'>
-              {mode !== 'register' && (
+              {twoFAFlowToken ? (
+                <div>
+                  <label className='ef-eyebrow mb-1.5 block'>
+                    {pick(lang, '2FA 动态验证码 / 备用恢复码', '2FA / BACKUP CODE')}
+                  </label>
+                  <input
+                    type='text'
+                    inputMode='numeric'
+                    className='ef-input ef-mono'
+                    value={twoFACode}
+                    onChange={(e) => setTwoFACode(e.target.value)}
+                    placeholder='123456'
+                    autoComplete='one-time-code'
+                  />
+                </div>
+              ) : mode === 'reset' ? (
+                <>
+                  <div>
+                    <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'email')}</label>
+                    <input
+                      type='email'
+                      className='ef-input ef-mono'
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      placeholder='name@example.com'
+                      autoComplete='email'
+                      disabled={Boolean(resetToken)}
+                    />
+                  </div>
+                  {resetPasswordResult && (
+                    <div className='border border-[var(--ef-signal)] bg-[var(--ef-signal)]/10 p-3'>
+                      <div className='ef-eyebrow mb-1.5 text-[var(--ef-ink)]'>
+                        {pick(lang, '临时新密码', 'TEMPORARY PASSWORD')}
+                      </div>
+                      <div className='flex items-center gap-2'>
+                        <code className='ef-mono flex-1 text-sm font-bold break-all select-all'>
+                          {resetPasswordResult}
+                        </code>
+                        <button
+                          type='button'
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(resetPasswordResult)
+                            setCopiedResetPwd(true)
+                            window.setTimeout(() => setCopiedResetPwd(false), 1500)
+                          }}
+                          className='ef-btn-outline p-2'
+                        >
+                          {copiedResetPwd ? <Check className='size-3.5 text-[var(--ef-green)]' /> : <Copy className='size-3.5' />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : mode !== 'register' && (
                 <div>
                   <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'username')}</label>
                   <input
@@ -568,7 +716,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                 </div>
               )}
 
-              {mode === 'register' && (
+              {!twoFAFlowToken && mode === 'register' && (
                 <div>
                   <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'email')}</label>
                   <input
@@ -608,19 +756,21 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                 </div>
               )}
 
-              <div>
-                <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'password')}</label>
-                <input
-                  type='password'
-                  className='ef-input ef-mono'
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={tr(lang, 'password')}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                />
-              </div>
+              {!twoFAFlowToken && mode !== 'reset' && (
+                <div>
+                  <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'password')}</label>
+                  <input
+                    type='password'
+                    className='ef-input ef-mono'
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={tr(lang, 'password')}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  />
+                </div>
+              )}
 
-              {(mode === 'register' || mode === 'setup') && (
+              {!twoFAFlowToken && (mode === 'register' || mode === 'setup') && (
                 <div>
                   <label className='ef-eyebrow mb-1.5 block'>{tr(lang, 'confirmPassword')}</label>
                   <input
@@ -634,7 +784,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                 </div>
               )}
 
-              {mode === 'register' && (
+              {!twoFAFlowToken && mode === 'register' && (
                 <div>
                   <label className='ef-eyebrow mb-1.5 block'>
                     {pick(lang, '邀请码（可选）', 'Invite Code (Optional)')}
@@ -657,32 +807,61 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
 
               <button
                 type='submit'
-                disabled={loading}
+                disabled={loading || (mode === 'reset' && Boolean(resetPasswordResult))}
                 className='ef-btn-signal ef-cut-btn mt-2 h-11 w-full text-sm tracking-wider uppercase'
               >
                 {loading
                   ? tr(lang, 'processing')
-                  : mode === 'setup'
-                    ? tr(lang, 'setupBtn')
-                    : mode === 'register'
-                      ? tr(lang, 'registerBtn')
-                      : tr(lang, 'signIn')}
+                  : twoFAFlowToken
+                    ? pick(lang, '验证并登录', 'Verify & Sign In')
+                    : mode === 'reset'
+                      ? resetToken
+                        ? pick(lang, '确认重置密码', 'Confirm Reset')
+                        : pick(lang, '发送重置邮件', 'Send Reset Link')
+                      : mode === 'setup'
+                        ? tr(lang, 'setupBtn')
+                        : mode === 'register'
+                          ? tr(lang, 'registerBtn')
+                          : tr(lang, 'signIn')}
               </button>
+              {twoFAFlowToken && (
+                <button
+                  type='button'
+                  onClick={() => {
+                    setTwoFAFlowToken('')
+                    setTwoFACode('')
+                    setError('')
+                    setNotice('')
+                  }}
+                  className='ef-btn-outline h-10 w-full text-xs uppercase'
+                >
+                  {pick(lang, '返回账号密码登录', 'Back to Password Login')}
+                </button>
+              )}
             </form>
 
-            {mode !== 'setup' && (
+            {mode !== 'setup' && !twoFAFlowToken && (
               <div className='mt-6 border-t border-[var(--ef-rule)] pt-4 text-center text-xs text-[var(--ef-ink-2)]'>
                 {mode === 'login' ? (
-                  <>
-                    {tr(lang, 'noAccount')}{' '}
+                  <div className='flex flex-wrap items-center justify-center gap-x-4 gap-y-2'>
+                    <span>
+                      {tr(lang, 'noAccount')}{' '}
+                      <button
+                        type='button'
+                        onClick={() => onNavigate('/sign-up')}
+                        className='font-bold text-[var(--ef-ink)] underline underline-offset-4'
+                      >
+                        {tr(lang, 'registerNow')}
+                      </button>
+                    </span>
                     <button
                       type='button'
-                      onClick={() => onNavigate('/sign-up')}
-                      className='font-bold text-[var(--ef-ink)] underline underline-offset-4'
+                      onClick={() => onNavigate('/user/reset')}
+                      className='font-semibold text-[var(--ef-ink-2)] underline underline-offset-4 hover:text-[var(--ef-ink)]'
                     >
-                      {tr(lang, 'registerNow')}
+                      {pick(lang, '忘记密码？', 'Forgot password?')}
                     </button>
-                  </>
+                  </div>
                 ) : (
                   <>
                     {tr(lang, 'hasAccount')}{' '}

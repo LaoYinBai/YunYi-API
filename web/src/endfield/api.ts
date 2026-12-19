@@ -223,6 +223,105 @@ export async function loginUser(
     ? `/api/user/login?turnstile=${encodeURIComponent(turnstile)}`
     : '/api/user/login'
   const res = await api.post(url, { username, password })
+  if (res.data?.success && res.data?.data && !res.data?.data?.require_verification) {
+    applyAuthBundle(res.data.data)
+  }
+  return res.data
+}
+
+export async function verify2FALogin(flowToken: string, code: string) {
+  const res = await api.post('/api/user/login/2fa', {
+    flow_token: flowToken,
+    method: '2fa',
+    code: code.trim(),
+  })
+  if (res.data?.success && res.data?.data) {
+    applyAuthBundle(res.data.data)
+  }
+  return res.data
+}
+
+export async function sendPasswordResetEmail(email: string, turnstile = '') {
+  const res = await api.get('/api/reset_password', {
+    params: { email: email.trim(), turnstile: turnstile || undefined },
+    skipErrorHandler: true,
+  })
+  return res.data
+}
+
+export async function resetPasswordWithToken(email: string, token: string) {
+  const res = await api.post(
+    '/api/user/reset',
+    { email: email.trim(), token: token.trim() },
+    { skipErrorHandler: true }
+  )
+  return res.data
+}
+
+export interface TwoFAStatusData {
+  enabled: boolean
+  backup_codes_remaining?: number
+}
+
+export interface TwoFASetupPayload {
+  secret: string
+  qr_code_data: string
+  backup_codes: string[]
+  flow_token: string
+  expires_at: number
+}
+
+export async function fetch2FAStatus(): Promise<TwoFAStatusData> {
+  try {
+    const res = await api.get('/api/user/2fa/status', { skipErrorHandler: true })
+    if (res.data?.success && res.data?.data) {
+      return res.data.data as TwoFAStatusData
+    }
+  } catch {
+    // ignore
+  }
+  return { enabled: false }
+}
+
+export async function requestSecurityProof(payload: {
+  scope: '2fa.setup' | '2fa.disable' | '2fa.backup_codes'
+  method: 'password' | '2fa'
+  password?: string
+  code?: string
+}) {
+  const res = await api.post('/api/verify', payload, { skipErrorHandler: true })
+  return res.data
+}
+
+export async function setup2FA(proofToken: string) {
+  const res = await api.post('/api/user/2fa/setup', {}, {
+    headers: { 'X-Security-Proof': proofToken },
+    skipErrorHandler: true,
+  })
+  return res.data
+}
+
+export async function enable2FA(flowToken: string, code: string) {
+  const res = await api.post(
+    '/api/user/2fa/enable',
+    { flow_token: flowToken, code: code.trim() },
+    { skipErrorHandler: true }
+  )
+  if (res.data?.success && res.data?.data) {
+    applyAuthBundle(res.data.data)
+  }
+  return res.data
+}
+
+export async function disable2FA(proofToken: string) {
+  const res = await api.post(
+    '/api/user/2fa/disable',
+    {},
+    {
+      headers: { 'X-Security-Proof': proofToken },
+      skipErrorHandler: true,
+    }
+  )
   if (res.data?.success && res.data?.data) {
     applyAuthBundle(res.data.data)
   }

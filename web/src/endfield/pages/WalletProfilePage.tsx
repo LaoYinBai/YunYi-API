@@ -20,6 +20,7 @@ import {
 import { ConfirmModal } from '../ConfirmModal'
 import { ContactAdminCard } from '../ContactAdminCard'
 import { pick, tr, type Lang } from '../i18n'
+import { TwoFASection } from '../TwoFASection'
 
 interface WalletProfilePageProps {
   user: UserInfo
@@ -463,8 +464,10 @@ export function WalletProfilePage({
             </button>
           </form>
 
-          {/* Active Sessions */}
-          <div className='ef-panel lg:col-span-7'>
+          {/* Active Sessions & 2FA */}
+          <div className='space-y-6 lg:col-span-7'>
+          <TwoFASection lang={lang} onMessage={setMsg} onError={setErr} />
+          <div className='ef-panel'>
             <div className='flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-5 py-3'>
               <div className='flex items-center gap-2'>
                 <Shield className='size-4 text-[var(--ef-signal)]' />
@@ -528,6 +531,7 @@ export function WalletProfilePage({
                 ))
               )}
             </div>
+          </div>
           </div>
         </div>
       )}

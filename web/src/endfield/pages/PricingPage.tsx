@@ -5,11 +5,18 @@ import { fetchPricing, type PricingItem } from '../api'
 import { pick, tr, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
 
-function formatPerMillion(usd: number): string {
-  if (!Number.isFinite(usd) || usd <= 0) return '$0.00 / 1M'
-  if (usd < 0.01) return `$${usd.toFixed(4)} / 1M`
-  if (usd < 1) return `$${usd.toFixed(3)} / 1M`
-  return `$${usd.toFixed(2)} / 1M`
+const DOMESTIC_MODEL_PATTERN =
+  /deepseek|qwen|glm|chatglm|kimi|moonshot|doubao|minimax|ernie|hunyuan|step-/i
+
+function isDomesticModel(modelName: string): boolean {
+  return DOMESTIC_MODEL_PATTERN.test(modelName)
+}
+
+function formatPerMillion(amount: number, currency = '$'): string {
+  if (!Number.isFinite(amount) || amount <= 0) return `${currency}0.00 / 1M`
+  if (amount < 0.01) return `${currency}${amount.toFixed(4)} / 1M`
+  if (amount < 1) return `${currency}${amount.toFixed(3)} / 1M`
+  return `${currency}${amount.toFixed(2)} / 1M`
 }
 
 export function PricingPage({ lang }: { lang: Lang }) {
@@ -179,6 +186,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
             ) : (
               filtered.map((m) => {
                 const { ratio: rowRatio } = getEffectiveGroupForModel(m)
+                const cur = isDomesticModel(m.model_name) ? '¥' : '$'
                 const isPerCall = m.quota_type === 1
                 const inUsdPerM = m.model_ratio * 2 * rowRatio
                 const outUsdPerM = inUsdPerM * (m.completion_ratio || 1)
@@ -208,11 +216,11 @@ export function PricingPage({ lang }: { lang: Lang }) {
                     <td className='ef-mono px-3 py-3'>
                       {isPerCall ? (
                         <span className='font-bold text-[var(--ef-green)]'>
-                          ${callUsd.toFixed(4)} / {pick(lang, '次', 'call')}
+                          {cur}{callUsd.toFixed(4)} / {pick(lang, '次', 'call')}
                         </span>
                       ) : (
                         <div>
-                          <div className='font-bold'>{formatPerMillion(inUsdPerM)}</div>
+                          <div className='font-bold'>{formatPerMillion(inUsdPerM, cur)}</div>
                           <div className='text-[10px] text-[var(--ef-ink-2)]'>
                             ×{Number(m.model_ratio.toFixed(4))}
                           </div>
@@ -224,7 +232,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                         <span className='text-[var(--ef-ink-2)]'>—</span>
                       ) : (
                         <div>
-                          <div className='font-bold'>{formatPerMillion(outUsdPerM)}</div>
+                          <div className='font-bold'>{formatPerMillion(outUsdPerM, cur)}</div>
                           <div className='text-[10px] text-[var(--ef-ink-2)]'>
                             ×{Number((m.completion_ratio || 1).toFixed(2))}
                           </div>
@@ -237,7 +245,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                       ) : (
                         <div>
                           <div className='font-bold text-[var(--ef-green)]'>
-                            {formatPerMillion(cacheReadUsdPerM)}
+                            {formatPerMillion(cacheReadUsdPerM, cur)}
                           </div>
                           <div className='text-[10px] text-[var(--ef-ink-2)]'>
                             ×{Number(cacheReadRatio!.toFixed(3))}
@@ -251,7 +259,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                       ) : (
                         <div>
                           <div className='font-bold text-[var(--ef-blue)]'>
-                            {formatPerMillion(cacheWriteUsdPerM)}
+                            {formatPerMillion(cacheWriteUsdPerM, cur)}
                           </div>
                           <div className='text-[10px] text-[var(--ef-ink-2)]'>
                             ×{Number(cacheWriteRatio!.toFixed(3))}
