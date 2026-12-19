@@ -46,11 +46,13 @@ func GetPricing(c *gin.Context) {
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
 	groupRatio := ratio_setting.GetGroupRatioCopy()
-	for group := range groupRatio {
+	baseGroupRatio := make(map[string]float64)
+	for group, base := range groupRatio {
 		if _, ok := usableGroup[group]; !ok {
 			delete(groupRatio, group)
 			continue
 		}
+		baseGroupRatio[group] = base
 		if userGroup != "" {
 			if ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, group); ok {
 				groupRatio[group] = ratio
@@ -63,6 +65,7 @@ func GetPricing(c *gin.Context) {
 		"data":               pricing,
 		"vendors":            model.GetVendors(),
 		"group_ratio":        groupRatio,
+		"base_group_ratio":   baseGroupRatio,
 		"usable_group":       usableGroup,
 		"supported_endpoint": model.GetSupportedEndpointMap(),
 		"auto_groups":        service.GetUserAutoGroup(userGroup),

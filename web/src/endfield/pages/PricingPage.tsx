@@ -203,6 +203,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
   const [models, setModels] = useState<PricingItem[]>([])
   const [healthMap, setHealthMap] = useState<Record<string, ModelHealthItem>>({})
   const [groupRatioMap, setGroupRatioMap] = useState<Record<string, number>>({})
+  const [baseGroupRatioMap, setBaseGroupRatioMap] = useState<Record<string, number>>({})
   const [usableGroupMap, setUsableGroupMap] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
@@ -218,6 +219,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
         const list = res?.data ?? []
         setModels(Array.isArray(list) ? list : [])
         setGroupRatioMap((res?.group_ratio ?? {}) as Record<string, number>)
+        setBaseGroupRatioMap((res?.base_group_ratio ?? {}) as Record<string, number>)
         setUsableGroupMap((res?.usable_group ?? {}) as Record<string, string>)
         const hMap: Record<string, ModelHealthItem> = {}
         healthList.forEach((h) => {
@@ -241,6 +243,12 @@ export function PricingPage({ lang }: { lang: Lang }) {
     if (selectedGroup === 'ALL') return null
     return groupRatioMap[selectedGroup] ?? 1
   }, [selectedGroup, groupRatioMap])
+
+  const hasGroupDiscount = (g: string): boolean => {
+    const eff = groupRatioMap[g]
+    const base = baseGroupRatioMap[g]
+    return eff !== undefined && base !== undefined && base > eff
+  }
 
   const getEffectiveGroupForModel = (m: PricingItem): { group: string; ratio: number } => {
     if (activeGroupRatio !== null) {
@@ -352,6 +360,8 @@ export function PricingPage({ lang }: { lang: Lang }) {
         <div className='flex flex-wrap gap-1.5'>
           {groups.map((g) => {
             const ratio = g === 'ALL' ? null : groupRatioMap[g]
+            const baseRatio = g === 'ALL' ? null : baseGroupRatioMap[g]
+            const discounted = g !== 'ALL' && hasGroupDiscount(g)
             const desc = g === 'ALL' ? '' : usableGroupMap[g]
             return (
               <button
@@ -366,9 +376,22 @@ export function PricingPage({ lang }: { lang: Lang }) {
                 }`}
               >
                 {g !== 'ALL' && <ProviderIcon hints={[g, desc]} size={14} />}
-                <span>
-                  {g}
-                  {ratio !== null && ratio !== undefined && ratio !== 1 ? ` ×${ratio}` : ''}
+                <span className='inline-flex items-center gap-1'>
+                  <span>{g}</span>
+                  {discounted && baseRatio !== null && baseRatio !== undefined ? (
+                    <>
+                      <span className='line-through opacity-55'>×{baseRatio}</span>
+                      <span
+                        className={
+                          selectedGroup === g ? 'font-extrabold' : 'font-extrabold text-[var(--ef-green)]'
+                        }
+                      >
+                        ×{ratio}
+                      </span>
+                    </>
+                  ) : ratio !== null && ratio !== undefined && ratio !== 1 ? (
+                    <span>×{ratio}</span>
+                  ) : null}
                 </span>
               </button>
             )
@@ -391,11 +414,15 @@ export function PricingPage({ lang }: { lang: Lang }) {
       ) : viewMode === 'cards' ? (
         <div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
           {filtered.map((m) => {
-            const { ratio: rowRatio } = getEffectiveGroupForModel(m)
+            const { group: rowGroup, ratio: rowRatio } = getEffectiveGroupForModel(m)
+            const baseRowRatio = baseGroupRatioMap[rowGroup] ?? rowRatio
+            const isRowDiscounted = baseRowRatio > rowRatio
             const cur = isDomesticModel(m.model_name) ? '¥' : '$'
             const isPerCall = m.quota_type === 1
             const inPerM = m.model_ratio * 2 * rowRatio
+            const baseInPerM = m.model_ratio * 2 * baseRowRatio
             const outPerM = inPerM * (m.completion_ratio || 1)
+            const baseOutPerM = baseInPerM * (m.completion_ratio || 1)
             const cacheReadRatio =
               typeof m.cache_ratio === 'number' ? m.cache_ratio : null
             const cacheReadPerM =
@@ -548,16 +575,30 @@ export function PricingPage({ lang }: { lang: Lang }) {
                         <div className='ef-eyebrow text-[10px]'>
                           {pick(lang, '输入', 'INPUT')}
                         </div>
-                        <div className='ef-mono mt-0.5 text-xs font-extrabold'>
-                          {formatPerMillion(inPerM, cur)}
+                        <div className='ef-mono mt-0.5 flex flex-wrap items-baseline gap-1 text-xs font-extrabold'>
+                          {isRowDiscounted && (
+                            <span className='text-[10px] font-normal text-[var(--ef-ink-2)] line-through opacity-70'>
+                              {formatPerMillion(baseInPerM, cur)}
+                            </span>
+                          )}
+                          <span className={isRowDiscounted ? 'text-[var(--ef-green)]' : undefined}>
+                            {formatPerMillion(inPerM, cur)}
+                          </span>
                         </div>
                       </div>
                       <div>
                         <div className='ef-eyebrow text-[10px]'>
                           {pick(lang, '输出', 'OUTPUT')}
                         </div>
-                        <div className='ef-mono mt-0.5 text-xs font-extrabold'>
-                          {formatPerMillion(outPerM, cur)}
+                        <div className='ef-mono mt-0.5 flex flex-wrap items-baseline gap-1 text-xs font-extrabold'>
+                          {isRowDiscounted && (
+                            <span className='text-[10px] font-normal text-[var(--ef-ink-2)] line-through opacity-70'>
+                              {formatPerMillion(baseOutPerM, cur)}
+                            </span>
+                          )}
+                          <span className={isRowDiscounted ? 'text-[var(--ef-green)]' : undefined}>
+                            {formatPerMillion(outPerM, cur)}
+                          </span>
                         </div>
                       </div>
                       <div>
@@ -576,16 +617,27 @@ export function PricingPage({ lang }: { lang: Lang }) {
                 <div className='relative z-10 flex flex-wrap gap-1.5'>
                   {(m.enable_groups || []).map((g) => {
                     const r = groupRatioMap[g]
+                    const baseR = baseGroupRatioMap[g]
+                    const discounted = hasGroupDiscount(g)
                     return (
                       <span
                         key={g}
-                        className='ef-mono inline-flex items-center gap-1 bg-[var(--ef-chip)] px-2 py-0.5 text-[11px]'
+                        className={`ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] ${
+                          discounted
+                            ? 'border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/10'
+                            : 'bg-[var(--ef-chip)]'
+                        }`}
                       >
                         <ProviderIcon hints={[g, usableGroupMap[g]]} size={12} />
                         <span>{g}</span>
-                        {r !== undefined && (
+                        {discounted && baseR !== undefined && r !== undefined ? (
+                          <>
+                            <span className='line-through opacity-55'>×{baseR}</span>
+                            <span className='font-bold text-[var(--ef-green)]'>×{r}</span>
+                          </>
+                        ) : r !== undefined ? (
                           <span className='font-bold text-[var(--ef-signal)]'>×{r}</span>
-                        )}
+                        ) : null}
                       </span>
                     )
                   })}
@@ -611,11 +663,15 @@ export function PricingPage({ lang }: { lang: Lang }) {
             </thead>
             <tbody className='divide-y divide-[var(--ef-rule)]'>
               {filtered.map((m) => {
-                const { ratio: rowRatio } = getEffectiveGroupForModel(m)
+                const { group: rowGroup, ratio: rowRatio } = getEffectiveGroupForModel(m)
+                const baseRowRatio = baseGroupRatioMap[rowGroup] ?? rowRatio
+                const isRowDiscounted = baseRowRatio > rowRatio
                 const cur = isDomesticModel(m.model_name) ? '¥' : '$'
                 const isPerCall = m.quota_type === 1
                 const inUsdPerM = m.model_ratio * 2 * rowRatio
+                const baseInUsdPerM = m.model_ratio * 2 * baseRowRatio
                 const outUsdPerM = inUsdPerM * (m.completion_ratio || 1)
+                const baseOutUsdPerM = baseInUsdPerM * (m.completion_ratio || 1)
                 const cacheReadRatio =
                   typeof m.cache_ratio === 'number' ? m.cache_ratio : null
                 const cacheWriteRatio =
@@ -645,14 +701,32 @@ export function PricingPage({ lang }: { lang: Lang }) {
                           {cur}{callUsd.toFixed(4)} / {pick(lang, '次', 'call')}
                         </span>
                       ) : (
-                        <div className='font-bold'>{formatPerMillion(inUsdPerM, cur)}</div>
+                        <div className='flex flex-wrap items-baseline gap-1.5 font-bold'>
+                          {isRowDiscounted && (
+                            <span className='text-[11px] font-normal text-[var(--ef-ink-2)] line-through opacity-70'>
+                              {formatPerMillion(baseInUsdPerM, cur)}
+                            </span>
+                          )}
+                          <span className={isRowDiscounted ? 'text-[var(--ef-green)]' : undefined}>
+                            {formatPerMillion(inUsdPerM, cur)}
+                          </span>
+                        </div>
                       )}
                     </td>
                     <td className='ef-mono px-3 py-3'>
                       {isPerCall ? (
                         <span className='text-[var(--ef-ink-2)]'>—</span>
                       ) : (
-                        <div className='font-bold'>{formatPerMillion(outUsdPerM, cur)}</div>
+                        <div className='flex flex-wrap items-baseline gap-1.5 font-bold'>
+                          {isRowDiscounted && (
+                            <span className='text-[11px] font-normal text-[var(--ef-ink-2)] line-through opacity-70'>
+                              {formatPerMillion(baseOutUsdPerM, cur)}
+                            </span>
+                          )}
+                          <span className={isRowDiscounted ? 'text-[var(--ef-green)]' : undefined}>
+                            {formatPerMillion(outUsdPerM, cur)}
+                          </span>
+                        </div>
                       )}
                     </td>
                     <td className='ef-mono px-3 py-3'>
@@ -677,16 +751,27 @@ export function PricingPage({ lang }: { lang: Lang }) {
                       <div className='flex flex-wrap gap-1'>
                         {(m.enable_groups || []).map((g) => {
                           const r = groupRatioMap[g]
+                          const baseR = baseGroupRatioMap[g]
+                          const discounted = hasGroupDiscount(g)
                           return (
                             <span
                               key={g}
-                              className='ef-mono inline-flex items-center gap-1 bg-[var(--ef-chip)] px-2 py-0.5 text-[11px]'
+                              className={`ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] ${
+                                discounted
+                                  ? 'border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/10'
+                                  : 'bg-[var(--ef-chip)]'
+                              }`}
                             >
                               <ProviderIcon hints={[g, usableGroupMap[g]]} size={12} />
                               <span>{g}</span>
-                              {r !== undefined && (
+                              {discounted && baseR !== undefined && r !== undefined ? (
+                                <>
+                                  <span className='line-through opacity-55'>×{baseR}</span>
+                                  <span className='font-bold text-[var(--ef-green)]'>×{r}</span>
+                                </>
+                              ) : r !== undefined ? (
                                 <span className='font-bold text-[var(--ef-signal)]'>×{r}</span>
-                              )}
+                              ) : null}
                             </span>
                           )
                         })}
