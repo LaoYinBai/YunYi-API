@@ -168,6 +168,13 @@ export function AdminUsersTab({
       } else {
         onNotify(res?.message || pick(lang, '更新失败', 'Update failed'))
       }
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })
+          ?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        pick(lang, '保存失败，请检查权限或重试', 'Save failed, please retry')
+      onNotify(msg)
     } finally {
       setSaving(false)
     }
@@ -286,7 +293,7 @@ export function AdminUsersTab({
       )}
 
       {editing && (
-        <form onSubmit={handleSaveEdit} className='ef-panel ef-corner-box space-y-4 p-5'>
+        <form onSubmit={handleSaveEdit} autoComplete='off' className='ef-panel ef-corner-box space-y-4 p-5'>
           <div className='flex items-center justify-between'>
             <div className='ef-eyebrow text-[var(--ef-ink)]'>
               {`// EDIT_USER · #${editing.id} (${editing.username})`}
@@ -397,6 +404,8 @@ export function AdminUsersTab({
               </label>
               <input
                 type='password'
+                name='admin-reset-user-password'
+                autoComplete='new-password'
                 className='ef-input'
                 placeholder='••••••••'
                 value={editing.password}
