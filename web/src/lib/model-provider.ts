@@ -167,7 +167,7 @@ const MODEL_PROVIDER_RULES: readonly ModelProviderRule[] = [
   {
     name: 'Tencent',
     icon: 'Hunyuan.Color',
-    keywords: ['tencent', 'hunyuan'],
+    keywords: ['tencent', 'hunyuan', 'hy4'],
     pattern: /(?:^|[/.:])hy\d*(?=$|[-_.:])/,
   },
   { name: 'Baichuan', icon: 'Baichuan.Color', keywords: ['baichuan'] },

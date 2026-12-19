@@ -52,11 +52,26 @@ describe('resolveModelProvider', () => {
     }
   })
 
+  it('maps the Hunyuan Hy4 family to Tencent', () => {
+    for (const model of ['hy4std', 'hy4flash', 'hunyuan-image-alpha']) {
+      expect(resolveModelProvider(model)).toMatchObject({
+        name: 'Tencent',
+        icon: 'Hunyuan.Color',
+      })
+    }
+  })
+
   it('keeps existing matches', () => {
     expect(resolveModelProvider('deepseek-chat')).toMatchObject({
       name: 'DeepSeek',
     })
+    expect(resolveModelProvider('deepseek-v4-pro')).toMatchObject({
+      name: 'DeepSeek',
+    })
     expect(resolveModelProvider('gpt-4o')).toMatchObject({ name: 'OpenAI' })
+    expect(resolveModelProvider('gpt-6.3-astra')).toMatchObject({
+      name: 'OpenAI',
+    })
     expect(resolveModelProvider('glm-5.3')).toMatchObject({ name: 'Zhipu' })
     expect(resolveModelProvider('nvidia/llama-3.3-70b-instruct')).toMatchObject(
       { name: 'NVIDIA' }
