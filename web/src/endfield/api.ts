@@ -41,6 +41,7 @@ export interface UserInfo {
   aff_count?: number
   aff_quota?: number
   aff_history_quota?: number
+  aff_ratio?: number
 }
 
 export interface TokenItem {
@@ -639,6 +640,8 @@ export async function updateUser(payload: {
   quota?: number
   group?: string
   remark?: string
+  aff_code?: string
+  aff_ratio?: number
 }) {
   const res = await api.put('/api/user/', payload)
   return res.data

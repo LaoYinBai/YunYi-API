@@ -700,8 +700,9 @@ func GetUserModels(c *gin.Context) {
 }
 
 func UpdateUser(c *gin.Context) {
+	rawBody, _ := c.GetRawData()
 	var updatedUser model.User
-	err := common.DecodeJson(c.Request.Body, &updatedUser)
+	err := common.Unmarshal(rawBody, &updatedUser)
 	if err != nil || updatedUser.Id == 0 {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
@@ -719,6 +720,18 @@ func UpdateUser(c *gin.Context) {
 	if err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	// Invite fields are managed by the endfield admin form, which always sends
+	// them. Other clients (e.g. the console user drawer) omit them; preserve
+	// the stored values in that case so an unrelated edit never rotates the
+	// invite code or resets the rebate ratio.
+	var bodyKeys map[string]any
+	_ = common.Unmarshal(rawBody, &bodyKeys)
+	if _, ok := bodyKeys["aff_code"]; !ok {
+		updatedUser.AffCode = originUser.AffCode
+	}
+	if _, ok := bodyKeys["aff_ratio"]; !ok {
+		updatedUser.AffRatio = originUser.AffRatio
 	}
 	if updatedUser.Role != common.RoleGuestUser && updatedUser.Role != originUser.Role {
 		common.ApiErrorT(c, "Invalid parameters")

@@ -72,7 +72,7 @@ export function AdminOptionsTab({
 
   const textGroups: Array<{
     title: string
-    items: Array<{ key: string; label: string; hint: string }>
+    items: Array<{ key: string; label: string; hint: string; percent?: boolean }>
   }> = [
     {
       title: pick(lang, '// SITE_CONFIG · 站点基础信息', '// SITE_CONFIG'),
@@ -116,6 +116,16 @@ export function AdminOptionsTab({
           key: 'QuotaForInvitee',
           label: pick(lang, '受邀人奖励额度', 'Invitee Bonus'),
           hint: pick(lang, '通过邀请链接注册额外获得', 'Extra quota on invite signup'),
+        },
+        {
+          key: 'AffiliateTopUpRatio',
+          label: pick(lang, '充值返利比例', 'Top-up Rebate Ratio'),
+          hint: pick(
+            lang,
+            '被邀请人充值时返给邀请人的比例，填 5 即 5%，0 为关闭',
+            'Share of an invitee top-up credited to the inviter; 5 = 5%, 0 = off'
+          ),
+          percent: true,
         },
         {
           key: 'UsdExchangeRate',
@@ -217,6 +227,12 @@ export function AdminOptionsTab({
             <div className='divide-y divide-[var(--ef-rule)]'>
               {grp.items.map((item) => {
                 const val = optMap.get(item.key) ?? ''
+                // Percent items store a 0-1 ratio but display 0-100.
+                const pctNum = item.percent ? Number(val) * 100 : undefined
+                const displayVal =
+                  pctNum !== undefined && !Number.isNaN(pctNum)
+                    ? String(Number(pctNum.toFixed(2)))
+                    : val
                 return (
                   <div
                     key={item.key}
@@ -230,12 +246,19 @@ export function AdminOptionsTab({
                       </div>
                     </div>
                     <input
-                      key={`${item.key}-${val}`}
+                      key={`${item.key}-${displayVal}`}
                       className='ef-input ef-mono sm:w-56'
-                      defaultValue={val}
+                      defaultValue={displayVal}
                       onBlur={(e) => {
-                        if (e.target.value !== val) {
-                          void saveOpt(item.key, e.target.value, item.label)
+                        let next = e.target.value
+                        if (item.percent) {
+                          next =
+                            e.target.value.trim() === ''
+                              ? '0'
+                              : String(Number(e.target.value) / 100)
+                        }
+                        if (next !== val) {
+                          void saveOpt(item.key, next, item.label)
                         }
                       }}
                     />

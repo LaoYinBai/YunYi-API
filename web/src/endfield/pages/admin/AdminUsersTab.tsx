@@ -38,6 +38,8 @@ interface EditUserState {
   group: string
   remark: string
   password: string
+  affCode: string
+  affRatioPct: string
 }
 
 export function AdminUsersTab({
@@ -127,6 +129,11 @@ export function AdminUsersTab({
       group: u.group || 'default',
       remark: u.remark || '',
       password: '',
+      affCode: u.aff_code || '',
+      affRatioPct:
+        u.aff_ratio && u.aff_ratio > 0
+          ? String(Number((u.aff_ratio * 100).toFixed(2)))
+          : '',
     })
   }
 
@@ -136,6 +143,11 @@ export function AdminUsersTab({
     setSaving(true)
     try {
       const quotaInt = Math.max(0, Math.round(Number(editing.quotaUsd || 0) * quotaPerUnit))
+      // Empty ratio means follow the global AffiliateTopUpRatio (stored as 0).
+      const affRatio =
+        editing.affRatioPct.trim() === ''
+          ? 0
+          : Math.min(100, Math.max(0, Number(editing.affRatioPct) || 0)) / 100
       const res = await updateUser({
         id: editing.id,
         username: editing.username,
@@ -143,6 +155,8 @@ export function AdminUsersTab({
         quota: quotaInt,
         group: editing.group.trim() || 'default',
         remark: editing.remark.trim(),
+        aff_code: editing.affCode.trim(),
+        aff_ratio: affRatio,
         ...(editing.password.trim() ? { password: editing.password.trim() } : {}),
       })
       if (res?.success) {
@@ -341,6 +355,40 @@ export function AdminUsersTab({
                   <option key={g} value={g} />
                 ))}
               </datalist>
+            </div>
+
+            <div>
+              <label className='ef-eyebrow mb-1 block' htmlFor='ef-edit-aff-code'>
+                {pick(lang, '邀请码', 'INVITE CODE')}
+              </label>
+              <input
+                id='ef-edit-aff-code'
+                className='ef-input ef-mono'
+                placeholder={pick(lang, '留空保存时自动生成新码', 'Empty = new code on save')}
+                value={editing.affCode}
+                onChange={(e) =>
+                  setEditing((prev) => (prev ? { ...prev, affCode: e.target.value } : null))
+                }
+              />
+            </div>
+
+            <div>
+              <label className='ef-eyebrow mb-1 block' htmlFor='ef-edit-aff-ratio'>
+                {pick(lang, '返利比例 %（留空跟随全局）', 'REBATE RATIO % (BLANK = GLOBAL)')}
+              </label>
+              <input
+                id='ef-edit-aff-ratio'
+                type='number'
+                step='0.1'
+                min='0'
+                max='100'
+                className='ef-input ef-mono'
+                placeholder='5'
+                value={editing.affRatioPct}
+                onChange={(e) =>
+                  setEditing((prev) => (prev ? { ...prev, affRatioPct: e.target.value } : null))
+                }
+              />
             </div>
 
             <div>

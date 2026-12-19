@@ -99,6 +99,7 @@ type User struct {
 	RequestCount         int                        `json:"request_count" gorm:"type:int;default:0;"`               // request number
 	Group                string                     `json:"group" gorm:"type:varchar(64);default:'default'"`
 	AffCode              string                     `json:"aff_code" gorm:"type:varchar(32);column:aff_code;uniqueIndex"`
+	AffRatio             float64                    `json:"aff_ratio" gorm:"column:aff_ratio;default:0"` // per-user top-up rebate ratio; 0 means follow the global AffiliateTopUpRatio
 	AffCount             int                        `json:"aff_count" gorm:"type:int;default:0;column:aff_count"`
 	AffQuota             int                        `json:"aff_quota" gorm:"type:int;default:0;column:aff_quota"`           // 邀请剩余额度
 	AffHistoryQuota      int                        `json:"aff_history_quota" gorm:"type:int;default:0;column:aff_history"` // 邀请历史额度
@@ -877,11 +878,22 @@ func (user *User) EditWithTx(tx *gorm.DB, updatePassword bool) error {
 	}
 
 	newUser := *user
+	// An empty invite code never persists: the admin form sends empty when
+	// the field is cleared, and a user must always have a code to be invited
+	// with. A code taken by another user is a clear error, not a raw unique
+	// index failure.
+	affCode := strings.TrimSpace(newUser.AffCode)
+	if affCode == "" {
+		affCode = common.GetRandomString(4)
+	}
+	affRatio := min(max(newUser.AffRatio, 0), 1)
 	updates := map[string]any{
 		"username":     newUser.Username,
 		"display_name": newUser.DisplayName,
 		"group":        newUser.Group,
 		"remark":       newUser.Remark,
+		"aff_code":     affCode,
+		"aff_ratio":    affRatio,
 	}
 	if updatePassword {
 		updates["password"] = newUser.Password
@@ -890,6 +902,12 @@ func (user *User) EditWithTx(tx *gorm.DB, updatePassword bool) error {
 	current := User{}
 	if err = tx.First(&current, user.Id).Error; err != nil {
 		return err
+	}
+	if affCode != current.AffCode {
+		var existing User
+		if err := tx.Select("id").Where("aff_code = ?", affCode).First(&existing).Error; err == nil && existing.Id != user.Id {
+			return common.NewMessage("Invitation code already in use")
+		}
 	}
 	authChanged := (updatePassword && current.Password != newUser.Password) || current.Group != newUser.Group
 	if authChanged {
