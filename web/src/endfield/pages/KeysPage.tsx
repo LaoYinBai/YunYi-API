@@ -308,7 +308,9 @@ export function KeysPage({ status, lang }: KeysPageProps) {
   const filteredModels = availableModels.filter((m) =>
     m.toLowerCase().includes(modelSearch.trim().toLowerCase())
   )
-  const groupKeys = Object.keys(groups)
+  const groupKeys = Object.keys(groups).filter(
+    (g) => g === form.group || groups[g]?.desc !== 'User group'
+  )
 
   return (
     <div className='space-y-6'>
@@ -426,11 +428,20 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                     value: '',
                     label: pick(lang, '跟随用户默认分组', 'Follow User Group'),
                   },
-                  ...groupKeys.map((g) => ({
-                    value: g,
-                    label: `${g}${groups[g]?.desc ? ` (${groups[g].desc})` : ''}`,
-                    icon: <ProviderIcon hints={[g, groups[g]?.desc]} size={14} />,
-                  })),
+                  ...groupKeys.map((g) => {
+                    const entry = groups[g]
+                    const suffix =
+                      typeof entry?.ratio === 'number'
+                        ? ` (×${entry.ratio})`
+                        : entry?.desc
+                          ? ` (${entry.desc})`
+                          : ''
+                    return {
+                      value: g,
+                      label: `${g}${suffix}`,
+                      icon: <ProviderIcon hints={[g, entry?.desc]} size={14} />,
+                    }
+                  }),
                 ]}
               />
             </div>
