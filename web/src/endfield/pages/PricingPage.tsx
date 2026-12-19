@@ -183,7 +183,16 @@ const MODEL_META_MAP: Record<string, ModelMeta> = {
   },
 }
 
-function getModelMeta(modelName: string): ModelMeta {
+function getModelMeta(modelName: string, apiDescription?: string): ModelMeta {
+  const apiText = apiDescription?.trim()
+  if (apiText) {
+    const hardcoded = MODEL_META_MAP[modelName]
+    return {
+      zh: apiText,
+      en: apiText,
+      tags: hardcoded?.tags ?? (isDomesticModel(modelName) ? ['国模'] : ['直连']),
+    }
+  }
   if (MODEL_META_MAP[modelName]) return MODEL_META_MAP[modelName]
   if (isDomesticModel(modelName)) {
     return {
@@ -428,7 +437,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
             const cacheReadPerM =
               cacheReadRatio !== null ? inPerM * cacheReadRatio : null
             const callPrice = m.model_price * rowRatio
-            const meta = getModelMeta(m.model_name)
+            const meta = getModelMeta(m.model_name, m.description)
             const health = healthMap[m.model_name]
             const hasHealth = Boolean(health && health.total > 0)
             const healthy = hasHealth ? health!.availability_pct >= 90 : true
