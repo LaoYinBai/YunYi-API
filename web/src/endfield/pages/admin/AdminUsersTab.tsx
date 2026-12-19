@@ -12,6 +12,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import {
   createUser,
   deleteUser,
+  fetch2FAStatus,
   fetchAdminGroups,
   fetchUsers,
   formatQuota,
@@ -71,7 +72,8 @@ export function AdminUsersTab({
 
   // Delete confirm
   const [pendingDelete, setPendingDelete] = useState<UserInfo | null>(null)
-  const [deletePassword, setDeletePassword] = useState('')
+  const [adminHas2FA, setAdminHas2FA] = useState(false)
+  const [deleteSecret, setDeleteSecret] = useState('')
   const [deleteError, setDeleteError] = useState('')
   const [deleting, setDeleting] = useState(false)
 
@@ -90,6 +92,7 @@ export function AdminUsersTab({
   useEffect(() => {
     void load(1, '')
     void fetchAdminGroups().then((g) => setGroups(g.length ? g : ['default']))
+    void fetch2FAStatus().then((st) => setAdminHas2FA(Boolean(st?.enabled)))
   }, [])
 
   const handleSearch = (e: FormEvent) => {
@@ -207,9 +210,11 @@ export function AdminUsersTab({
 
   const confirmDelete = async () => {
     if (!pendingDelete) return
-    if (!deletePassword.trim()) {
+    if (!deleteSecret.trim()) {
       setDeleteError(
-        pick(lang, '请输入当前管理员密码以验证身份', 'Enter your admin password to verify')
+        adminHas2FA
+          ? pick(lang, '请输入 6 位 2FA 验证码', 'Enter your 6-digit 2FA code')
+          : pick(lang, '请输入当前管理员密码以验证身份', 'Enter your admin password to verify')
       )
       return
     }
@@ -217,23 +222,35 @@ export function AdminUsersTab({
     setDeleting(true)
     setDeleteError('')
     try {
-      const proofRes = await requestSecurityProof({
-        scope: 'admin.user.delete',
-        method: 'password',
-        password: deletePassword,
-        context: { user_id: target.id },
-      })
+      const proofRes = await requestSecurityProof(
+        adminHas2FA
+          ? {
+              scope: 'admin.user.delete',
+              method: '2fa',
+              code: deleteSecret.trim(),
+              context: { user_id: target.id },
+            }
+          : {
+              scope: 'admin.user.delete',
+              method: 'password',
+              password: deleteSecret,
+              context: { user_id: target.id },
+            }
+      )
       const proofToken: string | undefined = proofRes?.data?.proof_token
       if (!proofRes?.success || !proofToken) {
         setDeleteError(
-          proofRes?.message || pick(lang, '身份验证失败，请检查密码', 'Verification failed')
+          proofRes?.message ||
+            (adminHas2FA
+              ? pick(lang, '2FA 验证码错误或已过期', 'Invalid or expired 2FA code')
+              : pick(lang, '身份验证失败，请检查密码', 'Verification failed'))
         )
         return
       }
       const res = await deleteUser(target.id, proofToken)
       if (res?.success) {
         setPendingDelete(null)
-        setDeletePassword('')
+        setDeleteSecret('')
         setDeleteError('')
         onNotify(pick(lang, `用户 ${target.username} 已删除`, `User ${target.username} deleted`))
         await load(page, keyword)
@@ -666,7 +683,7 @@ export function AdminUsersTab({
         open={Boolean(pendingDelete)}
         lang={lang}
         busy={deleting}
-        confirmDisabled={!deletePassword.trim()}
+        confirmDisabled={!deleteSecret.trim()}
         title={pick(lang, '确认删除用户', 'Delete User')}
         message={pick(
           lang,
@@ -675,24 +692,31 @@ export function AdminUsersTab({
         )}
         onCancel={() => {
           setPendingDelete(null)
-          setDeletePassword('')
+          setDeleteSecret('')
           setDeleteError('')
         }}
         onConfirm={() => void confirmDelete()}
       >
         <div className='mt-4 space-y-2'>
-          <label className='ef-eyebrow block' htmlFor='ef-delete-user-pwd'>
-            {pick(lang, '管理员密码验证', 'Admin Password Verification')}
+          <label className='ef-eyebrow block' htmlFor='ef-delete-user-secret'>
+            {adminHas2FA
+              ? pick(lang, '2FA 动态验证码验证', '2FA Code Verification')
+              : pick(lang, '管理员密码验证', 'Admin Password Verification')}
           </label>
           <input
-            id='ef-delete-user-pwd'
-            type='password'
-            autoComplete='new-password'
-            className='ef-input w-full'
-            placeholder={pick(lang, '请输入你的管理员登录密码', 'Enter your admin password')}
-            value={deletePassword}
+            id='ef-delete-user-secret'
+            type={adminHas2FA ? 'text' : 'password'}
+            inputMode={adminHas2FA ? 'numeric' : undefined}
+            autoComplete={adminHas2FA ? 'one-time-code' : 'new-password'}
+            className='ef-input ef-mono w-full'
+            placeholder={
+              adminHas2FA
+                ? pick(lang, '请输入 6 位 2FA 验证码', 'Enter 6-digit 2FA code')
+                : pick(lang, '请输入你的管理员登录密码', 'Enter your admin password')
+            }
+            value={deleteSecret}
             onChange={(e) => {
-              setDeletePassword(e.target.value)
+              setDeleteSecret(e.target.value)
               if (deleteError) setDeleteError('')
             }}
           />

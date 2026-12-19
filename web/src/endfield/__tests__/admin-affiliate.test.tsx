@@ -8,11 +8,13 @@ import { AdminUsersTab } from '../pages/admin/AdminUsersTab'
 vi.mock('../api', () => ({
   createUser: vi.fn(),
   deleteUser: vi.fn(),
+  fetch2FAStatus: vi.fn().mockResolvedValue({ enabled: false }),
   fetchAdminGroups: vi.fn(),
   fetchOptions: vi.fn(),
   fetchUsers: vi.fn(),
   formatQuota: vi.fn((q: number) => `$${q}`),
   manageUser: vi.fn(),
+  requestSecurityProof: vi.fn(),
   updateOption: vi.fn(),
   updateUser: vi.fn(),
 }))
