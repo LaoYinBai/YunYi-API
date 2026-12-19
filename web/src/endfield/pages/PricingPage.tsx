@@ -219,37 +219,22 @@ export function PricingPage({ lang }: { lang: Lang }) {
                           {cur}{callUsd.toFixed(4)} / {pick(lang, '次', 'call')}
                         </span>
                       ) : (
-                        <div>
-                          <div className='font-bold'>{formatPerMillion(inUsdPerM, cur)}</div>
-                          <div className='text-[10px] text-[var(--ef-ink-2)]'>
-                            ×{Number(m.model_ratio.toFixed(4))}
-                          </div>
-                        </div>
+                        <div className='font-bold'>{formatPerMillion(inUsdPerM, cur)}</div>
                       )}
                     </td>
                     <td className='ef-mono px-3 py-3'>
                       {isPerCall ? (
                         <span className='text-[var(--ef-ink-2)]'>—</span>
                       ) : (
-                        <div>
-                          <div className='font-bold'>{formatPerMillion(outUsdPerM, cur)}</div>
-                          <div className='text-[10px] text-[var(--ef-ink-2)]'>
-                            ×{Number((m.completion_ratio || 1).toFixed(2))}
-                          </div>
-                        </div>
+                        <div className='font-bold'>{formatPerMillion(outUsdPerM, cur)}</div>
                       )}
                     </td>
                     <td className='ef-mono px-3 py-3'>
                       {isPerCall || cacheReadUsdPerM === null ? (
                         <span className='text-[var(--ef-ink-2)]'>—</span>
                       ) : (
-                        <div>
-                          <div className='font-bold text-[var(--ef-green)]'>
-                            {formatPerMillion(cacheReadUsdPerM, cur)}
-                          </div>
-                          <div className='text-[10px] text-[var(--ef-ink-2)]'>
-                            ×{Number(cacheReadRatio!.toFixed(3))}
-                          </div>
+                        <div className='font-bold text-[var(--ef-green)]'>
+                          {formatPerMillion(cacheReadUsdPerM, cur)}
                         </div>
                       )}
                     </td>
@@ -257,13 +242,8 @@ export function PricingPage({ lang }: { lang: Lang }) {
                       {isPerCall || cacheWriteUsdPerM === null ? (
                         <span className='text-[var(--ef-ink-2)]'>—</span>
                       ) : (
-                        <div>
-                          <div className='font-bold text-[var(--ef-blue)]'>
-                            {formatPerMillion(cacheWriteUsdPerM, cur)}
-                          </div>
-                          <div className='text-[10px] text-[var(--ef-ink-2)]'>
-                            ×{Number(cacheWriteRatio!.toFixed(3))}
-                          </div>
+                        <div className='font-bold text-[var(--ef-blue)]'>
+                          {formatPerMillion(cacheWriteUsdPerM, cur)}
                         </div>
                       )}
                     </td>
