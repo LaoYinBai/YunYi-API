@@ -178,13 +178,14 @@ func GetModelHealth(c *gin.Context) {
 		Select("model_name, type, use_time").
 		Where("created_at >= ? AND model_name <> '' AND type IN ?", since, []int{model.LogTypeConsume, model.LogTypeError}).
 		Order("created_at desc").
-		Limit(2000).
+		Limit(5000).
 		Scan(&rows).Error
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
 
+	const maxSamplesPerModel = 80
 	type acc struct {
 		total      int
 		success    int
@@ -198,6 +199,9 @@ func GetModelHealth(c *gin.Context) {
 		if !ok {
 			a = &acc{}
 			stats[r.ModelName] = a
+		}
+		if a.total >= maxSamplesPerModel {
+			continue
 		}
 		a.total++
 		okFlag := 0
