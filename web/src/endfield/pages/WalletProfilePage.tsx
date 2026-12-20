@@ -336,16 +336,6 @@ export function WalletProfilePage({
                     {formatQuota(user.aff_history_quota ?? 0, quotaPerUnit)}
                   </div>
                 </div>
-                {(user.aff_quota ?? 0) > 0 && (
-                  <button
-                    type='button'
-                    disabled={busy}
-                    onClick={() => void handleTransferAff()}
-                    className='ef-btn-signal ef-cut-sm px-3.5 py-2 text-xs uppercase'
-                  >
-                    {pick(lang, '划转至余额', 'Transfer to Balance')}
-                  </button>
-                )}
               </div>
             </div>
 
@@ -435,6 +425,41 @@ export function WalletProfilePage({
                 </div>
               </>
             )}
+          </div>
+
+          {/* Rebate Transfer */}
+          <div className='ef-panel p-6'>
+            <div className='flex flex-wrap items-center justify-between gap-4'>
+              <div>
+                <div className='ef-eyebrow text-[var(--ef-ink)]'>
+                  {pick(lang, '// REBATE_TRANSFER · 返利额度转余额', '// REBATE_TRANSFER')}
+                </div>
+                <p className='mt-1 text-xs text-[var(--ef-ink-2)]'>
+                  {pick(lang, '将当前可用返利额度一键转入账户余额。', 'Transfer your available rebate quota to your account balance in one click.')}
+                </p>
+                {(user.aff_quota ?? 0) > 0 ? (
+                  <p className='mt-2 text-xs text-[var(--ef-green)]'>
+                    {pick(
+                      lang,
+                      `当前可转入额度：${formatQuota(user.aff_quota ?? 0, quotaPerUnit)}`,
+                      `Transferable now: ${formatQuota(user.aff_quota ?? 0, quotaPerUnit)}`
+                    )}
+                  </p>
+                ) : (
+                  <p className='mt-2 text-xs text-[var(--ef-signal)]'>
+                    {pick(lang, '当前没有可转入额度', 'No transferable rebate quota right now')}
+                  </p>
+                )}
+              </div>
+              <button
+                type='button'
+                disabled={busy || (user.aff_quota ?? 0) <= 0}
+                onClick={() => void handleTransferAff()}
+                className='ef-btn-signal ef-cut-sm px-3.5 py-2 text-xs uppercase'
+              >
+                {pick(lang, '转入余额', 'Transfer to Balance')}
+              </button>
+            </div>
           </div>
 
           {/* Top-up History */}
