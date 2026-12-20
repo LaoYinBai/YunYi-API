@@ -1,0 +1,280 @@
+export interface DocVendorGuide {
+  id: string
+  nameZh: string
+  nameEn: string
+  iconHint: string
+  protocol: 'openai' | 'anthropic' | 'image'
+  matchPattern: RegExp
+  summaryZh: string
+  summaryEn: string
+  highlightsZh: string[]
+  highlightsEn: string[]
+  notesZh: string[]
+  notesEn: string[]
+  defaultModel: string
+  sampleParams?: string
+}
+
+export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
+  {
+    id: 'openai',
+    nameZh: 'OpenAI · GPT 系列',
+    nameEn: 'OpenAI · GPT Series',
+    iconHint: 'gpt-6.3-astra',
+    protocol: 'openai',
+    matchPattern: /^gpt-|^o[134]/i,
+    summaryZh: '兼容 OpenAI Chat Completions 协议，覆盖 GPT Plus / GPT Pro 双分组，适合编程、多步推理与 Agent 任务。',
+    summaryEn: 'OpenAI Chat Completions compatible across GPT Plus and GPT Pro groups for coding, reasoning, and agents.',
+    highlightsZh: ['¥1 = $1 站内计费', '支持流式 SSE & Tool Use', '支持 Prompt Caching 自动命中'],
+    highlightsEn: ['¥1 = $1 site billing', 'Streaming SSE & Tool Use', 'Automatic prompt caching'],
+    notesZh: [
+      'GPT Plus（×0.2）与 GPT Pro（×0.3）为独立号池，调用时请在「密钥」页选择对应分组的 API Key。',
+      '推理强度/温度等参数与 OpenAI 官方保持一致；未传可选字段时不会被网关改写为 0。',
+    ],
+    notesEn: [
+      'GPT Plus (×0.2) and GPT Pro (×0.3) are separate pools; issue a key bound to the matching group.',
+      'Optional scalar parameters follow OpenAI official semantics and are omitted when unset.',
+    ],
+    defaultModel: 'gpt-6.3-astra',
+    sampleParams: ',\n  "temperature": 0.7',
+  },
+  {
+    id: 'anthropic',
+    nameZh: 'Anthropic · Claude 系列',
+    nameEn: 'Anthropic · Claude Series',
+    iconHint: 'claude-opus-5-5',
+    protocol: 'anthropic',
+    matchPattern: /^claude-/i,
+    summaryZh: '支持原生 Anthropic `/v1/messages`（推荐，完整保留 Prompt Caching 与思维链）及 OpenAI 兼容 `/v1/chat/completions`。',
+    summaryEn: 'Native Anthropic `/v1/messages` (recommended for prompt caching & thinking) plus OpenAI `/v1/chat/completions` compatibility.',
+    highlightsZh: ['¥1 = $1 站内计费', 'ccmax 原生 Anthropic 直连', '支持 5 分钟缓存写入/读取计费'],
+    highlightsEn: ['¥1 = $1 site billing', 'ccmax native Anthropic route', 'Prompt cache read/write billing'],
+    notesZh: [
+      '`ccmax`（×1.2）走原生 Anthropic 协议，延迟低，推荐用于 Claude Code / Cline 等长上下文编程工具。',
+      '`旗舰Claude`（×1.5）覆盖 fable-5 / opus-5 / sonnet-5 全系列；两条分组各自独立，互不混用。',
+      '使用 `/v1/messages` 时鉴权头可使用 `x-api-key: <KEY>`，同时必须带 `anthropic-version: 2023-06-01`。',
+    ],
+    notesEn: [
+      '`ccmax` (×1.2) uses native Anthropic routing with low latency—recommended for Claude Code and agentic coding.',
+      '`旗舰Claude` (×1.5) covers fable-5, opus-5, and sonnet-5 models separately.',
+      'For `/v1/messages`, pass `x-api-key: <KEY>` and `anthropic-version: 2023-06-01`.',
+    ],
+    defaultModel: 'claude-sonnet-5-5',
+  },
+  {
+    id: 'deepseek',
+    nameZh: 'DeepSeek 系列',
+    nameEn: 'DeepSeek Series',
+    iconHint: 'deepseek-v4-pro',
+    protocol: 'openai',
+    matchPattern: /^deepseek-/i,
+    summaryZh: '按人民币计费（¥1 = ¥1），全天统一折后价（不再区分峰谷时段，峰值打折后仍低于官方谷价）。',
+    summaryEn: 'Billed in CNY (¥1 = ¥1) with flat all-day discounted pricing below official off-peak rates.',
+    highlightsZh: ['¥1 = ¥1 人民币结算', '全天统一低价无峰谷波动', '支持思考内容 reasoning_content'],
+    highlightsEn: ['¥1 = ¥1 CNY billing', 'Flat all-day pricing', 'Supports reasoning_content'],
+    notesZh: [
+      'DeepSeek 独立归属 `DeepSeek` 分组（×0.3），不包含在 `国模分组（除DeepSeek）` 中。',
+      '推理模型在响应 `choices[0].message.reasoning_content` 中返回思考过程；测试短回复时建议 `max_tokens` 给够（≥ 64），避免全被思考耗尽。',
+    ],
+    notesEn: [
+      'DeepSeek lives in the dedicated `DeepSeek` group (×0.3), separate from `国模分组（除DeepSeek）`.',
+      'Reasoning output appears in `choices[0].message.reasoning_content`; keep `max_tokens` >= 64 when testing short answers.',
+    ],
+    defaultModel: 'deepseek-v4-pro',
+  },
+  {
+    id: 'zhipu',
+    nameZh: '智谱 · GLM 系列',
+    nameEn: 'Zhipu · GLM Series',
+    iconHint: 'glm-5.3',
+    protocol: 'openai',
+    matchPattern: /^glm-/i,
+    summaryZh: 'GLM-5.3 / Flash / FlashX 主力编程与高速响应模型，按人民币计费，兼顾代码能力与性价比。',
+    summaryEn: 'GLM-5.3, Flash, and FlashX models for coding and fast responses, billed in CNY.',
+    highlightsZh: ['¥1 = ¥1 人民币结算', '低延迟 Flash / FlashX 档位', '兼容 OpenAI 标准 SDK'],
+    highlightsEn: ['¥1 = ¥1 CNY billing', 'Low-latency Flash / FlashX tiers', 'Standard OpenAI SDK'],
+    notesZh: [
+      '主力稳定池位于 `国模分组（除DeepSeek）`（×0.55）；`glm-5.2` / `glm-5.4` 等试验模型见 `福利分组`（不保稳定）。',
+      'Flash 系列可能返回 `reasoning_content`，接入业务时请同时处理 `content` 与 `reasoning_content`。',
+    ],
+    notesEn: [
+      'Production pool is in `国模分组（除DeepSeek）` (×0.55); experimental variants may appear in the welfare group.',
+      'Flash variants may emit `reasoning_content`; handle both `content` and `reasoning_content` in your parser.',
+    ],
+    defaultModel: 'glm-5.3-flash',
+  },
+  {
+    id: 'moonshot',
+    nameZh: '月之暗面 · Kimi 系列',
+    nameEn: 'Moonshot AI · Kimi Series',
+    iconHint: 'kimi-k3.1-pro',
+    protocol: 'openai',
+    matchPattern: /^kimi-/i,
+    summaryZh: '遵循月之暗面官方 OpenAI 兼容规范，擅长超长上下文理解、中文写作与文档归纳。',
+    summaryEn: 'Follows Moonshot official OpenAI-compatible spec, excelling at long-context analysis and Chinese prose.',
+    highlightsZh: ['¥1 = ¥1 人民币结算', '支持缓存读取与写入计费', '适合长文档与知识库问答'],
+    highlightsEn: ['¥1 = ¥1 CNY billing', 'Cache read/write supported', 'Great for long-context QA'],
+    notesZh: [
+      '按月之暗面官方习惯，建议固定 `temperature` 在 `0.6–1.0` 之间以获得最佳回复质量。',
+      '重复前缀较大的长文档场景会自动触发上下文缓存，降低后续输入费用。',
+    ],
+    notesEn: [
+      'Per Moonshot guidance, keep `temperature` around `0.6–1.0` for balanced output.',
+      'Repeated long prefixes benefit from prompt cache reads.',
+    ],
+    defaultModel: 'kimi-k3.1-pro',
+    sampleParams: ',\n  "temperature": 0.6',
+  },
+  {
+    id: 'minimax',
+    nameZh: 'MiniMax 系列',
+    nameEn: 'MiniMax Series',
+    iconHint: 'MiniMax-M4',
+    protocol: 'openai',
+    matchPattern: /^minimax-/i,
+    summaryZh: '覆盖 MiniMax-M3、M3.1-Flash 与 M4，官方原生高并发通道，响应快、中文自然。',
+    summaryEn: 'Covers MiniMax-M3, M3.1-Flash, and M4 on high-concurrency native routes.',
+    highlightsZh: ['¥1 = ¥1 人民币结算', '实测 1–2s 首响', '模型名严格区分大小写'],
+    highlightsEn: ['¥1 = ¥1 CNY billing', 'Fast 1–2s latency', 'Case-sensitive model IDs'],
+    notesZh: [
+      '重要：`MiniMax-M3`、`MiniMax-M3.1-Flash`、`MiniMax-M4` **严格区分大小写**，传全小写 `minimax-m4` 会返回 404。',
+      '若上游启用思考模式，输出同样可能先出现在 `reasoning_content` 字段中。',
+    ],
+    notesEn: [
+      'Important: `MiniMax-M3`, `MiniMax-M3.1-Flash`, and `MiniMax-M4` are **case-sensitive**; lowercase `minimax-m4` returns 404.',
+      'Reasoning-enabled calls may populate `reasoning_content` before `content`.',
+    ],
+    defaultModel: 'MiniMax-M4',
+  },
+  {
+    id: 'xiaomi',
+    nameZh: '小米 · MiMo 系列',
+    nameEn: 'Xiaomi · MiMo Series',
+    iconHint: 'mimo-v2.6-pro',
+    protocol: 'openai',
+    matchPattern: /^mimo-/i,
+    summaryZh: '小米 MiMo v2.6 Flash / Pro，轻快高性价比，适合日常对话、摘要与并发调用。',
+    summaryEn: 'Xiaomi MiMo v2.6 Flash / Pro—lightweight, cost-effective, and suitable for high-concurrency tasks.',
+    highlightsZh: ['¥1 = ¥1 人民币结算', '极低缓存读取单价', '兼容 OpenAI 标准接口'],
+    highlightsEn: ['¥1 = ¥1 CNY billing', 'Very low cache-read cost', 'Standard OpenAI API'],
+    notesZh: [
+      '均位于 `国模分组（除DeepSeek）`（×0.55），直接用 `mimo-v2.6-flash` 或 `mimo-v2.6-pro` 调用即可。',
+    ],
+    notesEn: [
+      'Available under `国模分组（除DeepSeek）` (×0.55) using `mimo-v2.6-flash` or `mimo-v2.6-pro`.',
+    ],
+    defaultModel: 'mimo-v2.6-flash',
+  },
+  {
+    id: 'qwen',
+    nameZh: '阿里 · Qwen 系列',
+    nameEn: 'Alibaba · Qwen Series',
+    iconHint: 'qwen3.8-max',
+    protocol: 'openai',
+    matchPattern: /^qwen/i,
+    summaryZh: '通义千问旗舰 `qwen3.8-max`，中英文均衡、指令遵循稳定，适合通用对话与结构化提取。',
+    summaryEn: 'Flagship `qwen3.8-max` with balanced bilingual capability and reliable instruction following.',
+    highlightsZh: ['¥1 = ¥1 人民币结算', '支持缓存读取与写入计费', '适合 JSON 结构化输出'],
+    highlightsEn: ['¥1 = ¥1 CNY billing', 'Cache read/write supported', 'Strong structured output'],
+    notesZh: [
+      '位于 `国模分组（除DeepSeek）`（×0.55），兼容 OpenAI SDK 与主流客户端。',
+    ],
+    notesEn: [
+      'Served under `国模分组（除DeepSeek）` (×0.55) via standard OpenAI SDK.',
+    ],
+    defaultModel: 'qwen3.8-max',
+  },
+  {
+    id: 'hunyuan',
+    nameZh: '腾讯混元 · 文本与生图',
+    nameEn: 'Tencent Hunyuan · Chat & Image',
+    iconHint: 'hy4std',
+    protocol: 'image',
+    matchPattern: /^hy\d|^hunyuan/i,
+    summaryZh: '覆盖混元文本模型（福利分组）与图像生成/编辑模型（`Image` 分组 ×0.4）。',
+    summaryEn: 'Covers Hunyuan text models (welfare group) and image generation/edit models (`Image` group ×0.4).',
+    highlightsZh: ['按次/按量透明计费', '支持文生图与图像编辑', '兼容 OpenAI Images API'],
+    highlightsEn: ['Transparent per-call/token billing', 'Text-to-image & editing', 'OpenAI Images API'],
+    notesZh: [
+      '`hunyuan-image-alpha` 走 `POST /v1/images/generations`；`hunyuan-image-alpha-edit` 走 `POST /v1/images/edits`（`multipart/form-data`）。',
+      '`hy4flash` / `hy4std` 当前在福利分组（不保稳定，酌情使用）。',
+    ],
+    notesEn: [
+      'Use `POST /v1/images/generations` for `hunyuan-image-alpha` and `POST /v1/images/edits` (`multipart/form-data`) for `hunyuan-image-alpha-edit`.',
+      '`hy4flash` / `hy4std` reside in the welfare group (best-effort stability).',
+    ],
+    defaultModel: 'hunyuan-image-alpha',
+  },
+  {
+    id: 'step',
+    nameZh: '阶跃星辰 · Step 系列',
+    nameEn: 'StepFun · Step Series',
+    iconHint: 'step-5',
+    protocol: 'openai',
+    matchPattern: /^step-/i,
+    summaryZh: '阶跃星辰 `step-5`，当前位于福利分组（×0.1，不保稳定），适合低成本测试与实验。',
+    summaryEn: 'StepFun `step-5`, currently in the welfare group (×0.1, best-effort stability) for low-cost experiments.',
+    highlightsZh: ['¥1 = ¥1 人民币结算', '超低福利倍率', '兼容 OpenAI 标准接口'],
+    highlightsEn: ['¥1 = ¥1 CNY billing', 'Ultra-low welfare ratio', 'Standard OpenAI API'],
+    notesZh: [
+      '福利分组上游可能随时调整或限流，请勿用于关键生产链路。',
+    ],
+    notesEn: [
+      'Welfare-group upstreams may change or rate-limit unexpectedly; avoid critical production traffic.',
+    ],
+    defaultModel: 'step-5',
+  },
+]
+
+export interface DocErrorCode {
+  code: string
+  zh: string
+  en: string
+  fixZh: string
+  fixEn: string
+}
+
+export const DOC_ERROR_CODES: DocErrorCode[] = [
+  {
+    code: '400',
+    zh: '请求参数格式错误（如 JSON 语法、字段类型不匹配）',
+    en: 'Malformed request body or invalid parameter type',
+    fixZh: '检查请求体字段、`messages` 数组格式及 `max_tokens` 是否为正整数。',
+    fixEn: 'Verify JSON syntax, `messages` array structure, and positive `max_tokens`.',
+  },
+  {
+    code: '401',
+    zh: 'API Key 缺失、无效或已被禁用',
+    en: 'Missing, invalid, or disabled API key',
+    fixZh: '确认请求头为 `Authorization: Bearer sk-...`（或 `/v1/messages` 使用 `x-api-key`）。',
+    fixEn: 'Check `Authorization: Bearer sk-...` (or `x-api-key` for `/v1/messages`).',
+  },
+  {
+    code: '403',
+    zh: '账户余额不足、分组无权限或触发安全校验',
+    en: 'Insufficient balance, group mismatch, or security check',
+    fixZh: '检查余额是否 > 0，并确认该 Key 绑定的分组包含目标模型。',
+    fixEn: 'Check account balance and verify the key group includes the target model.',
+  },
+  {
+    code: '404',
+    zh: '模型不存在或当前分组未配置该模型',
+    en: 'Model not found or not enabled for the key group',
+    fixZh: '核对模型名精确拼写与大小写（例如 `MiniMax-M4`），并在模型广场确认所属分组。',
+    fixEn: 'Check exact spelling & case (e.g. `MiniMax-M4`) and matching group in Model Catalog.',
+  },
+  {
+    code: '429',
+    zh: '触发频率限制或上游并发配额已满',
+    en: 'Rate limit exceeded or upstream concurrency saturated',
+    fixZh: '建议客户端加入指数退避重试（1s / 2s / 4s），或切换同厂商其他分组。',
+    fixEn: 'Add exponential backoff retries (1s / 2s / 4s) or switch to another group.',
+  },
+  {
+    code: '502 / 503',
+    zh: '上游服务暂时不可用或当前无可用账号',
+    en: 'Upstream temporarily unavailable or no available accounts',
+    fixZh: '稍后重试或查看「模型广场」最近 24 格状态条；持续失败请联系站长。',
+    fixEn: 'Retry later or inspect the 24-bar uptime strip on the Model Catalog page.',
+  },
+]

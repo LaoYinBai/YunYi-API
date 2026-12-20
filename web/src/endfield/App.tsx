@@ -14,10 +14,11 @@ import {
 } from './api'
 import { EndfieldBackdrop } from './EndfieldBackdrop'
 import { scrambleElement, toggleThemeWithReveal } from './fx'
-import { tr, type Lang } from './i18n'
+import { pick, tr, type Lang } from './i18n'
 import { NoticeModal } from './NoticeModal'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
+import { DocsPage } from './pages/DocsPage'
 import { KeysPage } from './pages/KeysPage'
 import { LandingPage } from './pages/LandingPage'
 import { LogsPage } from './pages/LogsPage'
@@ -187,11 +188,13 @@ export function App() {
           { to: '/playground', num: '04', label: tr(lang, 'playground') },
           { to: '/logs', num: '05', label: tr(lang, 'logs') },
           { to: '/wallet', num: '06', label: tr(lang, 'wallet') },
-          ...(isAdmin ? [{ to: '/admin', num: '07', label: tr(lang, 'dispatch'), admin: true }] : []),
+          { to: '/docs', num: '07', label: pick(lang, '文档', 'Docs') },
+          ...(isAdmin ? [{ to: '/admin', num: '08', label: tr(lang, 'dispatch'), admin: true }] : []),
         ]
       : [
           { to: '/', num: '01', label: tr(lang, 'portal') },
           { to: '/pricing', num: '02', label: tr(lang, 'models') },
+          { to: '/docs', num: '03', label: pick(lang, '文档', 'Docs') },
         ]
 
   return (
@@ -378,6 +381,9 @@ export function App() {
       ) : (
         <main key={effectivePath} className='ef-wipe-in relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6'>
           {effectivePath === '/pricing' && <PricingPage lang={lang} />}
+          {effectivePath === '/docs' && (
+            <DocsPage status={status} lang={lang} onNavigate={navigate} />
+          )}
           {effectivePath === '/dashboard' && user && (
             <OverviewPage
               user={user}
