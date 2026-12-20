@@ -24,6 +24,8 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
+	"github.com/QuantumNous/new-api/setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
 
 	"github.com/gin-gonic/gin"
@@ -1446,6 +1448,9 @@ func UpdateChannel(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	if channel.Group != originChannel.Group {
+		syncGroupOptionsOnChannelRename(originChannel.Group, channel.Group)
+	}
 	if proxyChanged {
 		service.InvalidateProxyClient(originProxy)
 	}
@@ -1486,6 +1491,85 @@ func UpdateChannel(c *gin.Context) {
 		"data":    channel,
 	})
 	return
+}
+
+func syncGroupOptionsOnChannelRename(oldGroupRaw, newGroupRaw string) {
+	splitGroups := func(raw string) []string {
+		var out []string
+		for part := range strings.SplitSeq(raw, ",") {
+			if g := strings.TrimSpace(part); g != "" {
+				out = append(out, g)
+			}
+		}
+		return out
+	}
+	oldGroups := splitGroups(oldGroupRaw)
+	newGroups := splitGroups(newGroupRaw)
+	var added, removed []string
+	for _, g := range newGroups {
+		if !slices.Contains(oldGroups, g) && !slices.Contains(added, g) {
+			added = append(added, g)
+		}
+	}
+	for _, g := range oldGroups {
+		if !slices.Contains(newGroups, g) && !slices.Contains(removed, g) {
+			removed = append(removed, g)
+		}
+	}
+	if len(added) == 0 {
+		return
+	}
+
+	groupRatio := ratio_setting.GetGroupRatioCopy()
+	usableGroups := setting.GetUserUsableGroupsCopy()
+	inheritedRatio := 1.0
+	inheritedDesc := ""
+	for _, og := range removed {
+		if r, ok := groupRatio[og]; ok {
+			inheritedRatio = r
+			inheritedDesc = usableGroups[og]
+			break
+		}
+	}
+	ratioChanged := false
+	usableChanged := false
+	for _, ng := range added {
+		if _, ok := groupRatio[ng]; !ok {
+			groupRatio[ng] = inheritedRatio
+			ratioChanged = true
+		}
+		if _, ok := usableGroups[ng]; !ok {
+			if inheritedDesc != "" {
+				usableGroups[ng] = inheritedDesc
+			} else {
+				usableGroups[ng] = fmt.Sprintf("×%g", groupRatio[ng])
+			}
+			usableChanged = true
+		}
+	}
+	if len(removed) == 1 && len(added) == 1 {
+		og := removed[0]
+		if og != "default" && og != "vip" && og != "svip" && len(model.GetGroupEnabledModels(og)) == 0 {
+			if _, ok := groupRatio[og]; ok {
+				delete(groupRatio, og)
+				ratioChanged = true
+			}
+			if _, ok := usableGroups[og]; ok {
+				delete(usableGroups, og)
+				usableChanged = true
+			}
+		}
+	}
+	if ratioChanged {
+		if b, err := common.Marshal(groupRatio); err == nil {
+			_ = model.UpdateOption("GroupRatio", string(b))
+		}
+	}
+	if usableChanged {
+		if b, err := common.Marshal(usableGroups); err == nil {
+			_ = model.UpdateOption("UserUsableGroups", string(b))
+		}
+	}
 }
 
 func UpdateChannelStatus(c *gin.Context) {
