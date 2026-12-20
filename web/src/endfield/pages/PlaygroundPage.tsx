@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   fetchTokens,
   fetchUserModels,
+  fetchUserModelsByGroup,
   revealTokenKey,
   type SystemStatus,
   type TokenItem,
@@ -18,6 +19,7 @@ interface PlaygroundPageProps {
 }
 
 interface ChatMsg {
+  id: number
   role: 'user' | 'assistant'
   content: string
   meta?: string
@@ -26,6 +28,7 @@ interface ChatMsg {
 export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [tokens, setTokens] = useState<TokenItem[]>([])
   const [models, setModels] = useState<string[]>([])
+  const [scopedModels, setScopedModels] = useState<string[] | null>(null)
   const [selectedTokenId, setSelectedTokenId] = useState<string>('')
   const [manualKey, setManualKey] = useState('')
   const [model, setModel] = useState('')
@@ -38,6 +41,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
   const abortRef = useRef<AbortController | null>(null)
+  const msgIdRef = useRef(0)
   const keyCacheRef = useRef<Record<number, string>>({})
 
   const baseUrl = `${status.server_address || window.location.origin}/v1`
@@ -47,7 +51,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       const list: TokenItem[] = Array.isArray(res?.data?.items ?? res?.data)
         ? (res?.data?.items ?? res?.data)
         : []
-      const active = list.filter((t) => t.status === 1)
+      const active = list.filter(
+        (t) => t.status === 1 && !t.name.startsWith('__smoke_test')
+      )
       setTokens(active)
       if (active.length > 0) setSelectedTokenId(String(active[0].id))
     })
@@ -56,6 +62,34 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       if (list.length > 0) setModel(list[0])
     })
   }, [])
+
+  const selectedTokenGroup =
+    tokens.find((t) => String(t.id) === selectedTokenId)?.group ?? ''
+
+  // 选中密钥变化时，按该密钥的分组拉取可用模型；无分组（或未选密钥）时用全量列表
+  useEffect(() => {
+    const group = selectedTokenGroup.trim()
+    if (!group) {
+      setScopedModels(null)
+      return
+    }
+    let cancelled = false
+    void fetchUserModelsByGroup(group).then((list) => {
+      if (!cancelled) setScopedModels(list.length > 0 ? list : null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [selectedTokenGroup])
+
+  const visibleModels = scopedModels ?? models
+
+  // 分组变化后，若当前模型不在新分组内，自动切到该分组第一个模型
+  useEffect(() => {
+    if (visibleModels.length > 0 && model && !visibleModels.includes(model)) {
+      setModel(visibleModels[0])
+    }
+  }, [visibleModels, model])
 
   const resolveApiKey = async (): Promise<string | null> => {
     if (manualKey.trim()) {
@@ -84,7 +118,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     const text = input.trim()
     if (!text || running) return
     if (!model.trim()) {
-      setError(pick(lang, '请选择或输入目标模型 ID', 'Please select or enter a model ID'))
+      setError(pick(lang, '请选择目标模型 ID', 'Please select a model ID'))
       return
     }
 
@@ -100,8 +134,14 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       return
     }
 
-    const nextMessages: ChatMsg[] = [...messages, { role: 'user', content: text }]
-    setMessages([...nextMessages, { role: 'assistant', content: '' }])
+    const nextMessages: ChatMsg[] = [
+      ...messages,
+      { id: (msgIdRef.current += 1), role: 'user', content: text },
+    ]
+    setMessages([
+      ...nextMessages,
+      { id: (msgIdRef.current += 1), role: 'assistant', content: '' },
+    ])
     setInput('')
     setRunning(true)
 
@@ -162,7 +202,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                 acc += delta
                 setMessages((prev) => {
                   const copy = [...prev]
-                  copy[copy.length - 1] = { role: 'assistant', content: acc }
+                  const last = copy.at(-1)
+                  if (!last) return copy
+                  copy[copy.length - 1] = { ...last, content: acc }
                   return copy
                 })
               }
@@ -175,8 +217,10 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
         const totalMs = Math.round(performance.now() - t0)
         setMessages((prev) => {
           const copy = [...prev]
+          const last = copy.at(-1)
+          if (!last) return copy
           copy[copy.length - 1] = {
-            role: 'assistant',
+            ...last,
             content: acc || '(empty response)',
             meta: `${model.trim()} · TTFT ${ttftMs ?? totalMs}ms · TOTAL ${totalMs}ms`,
           }
@@ -193,8 +237,10 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           : ''
         setMessages((prev) => {
           const copy = [...prev]
+          const last = copy.at(-1)
+          if (!last) return copy
           copy[copy.length - 1] = {
-            role: 'assistant',
+            ...last,
             content: String(reply),
             meta: `${model.trim()} · ${totalMs}ms${usage}`,
           }
@@ -281,18 +327,30 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             <label className='ef-eyebrow mb-1 block'>
               {pick(lang, '目标模型 ID', 'MODEL ID')}
             </label>
-            <input
-              className='ef-input ef-mono'
-              list='ef-playground-models'
-              placeholder='gpt-4o-mini / claude-sonnet-4-5'
+            <EndfieldSelect
+              mono
               value={model}
-              onChange={(e) => setModel(e.target.value)}
+              onValueChange={setModel}
+              placeholder={
+                visibleModels.length === 0
+                  ? pick(lang, '暂无可用模型', 'No models available')
+                  : pick(lang, '选择模型', 'Select a model')
+              }
+              options={visibleModels.map((m) => ({
+                value: m,
+                label: m,
+                icon: <ProviderIcon hints={[m]} size={14} />,
+              }))}
             />
-            <datalist id='ef-playground-models'>
-              {models.map((m) => (
-                <option key={m} value={m} />
-              ))}
-            </datalist>
+            {selectedTokenGroup && scopedModels && (
+              <div className='ef-mono mt-1 text-[10px] text-[var(--ef-ink-2)]'>
+                {pick(
+                  lang,
+                  `仅显示「${selectedTokenGroup}」分组可用模型`,
+                  `Only models available to group "${selectedTokenGroup}"`
+                )}
+              </div>
+            )}
           </div>
 
           <div className='grid grid-cols-2 gap-3'>
@@ -362,7 +420,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             ) : (
               messages.map((m, idx) => (
                 <div
-                  key={idx}
+                  key={m.id}
                   className={`border p-4 text-sm ${
                     m.role === 'user'
                       ? 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60'

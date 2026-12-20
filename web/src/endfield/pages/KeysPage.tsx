@@ -106,8 +106,10 @@ export function KeysPage({ status, lang }: KeysPageProps) {
       const res = await fetchTokens(1, 100)
       const list = res?.data?.items ?? res?.data ?? []
       const arr = Array.isArray(list) ? (list as TokenItem[]) : []
-      setTokens(arr)
-      return arr
+      // 测试连通用的密钥只留后台，控制台前端不展示
+      const visible = arr.filter((t) => !t.name.startsWith('__smoke_test'))
+      setTokens(visible)
+      return visible
     } finally {
       setLoading(false)
     }
@@ -220,11 +222,10 @@ export function KeysPage({ status, lang }: KeysPageProps) {
               setRevealedKeys((prev) => ({ ...prev, [newest.id]: fetched }))
             }
           }
-          const formattedKey = fullKey
-            ? fullKey.startsWith('sk-')
-              ? fullKey
-              : `sk-${fullKey}`
-            : ''
+          let formattedKey = ''
+          if (fullKey) {
+            formattedKey = fullKey.startsWith('sk-') ? fullKey : `sk-${fullKey}`
+          }
           setCopiedIssuedField(null)
           setIssuedModal({ token: newest, fullKey: formattedKey })
         }
@@ -311,6 +312,15 @@ export function KeysPage({ status, lang }: KeysPageProps) {
   const groupKeys = Object.keys(groups).filter(
     (g) => g === form.group || groups[g]?.desc !== 'User group'
   )
+
+  let submitLabel: string
+  if (submitting) {
+    submitLabel = 'SAVING...'
+  } else if (form.id !== null) {
+    submitLabel = pick(lang, '保存修改', 'Save Changes')
+  } else {
+    submitLabel = pick(lang, '确认签发', 'Issue Key')
+  }
 
   return (
     <div className='space-y-6'>
@@ -433,14 +443,14 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                     const ratio = typeof entry?.ratio === 'number' ? entry.ratio : null
                     const baseRatio = typeof entry?.base_ratio === 'number' ? entry.base_ratio : null
                     const discounted = ratio !== null && baseRatio !== null && baseRatio > ratio
-                    const suffix =
-                      ratio !== null
-                        ? discounted
-                          ? ` (×${baseRatio} → ×${ratio})`
-                          : ` (×${ratio})`
-                        : entry?.desc
-                          ? ` (${entry.desc})`
-                          : ''
+                    let suffix = ''
+                    if (ratio !== null) {
+                      suffix = discounted
+                        ? ` (×${baseRatio} → ×${ratio})`
+                        : ` (×${ratio})`
+                    } else if (entry?.desc) {
+                      suffix = ` (${entry.desc})`
+                    }
                     return {
                       value: g,
                       label: `${g}${suffix}`,
@@ -641,11 +651,7 @@ export function KeysPage({ status, lang }: KeysPageProps) {
               disabled={submitting}
               className='ef-btn-signal ef-cut-sm px-5 py-2 text-xs uppercase'
             >
-              {submitting
-                ? 'SAVING...'
-                : form.id !== null
-                  ? pick(lang, '保存修改', 'Save Changes')
-                  : pick(lang, '确认签发', 'Issue Key')}
+              {submitLabel}
             </button>
           </div>
         </form>
@@ -669,13 +675,14 @@ export function KeysPage({ status, lang }: KeysPageProps) {
             </tr>
           </thead>
           <tbody className='divide-y divide-[var(--ef-rule)]'>
-            {loading ? (
+            {loading && (
               <tr>
                 <td colSpan={7} className='ef-mono px-4 py-8 text-center text-[var(--ef-ink-2)]'>
                   LOADING_TOKENS...
                 </td>
               </tr>
-            ) : tokens.length === 0 ? (
+            )}
+            {!loading && tokens.length === 0 && (
               <tr>
                 <td colSpan={7} className='ef-mono px-4 py-10 text-center text-[var(--ef-ink-2)]'>
                   {pick(
@@ -685,14 +692,14 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                   )}
                 </td>
               </tr>
-            ) : (
+            )}
+            {!loading &&
               tokens.map((tok) => {
                 const rawKey = revealedKeys[tok.id] || tok.key || ''
-                const displayKey = rawKey
-                  ? rawKey.startsWith('sk-')
-                    ? rawKey
-                    : `sk-${rawKey}`
-                  : 'sk-••••••••'
+                let displayKey = 'sk-••••••••'
+                if (rawKey) {
+                  displayKey = rawKey.startsWith('sk-') ? rawKey : `sk-${rawKey}`
+                }
                 const limitCount =
                   tok.model_limits_enabled && tok.model_limits
                     ? tok.model_limits.split(',').filter(Boolean).length
@@ -825,8 +832,7 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                     </td>
                   </tr>
                 )
-              })
-            )}
+              })}
           </tbody>
         </table>
       </div>
