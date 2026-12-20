@@ -147,6 +147,7 @@ func Redeem(key string, userId int) (quota int, err error) {
 		keyCol = `"key"`
 	}
 	common.RandomSleep()
+	var inviterId, rebateQuota int
 	err = DB.Transaction(func(tx *gorm.DB) error {
 		err := lockForUpdate(tx).Where(keyCol+" = ?", key).First(redemption).Error
 		if err != nil {
@@ -174,7 +175,17 @@ func Redeem(key string, userId int) (quota int, err error) {
 		if result.RowsAffected == 0 {
 			return errors.New("redemption code already used")
 		}
-		return creditTopUpQuota(tx, userId, redemption.Quota, nil)
+		if err := creditTopUpQuota(tx, userId, redemption.Quota, nil); err != nil {
+			return err
+		}
+		// Rebates apply only to paid tiers ($5/$10/$20/$50/$100 and larger
+		// custom codes). The $2 newcomer code never rebates the inviter.
+		if float64(redemption.Quota) >= 5*common.QuotaPerUnit {
+			var rebateErr error
+			inviterId, rebateQuota, rebateErr = grantTopUpAffiliateRebateTx(tx, userId, redemption.Quota)
+			return rebateErr
+		}
+		return nil
 	})
 	if err != nil {
 		common.SysError(common.LogText("redemption failed: %s", err.Error()))
@@ -182,6 +193,9 @@ func Redeem(key string, userId int) (quota int, err error) {
 	}
 	syncCreditUserQuotaCache(userId, redemption.Quota, common.LogText("redemption"))
 	RecordLog(userId, LogTypeTopup, common.NewMessage("Topped up {{quota}} with a redemption code, code ID {{id}}", map[string]any{"quota": logger.FormatQuota(redemption.Quota), "id": redemption.Id}))
+	if inviterId > 0 {
+		recordTopUpAffiliateRebateLog(inviterId, rebateQuota)
+	}
 	return redemption.Quota, nil
 }
 

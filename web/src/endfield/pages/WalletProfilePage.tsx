@@ -455,7 +455,7 @@ export function WalletProfilePage({
                 type='button'
                 disabled={busy || (user.aff_quota ?? 0) <= 0}
                 onClick={() => void handleTransferAff()}
-                className='ef-btn-signal ef-cut-sm px-3.5 py-2 text-xs uppercase'
+                className='ef-btn-signal ef-cut-sm px-3.5 py-2 text-xs uppercase disabled:cursor-not-allowed disabled:opacity-40'
               >
                 {pick(lang, '转入余额', 'Transfer to Balance')}
               </button>

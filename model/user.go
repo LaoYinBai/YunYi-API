@@ -586,9 +586,10 @@ func inviteUser(inviterId int) error {
 }
 
 func (user *User) TransferAffQuotaToQuota(quota int) error {
-	// 检查quota是否小于最小额度
-	if float64(quota) < common.QuotaPerUnit {
-		return common.NewMessage("Minimum transfer quota is {{min}}!", map[string]any{"min": logger.FormatQuota(common.QuotaFromFloat(common.QuotaPerUnit))})
+	// Any positive amount transfers; there is no minimum. A non-positive
+	// amount is rejected outright: a negative quota would move balance backwards.
+	if quota <= 0 {
+		return errors.New("transfer quota must be positive")
 	}
 
 	// 开始数据库事务

@@ -208,3 +208,60 @@ func TestRedeemConcurrentSingleSuccess(t *testing.T) {
 	require.NoError(t, DB.First(&user, "id = ?", userId).Error)
 	assert.Equal(t, 300, user.Quota, "quota must be credited exactly once")
 }
+
+func setupRedeemRebateFixture(t *testing.T, quota int) (inviterId, inviteeId int, key string) {
+	t.Helper()
+	setupAffiliateRebateTest(t, 0.05, true)
+	require.NoError(t, DB.AutoMigrate(&Redemption{}))
+	require.NoError(t, DB.Session(&gorm.Session{AllowGlobalUpdate: true}).Unscoped().Delete(&Redemption{}).Error)
+	t.Cleanup(func() {
+		require.NoError(t, DB.Session(&gorm.Session{AllowGlobalUpdate: true}).Unscoped().Delete(&Redemption{}).Error)
+	})
+
+	inviter := createAffiliateUser(t, "redeem-inviter", "RDIV", 0, 0)
+	invitee := createAffiliateUser(t, "redeem-invitee", "RDIE", inviter.Id, 0)
+	key = "20000000000000000000000000000001"
+	redemption := &Redemption{
+		Name:        "redeem-rebate-test",
+		Key:         key,
+		Status:      common.RedemptionCodeStatusEnabled,
+		Quota:       quota,
+		CreatedTime: common.GetTimestamp(),
+	}
+	require.NoError(t, DB.Create(redemption).Error)
+	return inviter.Id, invitee.Id, key
+}
+
+func TestRedeemRebatesInviterOnPaidTier(t *testing.T) {
+	inviterId, inviteeId, key := setupRedeemRebateFixture(t, int(5*common.QuotaPerUnit))
+
+	quota, err := Redeem(key, inviteeId)
+	require.NoError(t, err)
+	assert.Equal(t, int(5*common.QuotaPerUnit), quota)
+
+	var invitee User
+	require.NoError(t, DB.First(&invitee, inviteeId).Error)
+	assert.Equal(t, int(5*common.QuotaPerUnit), invitee.Quota)
+
+	// $5 code = 2,500,000 quota; 5% rebate = 125,000 ($0.25).
+	affQuota, affHistory := getUserAffQuota(t, inviterId)
+	assert.Equal(t, 125000, affQuota)
+	assert.Equal(t, 125000, affHistory)
+}
+
+func TestRedeemSkipsRebateOnNewcomerTier(t *testing.T) {
+	inviterId, inviteeId, key := setupRedeemRebateFixture(t, int(2*common.QuotaPerUnit))
+
+	quota, err := Redeem(key, inviteeId)
+	require.NoError(t, err)
+	assert.Equal(t, int(2*common.QuotaPerUnit), quota)
+
+	var invitee User
+	require.NoError(t, DB.First(&invitee, inviteeId).Error)
+	assert.Equal(t, int(2*common.QuotaPerUnit), invitee.Quota)
+
+	// The $2 newcomer code never rebates the inviter.
+	affQuota, affHistory := getUserAffQuota(t, inviterId)
+	assert.Zero(t, affQuota)
+	assert.Zero(t, affHistory)
+}

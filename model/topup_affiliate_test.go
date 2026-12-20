@@ -166,3 +166,20 @@ func TestTopUpAffiliateRebateIdempotent(t *testing.T) {
 	assert.Equal(t, 250000, affQuota)
 	assert.Equal(t, 250000, affHistory)
 }
+
+func TestTransferAffQuotaNoMinimum(t *testing.T) {
+	setupAffiliateRebateTest(t, 0.05, true)
+	user := createAffiliateUser(t, "transfer-small", "TRSM", 0, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", user.Id).Updates(map[string]any{"aff_quota": 50000, "quota": 0}).Error)
+
+	// $0.10 of rebate transfers now that the $1 minimum is gone.
+	require.NoError(t, user.TransferAffQuotaToQuota(50000))
+	var got User
+	require.NoError(t, DB.First(&got, user.Id).Error)
+	assert.Equal(t, 0, got.AffQuota)
+	assert.Equal(t, 50000, got.Quota)
+
+	// Non-positive amounts are still rejected.
+	require.Error(t, user.TransferAffQuotaToQuota(0))
+	require.Error(t, user.TransferAffQuotaToQuota(-1))
+}
