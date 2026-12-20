@@ -12,6 +12,7 @@ import {
   type SystemStatus,
 } from '../api'
 import brandLogo from '../brand-logo.png'
+import { BannedAccountModal } from '../ContactAdminCard'
 import { pick, tr, type Lang } from '../i18n'
 
 interface AuthPageProps {
@@ -58,6 +59,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
   const [turnstileToken, setTurnstileToken] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [bannedOpen, setBannedOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [pagerIdx, setPagerIdx] = useState(0)
 
@@ -479,7 +481,11 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
 
       const res = await loginUser(username.trim(), password, turnstileToken)
       if (!res?.success) {
-        setError(res?.message || pick(lang, '用户名或密码错误', 'Invalid username or password'))
+        const msg = res?.message || pick(lang, '用户名或密码错误', 'Invalid username or password')
+        if (/banned|disabled|封禁|禁用/i.test(msg)) {
+          setBannedOpen(true)
+        }
+        setError(msg)
         return
       }
       if (res?.data?.require_verification && res?.data?.flow_token) {
@@ -494,6 +500,9 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
           ?.response?.data?.message ||
         (err as { message?: string })?.message ||
         pick(lang, '请求失败，请检查网络连接', 'Request failed, check network connection')
+      if (/banned|disabled|封禁|禁用/i.test(msg)) {
+        setBannedOpen(true)
+      }
       setError(msg)
     } finally {
       setLoading(false)
@@ -879,6 +888,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
           </div>
         </div>
       </div>
+      <BannedAccountModal open={bannedOpen} lang={lang} onClose={() => setBannedOpen(false)} />
     </div>
   )
 }
