@@ -513,6 +513,13 @@ func buildSelfUserData(user *model.User) map[string]any {
 	userSetting := user.GetSetting()
 	permissions := calculateUserPermissions(user.Role)
 	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
+	// The rebate ratio this account actually earns: its own override when
+	// set, otherwise the site-wide default. A stored 0 means "follow global",
+	// never a 0% rebate.
+	affRatio := user.AffRatio
+	if affRatio <= 0 {
+		affRatio = common.AffiliateTopUpRatio
+	}
 	return map[string]any{
 		"id":                user.Id,
 		"username":          user.Username,
@@ -534,6 +541,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"aff_count":         user.AffCount,
 		"aff_quota":         user.AffQuota,
 		"aff_history_quota": user.AffHistoryQuota,
+		"aff_ratio":         min(max(affRatio, 0), 1),
 		"inviter_id":        user.InviterId,
 		"linux_do_id":       user.LinuxDOId,
 		"setting":           user.Setting,

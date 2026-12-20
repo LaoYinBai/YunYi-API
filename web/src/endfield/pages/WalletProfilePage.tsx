@@ -178,6 +178,14 @@ export function WalletProfilePage({
     ? `${window.location.origin}/sign-up?aff=${encodeURIComponent(affCode)}`
     : ''
 
+  // The rebate ratio this account actually earns, from the backend
+  // (/api/user/self aff_ratio: own override, else the site-wide default).
+  // Never hardcode a percentage here: it varies per account.
+  const affRatioPct =
+    typeof user.aff_ratio === 'number' && user.aff_ratio > 0
+      ? `${Number.parseFloat((user.aff_ratio * 100).toFixed(2))}%`
+      : ''
+
   return (
     <div className='space-y-6'>
       <div className='flex flex-wrap items-end justify-between gap-4 border-b border-[var(--ef-rule)] pb-5'>
@@ -304,13 +312,6 @@ export function WalletProfilePage({
                 <div className='ef-eyebrow text-[var(--ef-ink)]'>
                   {pick(lang, '// REFERRAL_PROGRAM · 邀请返利', '// REFERRAL_PROGRAM')}
                 </div>
-                <p className='mt-1 text-xs text-[var(--ef-ink-2)]'>
-                  {pick(
-                    lang,
-                    '分享您的专属邀请链接：被邀请人充值可享返利（默认 5%，具体比例以站点配置为准）。',
-                    'Share your invite link: you receive a rebate on invitee top-ups (5% default, configurable by admin).'
-                  )}
-                </p>
               </div>
               <div className='flex flex-wrap items-center gap-4 text-xs'>
                 <div>
@@ -419,8 +420,12 @@ export function WalletProfilePage({
                     <li>
                       {pick(
                         lang,
-                        '被邀请人充值后，您可获得返利（默认 5%，具体比例以站点配置为准）。',
-                        'When an invitee tops up, you earn a rebate (5% default, configurable by admin).'
+                        affRatioPct
+                          ? `被邀请人充值后，您可获得 ${affRatioPct} 的返利额度。`
+                          : '被邀请人充值后，您可获得返利额度。',
+                        affRatioPct
+                          ? `When an invitee tops up, you earn a ${affRatioPct} rebate.`
+                          : 'When an invitee tops up, you earn a rebate.'
                       )}
                     </li>
                     <li>
