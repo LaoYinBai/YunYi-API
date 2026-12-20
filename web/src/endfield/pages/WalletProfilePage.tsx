@@ -48,6 +48,7 @@ export function WalletProfilePage({
   const [topups, setTopups] = useState<TopUpRecord[]>([])
   const [affCode, setAffCode] = useState(user.aff_code || '')
   const [copiedAff, setCopiedAff] = useState(false)
+  const [copiedAffCode, setCopiedAffCode] = useState(false)
 
   // Sessions
   const [sessions, setSessions] = useState<SessionItem[]>([])
@@ -104,6 +105,13 @@ export function WalletProfilePage({
     void navigator.clipboard?.writeText(link)
     setCopiedAff(true)
     window.setTimeout(() => setCopiedAff(false), 1800)
+  }
+
+  const handleCopyAffCode = () => {
+    if (!affCode) return
+    void navigator.clipboard?.writeText(affCode)
+    setCopiedAffCode(true)
+    window.setTimeout(() => setCopiedAffCode(false), 1800)
   }
 
   const handleTransferAff = async () => {
@@ -304,6 +312,32 @@ export function WalletProfilePage({
                   )}
                 </p>
               </div>
+              {affCode && (
+                <div className='flex items-center gap-2'>
+                  <div>
+                    <div className='ef-eyebrow text-[10px]'>
+                      {pick(lang, '邀请码', 'INVITE CODE')}
+                    </div>
+                    <div className='ef-mono font-bold'>{affCode}</div>
+                  </div>
+                  <button
+                    type='button'
+                    onClick={handleCopyAffCode}
+                    className='ef-btn-outline inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs'
+                  >
+                    {copiedAffCode ? (
+                      <Check className='size-3.5 text-[var(--ef-green)]' />
+                    ) : (
+                      <Copy className='size-3.5' />
+                    )}
+                    <span>
+                      {copiedAffCode
+                        ? pick(lang, '已复制', 'Copied')
+                        : pick(lang, '复制邀请码', 'Copy Invite Code')}
+                    </span>
+                  </button>
+                </div>
+              )}
               <div className='flex flex-wrap items-center gap-4 text-xs'>
                 <div>
                   <div className='ef-eyebrow text-[10px]'>
