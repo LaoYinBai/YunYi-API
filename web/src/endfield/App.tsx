@@ -1,4 +1,4 @@
-import { Languages, LogOut, Moon, Sun } from 'lucide-react'
+import { BookOpen, Languages, LogOut, Moon, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import brandLogo from './brand-logo.png'
@@ -188,8 +188,7 @@ export function App() {
           { to: '/playground', num: '04', label: tr(lang, 'playground') },
           { to: '/logs', num: '05', label: tr(lang, 'logs') },
           { to: '/wallet', num: '06', label: tr(lang, 'wallet') },
-          { to: '/docs', num: '07', label: pick(lang, '文档', 'Docs') },
-          ...(isAdmin ? [{ to: '/admin', num: '08', label: tr(lang, 'dispatch'), admin: true }] : []),
+          ...(isAdmin ? [{ to: '/admin', num: '07', label: tr(lang, 'dispatch'), admin: true }] : []),
         ]
       : [
           { to: '/', num: '01', label: tr(lang, 'portal') },
@@ -262,6 +261,22 @@ export function App() {
                   {formatQuota(user.quota, quotaPerUnit)}
                 </span>
               </div>
+            )}
+
+            {user && (
+              <button
+                type='button'
+                title={pick(lang, '接入文档', 'API Docs')}
+                aria-label={pick(lang, '接入文档', 'API Docs')}
+                onClick={() => navigate('/docs')}
+                className={`flex size-8 items-center justify-center border bg-white/5 hover:border-white/40 ${
+                  effectivePath === '/docs'
+                    ? 'border-[var(--ef-signal)] text-[var(--ef-signal)]'
+                    : 'border-white/15 text-[#ededed] hover:text-[var(--ef-signal)]'
+                }`}
+              >
+                <BookOpen className='size-4' />
+              </button>
             )}
 
             <button
