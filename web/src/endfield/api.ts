@@ -508,6 +508,8 @@ export interface ModelHealthItem {
   availability_pct: number
   avg_latency_ms: number
   recent: number[]
+  degraded?: boolean
+  degraded_note?: string
 }
 
 export async function fetchModelHealth(): Promise<ModelHealthItem[]> {

@@ -459,8 +459,9 @@ export function PricingPage({ lang }: { lang: Lang }) {
             const meta = getModelMeta(m.model_name, m.description)
             const health = healthMap[m.model_name]
             const hasHealth = Boolean(health && health.total > 0)
+            const isDegraded = Boolean(health?.degraded)
             const healthy = hasHealth ? health!.availability_pct >= 90 : true
-            const bars = hasHealth ? health!.recent : []
+            const bars = health?.recent ?? []
 
             return (
               <div
@@ -500,19 +501,24 @@ export function PricingPage({ lang }: { lang: Lang }) {
                     </div>
                   </div>
                   <span
+                    title={isDegraded ? health?.degraded_note : undefined}
                     className={`ef-mono shrink-0 px-2 py-0.5 text-[10px] font-bold ${
-                      !hasHealth
-                        ? 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
-                        : healthy
-                          ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
-                          : 'bg-[var(--ef-orange)]/15 text-[var(--ef-orange)]'
+                      isDegraded
+                        ? 'bg-[var(--ef-signal)]/20 text-[var(--ef-signal)]'
+                        : !hasHealth
+                          ? 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                          : healthy
+                            ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
+                            : 'bg-[var(--ef-red)]/15 text-[var(--ef-red)]'
                     }`}
                   >
-                    {!hasHealth
-                      ? pick(lang, '待采样', 'IDLE')
-                      : healthy
-                        ? pick(lang, '正常', 'ONLINE')
-                        : pick(lang, '波动', 'DEGRADED')}
+                    {isDegraded
+                      ? pick(lang, '降智', 'DEGRADED')
+                      : !hasHealth
+                        ? pick(lang, '待采样', 'IDLE')
+                        : healthy
+                          ? pick(lang, '正常', 'ONLINE')
+                          : pick(lang, '异常', 'ISSUE')}
                   </span>
                 </div>
 
@@ -555,9 +561,11 @@ export function PricingPage({ lang }: { lang: Lang }) {
                           className={`ef-mono font-bold ${
                             !hasHealth
                               ? 'text-[var(--ef-ink-2)]'
-                              : healthy
-                                ? 'text-[var(--ef-green)]'
-                                : 'text-[var(--ef-orange)]'
+                              : isDegraded
+                                ? 'text-[var(--ef-signal)]'
+                                : healthy
+                                  ? 'text-[var(--ef-green)]'
+                                  : 'text-[var(--ef-red)]'
                           }`}
                         >
                           {hasHealth ? `${health!.availability_pct.toFixed(1)}%` : '—'}
@@ -574,16 +582,32 @@ export function PricingPage({ lang }: { lang: Lang }) {
                     {bars.length === 0 ? (
                       <div className='h-full w-full bg-[var(--ef-chip)]/70' />
                     ) : (
-                      bars.map((ok, i) => (
+                      bars.map((st, i) => (
                         <span
                           key={i}
+                          title={
+                            st === 1
+                              ? pick(lang, '成功', 'OK')
+                              : st === 2
+                                ? pick(lang, health?.degraded_note ? `成功但降智（${health.degraded_note}）` : '成功但降智', 'Degraded')
+                                : pick(lang, '失败', 'Failed')
+                          }
                           className={`h-full flex-1 ${
-                            ok === 1 ? 'bg-[var(--ef-green)]' : 'bg-[var(--ef-red)]'
+                            st === 1
+                              ? 'bg-[var(--ef-green)]'
+                              : st === 2
+                                ? 'bg-[var(--ef-signal)]'
+                                : 'bg-[var(--ef-red)]'
                           }`}
                         />
                       ))
                     )}
                   </div>
+                  {isDegraded && health?.degraded_note && (
+                    <div className='ef-mono mt-1.5 text-[10px] font-bold text-[var(--ef-signal)]'>
+                      {pick(lang, `指纹告警：${health.degraded_note}`, `Probe: ${health.degraded_note}`)}
+                    </div>
+                  )}
                 </div>
 
                 {/* Price Strip */}

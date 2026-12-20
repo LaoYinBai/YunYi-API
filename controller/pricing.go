@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"time"
@@ -144,6 +145,18 @@ type ModelHealthStat struct {
 	AvailabilityPct float64 `json:"availability_pct"`
 	AvgLatencyMs    int     `json:"avg_latency_ms"`
 	Recent          []int   `json:"recent"`
+	Degraded        bool    `json:"degraded,omitempty"`
+	DegradedNote    string  `json:"degraded_note,omitempty"`
+}
+
+type probeSnapshot struct {
+	UpdatedAt string `json:"updated_at"`
+	Models    map[string]struct {
+		Status     string  `json:"status"`
+		Identified string  `json:"identified"`
+		Support    float64 `json:"support"`
+		Reason     string  `json:"reason"`
+	} `json:"models"`
 }
 
 // GetModelHealth returns strictly aggregated, non-PII model reliability and
@@ -200,8 +213,19 @@ func GetModelHealth(c *gin.Context) {
 		}
 	}
 
+	probePath := os.Getenv("PROBE_STATUS_PATH")
+	if probePath == "" {
+		probePath = "/var/lib/relay-station/model_probe.json"
+	}
+	var snap probeSnapshot
+	if raw, err := os.ReadFile(probePath); err == nil {
+		_ = common.Unmarshal(raw, &snap)
+	}
+
 	out := make([]ModelHealthStat, 0, len(stats))
+	seen := make(map[string]bool, len(stats))
 	for name, a := range stats {
+		seen[name] = true
 		pct := 0.0
 		if a.total > 0 {
 			pct = float64(a.success) * 100.0 / float64(a.total)
@@ -212,13 +236,46 @@ func GetModelHealth(c *gin.Context) {
 		}
 		recent := slices.Clone(a.recentDesc)
 		slices.Reverse(recent)
-		out = append(out, ModelHealthStat{
+		stat := ModelHealthStat{
 			ModelName:       name,
 			Total:           a.total,
 			Success:         a.success,
 			AvailabilityPct: pct,
 			AvgLatencyMs:    avgMs,
 			Recent:          recent,
+		}
+		if pm, ok := snap.Models[name]; ok && pm.Status == "degraded" {
+			stat.Degraded = true
+			if pm.Identified != "" {
+				stat.DegradedNote = "疑似 " + pm.Identified
+			} else {
+				stat.DegradedNote = "指纹未匹配"
+			}
+			for i := len(stat.Recent) - 1; i >= 0; i-- {
+				if stat.Recent[i] == 1 {
+					stat.Recent[i] = 2
+					break
+				}
+			}
+			if len(stat.Recent) == 0 {
+				stat.Recent = []int{2}
+			}
+		}
+		out = append(out, stat)
+	}
+	for name, pm := range snap.Models {
+		if seen[name] || pm.Status != "degraded" {
+			continue
+		}
+		note := "指纹未匹配"
+		if pm.Identified != "" {
+			note = "疑似 " + pm.Identified
+		}
+		out = append(out, ModelHealthStat{
+			ModelName:    name,
+			Recent:       []int{2},
+			Degraded:     true,
+			DegradedNote: note,
 		})
 	}
 	slices.SortFunc(out, func(x, y ModelHealthStat) int {
