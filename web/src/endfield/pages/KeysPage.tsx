@@ -84,6 +84,7 @@ export function KeysPage({ status, lang }: KeysPageProps) {
   const [revealedKeys, setRevealedKeys] = useState<Record<number, string>>({})
   const [copiedId, setCopiedId] = useState<number | null>(null)
   const [copiedCurlId, setCopiedCurlId] = useState<number | null>(null)
+  const [copiedEndpoint, setCopiedEndpoint] = useState(false)
   const [groups, setGroups] = useState<
     Record<string, { desc: string; ratio: number | string; base_ratio?: number }>
   >({})
@@ -657,6 +658,35 @@ export function KeysPage({ status, lang }: KeysPageProps) {
         </form>
       )}
 
+      <div className='flex flex-wrap items-center gap-2'>
+        <button
+          type='button'
+          title={pick(lang, '点击可复制此端点', 'Click to copy this endpoint')}
+          onClick={() => {
+            void navigator.clipboard?.writeText(baseUrl)
+            setCopiedEndpoint(true)
+            window.setTimeout(() => setCopiedEndpoint(false), 1600)
+          }}
+          className='ef-mono inline-flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3 py-2 text-xs text-[var(--ef-ink)] transition-colors hover:border-[var(--ef-rule-strong)]'
+        >
+          <span className='font-bold'>{pick(lang, 'API 端点', 'API ENDPOINT')}</span>
+          <span className='bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
+            {pick(lang, '默认', 'DEFAULT')}
+          </span>
+          <span className='text-[var(--ef-green)]'>{baseUrl}</span>
+          {copiedEndpoint ? (
+            <Check className='size-3.5 text-[var(--ef-green)]' />
+          ) : (
+            <Copy className='size-3.5 text-[var(--ef-ink-2)]' />
+          )}
+          <span className='text-[var(--ef-ink-2)]'>
+            {copiedEndpoint
+              ? pick(lang, '已复制', 'Copied')
+              : pick(lang, '复制', 'Copy')}
+          </span>
+        </button>
+      </div>
+
       <div className='ef-panel overflow-x-auto'>
         <table className='w-full text-left text-xs'>
           <thead>
@@ -748,8 +778,22 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                       </div>
                     </td>
                     <td className='ef-mono px-4 py-3'>
-                      <span className='inline-block max-w-[160px] truncate align-middle'>
-                        {displayKey}
+                      <span className='inline-flex items-center gap-1.5 align-middle'>
+                        <button
+                          type='button'
+                          title={pick(lang, '复制密钥', 'Copy Key')}
+                          onClick={() => void handleCopy(tok)}
+                          className='ef-btn-outline p-1'
+                        >
+                          {copiedId === tok.id ? (
+                            <Check className='size-3.5 text-[var(--ef-green)]' />
+                          ) : (
+                            <Copy className='size-3.5' />
+                          )}
+                        </button>
+                        <span className='inline-block max-w-[160px] truncate'>
+                          {displayKey}
+                        </span>
                       </span>
                     </td>
                     <td className='ef-mono px-4 py-3 text-[var(--ef-ink-2)]'>
