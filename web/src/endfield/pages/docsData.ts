@@ -3,7 +3,7 @@ export interface DocVendorGuide {
   nameZh: string
   nameEn: string
   iconHint: string
-  protocol: 'openai' | 'anthropic' | 'image'
+  protocol: 'openai' | 'responses' | 'anthropic' | 'image'
   matchPattern: RegExp
   summaryZh: string
   summaryEn: string
@@ -21,22 +21,23 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     nameZh: 'OpenAI · GPT 系列',
     nameEn: 'OpenAI · GPT Series',
     iconHint: 'gpt-6.3-astra',
-    protocol: 'openai',
+    protocol: 'responses',
     matchPattern: /^gpt-|^o[134]/i,
-    summaryZh: '兼容 OpenAI Chat Completions 协议，覆盖 GPT Plus / GPT Pro 双分组，适合编程、多步推理与 Agent 任务。',
-    summaryEn: 'OpenAI Chat Completions compatible across GPT Plus and GPT Pro groups for coding, reasoning, and agents.',
-    highlightsZh: ['¥1 = $1 站内计费', '支持流式 SSE & Tool Use', '支持 Prompt Caching 自动命中'],
-    highlightsEn: ['¥1 = $1 site billing', 'Streaming SSE & Tool Use', 'Automatic prompt caching'],
+    summaryZh: '推荐使用 OpenAI Responses API（`/v1/responses`，同时兼容 `/v1/chat/completions` 与 `/v1/responses/compact`），覆盖 GPT Plus / GPT Pro 双分组。',
+    summaryEn: 'Recommended via OpenAI Responses API (`/v1/responses`, also compatible with `/v1/chat/completions` and `/v1/responses/compact`) across GPT Plus and GPT Pro.',
+    highlightsZh: ['¥1 = $1 站内计费', 'Responses API / WS', '兼容 Chat Completions'],
+    highlightsEn: ['¥1 = $1 site billing', 'Responses API / WS', 'Chat Completions compatible'],
     notesZh: [
       'GPT Plus（×0.2）与 GPT Pro（×0.3）为独立号池，调用时请在「密钥」页选择对应分组的 API Key。',
-      '推理强度/温度等参数与 OpenAI 官方保持一致；未传可选字段时不会被网关改写为 0。',
+      'Codex / Agent 场景推荐走 `POST /v1/responses`（支持 WebSocket `GET /v1/responses` 与上下文压缩 `POST /v1/responses/compact`）。',
+      '传统客户端也可直接继续调用 `POST /v1/chat/completions`，网关自动适配。',
     ],
     notesEn: [
       'GPT Plus (×0.2) and GPT Pro (×0.3) are separate pools; issue a key bound to the matching group.',
-      'Optional scalar parameters follow OpenAI official semantics and are omitted when unset.',
+      'For Codex / agent workflows, `POST /v1/responses` is recommended (with WebSocket `GET /v1/responses` and `POST /v1/responses/compact`).',
+      'Legacy clients can continue calling `POST /v1/chat/completions`.',
     ],
     defaultModel: 'gpt-6.3-astra',
-    sampleParams: ',\n  "temperature": 0.7',
   },
   {
     id: 'anthropic',

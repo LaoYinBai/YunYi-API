@@ -33,12 +33,51 @@ function formatPrice(val: number, cur: string): string {
 }
 
 function buildSnippet(
-  protocol: 'openai' | 'anthropic' | 'image',
+  protocol: 'openai' | 'responses' | 'anthropic' | 'image',
   langTab: CodeLang,
   origin: string,
   model: string,
   extraParams = ''
 ): string {
+  if (protocol === 'responses') {
+    if (langTab === 'python') {
+      return `from openai import OpenAI
+
+client = OpenAI(
+    base_url="${origin}/v1",
+    api_key="sk-your-api-key",
+)
+
+resp = client.responses.create(
+    model="${model}",
+    input="你好，请介绍一下你自己",
+)
+print(resp.output_text)`
+    }
+    if (langTab === 'node') {
+      return `import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "${origin}/v1",
+  apiKey: "sk-your-api-key",
+});
+
+const resp = await client.responses.create({
+  model: "${model}",
+  input: "你好，请介绍一下你自己",
+});
+console.log(resp.output_text);`
+    }
+    return `curl ${origin}/v1/responses \\
+  -H "Authorization: Bearer sk-your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+  "model": "${model}",
+  "input": "你好，请介绍一下你自己",
+  "stream": false
+}'`
+  }
+
   if (protocol === 'anthropic') {
     if (langTab === 'python') {
       return `from anthropic import Anthropic
@@ -523,10 +562,26 @@ export function DocsPage({
                 <tbody className='divide-y divide-[var(--ef-rule)]'>
                   <tr>
                     <td className='ef-mono px-3 py-2.5 font-bold text-[var(--ef-green)]'>POST</td>
+                    <td className='ef-mono px-3 py-2.5'>/v1/responses</td>
+                    <td className='ef-mono px-3 py-2.5'>Authorization: Bearer &lt;KEY&gt;</td>
+                    <td className='px-3 py-2.5 text-[var(--ef-ink-2)]'>
+                      {pick(lang, 'OpenAI Responses API（推荐 GPT 系列 / Codex；支持 GET WS 与 /compact）', 'OpenAI Responses API (recommended for GPT / Codex; supports WS & /compact)')}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className='ef-mono px-3 py-2.5 font-bold text-[var(--ef-green)]'>POST</td>
                     <td className='ef-mono px-3 py-2.5'>/v1/chat/completions</td>
                     <td className='ef-mono px-3 py-2.5'>Authorization: Bearer &lt;KEY&gt;</td>
                     <td className='px-3 py-2.5 text-[var(--ef-ink-2)]'>
                       {pick(lang, 'OpenAI 兼容对话补全（支持 SSE 流式与 Tool Use）', 'OpenAI-compatible chat completions (SSE & tools)')}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className='ef-mono px-3 py-2.5 font-bold text-[var(--ef-green)]'>POST</td>
+                    <td className='ef-mono px-3 py-2.5'>/v1/responses/compact</td>
+                    <td className='ef-mono px-3 py-2.5'>Authorization: Bearer &lt;KEY&gt;</td>
+                    <td className='px-3 py-2.5 text-[var(--ef-ink-2)]'>
+                      {pick(lang, 'Responses 上下文压缩（Codex 常用）', 'Responses context compaction (Codex)')}
                     </td>
                   </tr>
                   <tr>
