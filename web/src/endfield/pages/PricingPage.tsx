@@ -275,7 +275,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
     for (let i = 1; i < enabled.length; i++) {
       const g = enabled[i]
       const r = groupRatioMap[g] ?? 1
-      if (r < bestRatio) {
+      if (r > bestRatio) {
         bestGroup = g
         bestRatio = r
       }
@@ -459,9 +459,22 @@ export function PricingPage({ lang }: { lang: Lang }) {
             const meta = getModelMeta(m.model_name, m.description)
             const health = healthMap[m.model_name]
             const hasHealth = Boolean(health && health.total > 0)
-            const isDegraded = Boolean(health?.degraded)
+            const degradedNote = health?.group_degraded?.[rowGroup]
+            const isDegraded = Boolean(degradedNote)
             const healthy = hasHealth ? health!.availability_pct >= 90 : true
-            const bars = health?.recent ?? []
+            const rawBars = health?.recent ?? []
+            const bars = (() => {
+              if (!isDegraded) return rawBars
+              if (rawBars.length === 0) return [2]
+              const copy = [...rawBars]
+              for (let i = copy.length - 1; i >= 0; i--) {
+                if (copy[i] === 1) {
+                  copy[i] = 2
+                  break
+                }
+              }
+              return copy
+            })()
 
             return (
               <div
@@ -501,7 +514,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                     </div>
                   </div>
                   <span
-                    title={isDegraded ? health?.degraded_note : undefined}
+                    title={isDegraded ? degradedNote : undefined}
                     className={`ef-mono shrink-0 px-2 py-0.5 text-[10px] font-bold ${
                       isDegraded
                         ? 'bg-[var(--ef-signal)]/20 text-[var(--ef-signal)]'
@@ -589,7 +602,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
                             st === 1
                               ? pick(lang, '成功', 'OK')
                               : st === 2
-                                ? pick(lang, health?.degraded_note ? `成功但降智（${health.degraded_note}）` : '成功但降智', 'Degraded')
+                                ? pick(lang, degradedNote ? `成功但降智（${degradedNote}）` : '成功但降智', 'Degraded')
                                 : pick(lang, '失败', 'Failed')
                           }
                           className={`h-full flex-1 ${
@@ -603,9 +616,9 @@ export function PricingPage({ lang }: { lang: Lang }) {
                       ))
                     )}
                   </div>
-                  {isDegraded && health?.degraded_note && (
+                  {isDegraded && degradedNote && (
                     <div className='ef-mono mt-1.5 text-[10px] font-bold text-[var(--ef-signal)]'>
-                      {pick(lang, `指纹告警：${health.degraded_note}`, `Probe: ${health.degraded_note}`)}
+                      {pick(lang, `指纹告警：${degradedNote}`, `Probe: ${degradedNote}`)}
                     </div>
                   )}
                 </div>

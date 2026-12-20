@@ -139,24 +139,25 @@ func ResetModelRatio(c *gin.Context) {
 }
 
 type ModelHealthStat struct {
-	ModelName       string  `json:"model_name"`
-	Total           int     `json:"total"`
-	Success         int     `json:"success"`
-	AvailabilityPct float64 `json:"availability_pct"`
-	AvgLatencyMs    int     `json:"avg_latency_ms"`
-	Recent          []int   `json:"recent"`
-	Degraded        bool    `json:"degraded,omitempty"`
-	DegradedNote    string  `json:"degraded_note,omitempty"`
+	ModelName       string            `json:"model_name"`
+	Total           int               `json:"total"`
+	Success         int               `json:"success"`
+	AvailabilityPct float64           `json:"availability_pct"`
+	AvgLatencyMs    int               `json:"avg_latency_ms"`
+	Recent          []int             `json:"recent"`
+	GroupDegraded   map[string]string `json:"group_degraded,omitempty"`
+}
+
+type probeEntry struct {
+	Status     string  `json:"status"`
+	Identified string  `json:"identified"`
+	Support    float64 `json:"support"`
+	Reason     string  `json:"reason"`
 }
 
 type probeSnapshot struct {
-	UpdatedAt string `json:"updated_at"`
-	Models    map[string]struct {
-		Status     string  `json:"status"`
-		Identified string  `json:"identified"`
-		Support    float64 `json:"support"`
-		Reason     string  `json:"reason"`
-	} `json:"models"`
+	UpdatedAt string                           `json:"updated_at"`
+	ByGroup   map[string]map[string]probeEntry `json:"by_group"`
 }
 
 // GetModelHealth returns strictly aggregated, non-PII model reliability and
@@ -221,6 +222,22 @@ func GetModelHealth(c *gin.Context) {
 	if raw, err := os.ReadFile(probePath); err == nil {
 		_ = common.Unmarshal(raw, &snap)
 	}
+	modelGroupDegraded := make(map[string]map[string]string)
+	for grp, entries := range snap.ByGroup {
+		for modelName, pm := range entries {
+			if pm.Status != "degraded" {
+				continue
+			}
+			note := "指纹未匹配"
+			if pm.Identified != "" {
+				note = "疑似 " + pm.Identified
+			}
+			if modelGroupDegraded[modelName] == nil {
+				modelGroupDegraded[modelName] = make(map[string]string)
+			}
+			modelGroupDegraded[modelName][grp] = note
+		}
+	}
 
 	out := make([]ModelHealthStat, 0, len(stats))
 	seen := make(map[string]bool, len(stats))
@@ -236,46 +253,23 @@ func GetModelHealth(c *gin.Context) {
 		}
 		recent := slices.Clone(a.recentDesc)
 		slices.Reverse(recent)
-		stat := ModelHealthStat{
+		out = append(out, ModelHealthStat{
 			ModelName:       name,
 			Total:           a.total,
 			Success:         a.success,
 			AvailabilityPct: pct,
 			AvgLatencyMs:    avgMs,
 			Recent:          recent,
-		}
-		if pm, ok := snap.Models[name]; ok && pm.Status == "degraded" {
-			stat.Degraded = true
-			if pm.Identified != "" {
-				stat.DegradedNote = "疑似 " + pm.Identified
-			} else {
-				stat.DegradedNote = "指纹未匹配"
-			}
-			for i := len(stat.Recent) - 1; i >= 0; i-- {
-				if stat.Recent[i] == 1 {
-					stat.Recent[i] = 2
-					break
-				}
-			}
-			if len(stat.Recent) == 0 {
-				stat.Recent = []int{2}
-			}
-		}
-		out = append(out, stat)
+			GroupDegraded:   modelGroupDegraded[name],
+		})
 	}
-	for name, pm := range snap.Models {
-		if seen[name] || pm.Status != "degraded" {
+	for name, gd := range modelGroupDegraded {
+		if seen[name] {
 			continue
 		}
-		note := "指纹未匹配"
-		if pm.Identified != "" {
-			note = "疑似 " + pm.Identified
-		}
 		out = append(out, ModelHealthStat{
-			ModelName:    name,
-			Recent:       []int{2},
-			Degraded:     true,
-			DegradedNote: note,
+			ModelName:     name,
+			GroupDegraded: gd,
 		})
 	}
 	slices.SortFunc(out, func(x, y ModelHealthStat) int {
