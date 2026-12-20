@@ -299,8 +299,8 @@ export function WalletProfilePage({
                 <p className='mt-1 text-xs text-[var(--ef-ink-2)]'>
                   {pick(
                     lang,
-                    '分享您的专属邀请链接：受邀用户注册后双方均可获得奖励，且被邀请人充值可享返利（默认 5%，具体比例以站点配置为准）。',
-                    'Share your invite link: both parties earn signup rewards, and you receive a rebate on invitee top-ups (5% default, configurable by admin).'
+                    '分享您的专属邀请链接：被邀请人充值可享返利（默认 5%，具体比例以站点配置为准）。',
+                    'Share your invite link: you receive a rebate on invitee top-ups (5% default, configurable by admin).'
                   )}
                 </p>
               </div>
