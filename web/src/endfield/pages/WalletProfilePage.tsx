@@ -312,32 +312,6 @@ export function WalletProfilePage({
                   )}
                 </p>
               </div>
-              {affCode && (
-                <div className='flex items-center gap-2'>
-                  <div>
-                    <div className='ef-eyebrow text-[10px]'>
-                      {pick(lang, '邀请码', 'INVITE CODE')}
-                    </div>
-                    <div className='ef-mono font-bold'>{affCode}</div>
-                  </div>
-                  <button
-                    type='button'
-                    onClick={handleCopyAffCode}
-                    className='ef-btn-outline inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs'
-                  >
-                    {copiedAffCode ? (
-                      <Check className='size-3.5 text-[var(--ef-green)]' />
-                    ) : (
-                      <Copy className='size-3.5' />
-                    )}
-                    <span>
-                      {copiedAffCode
-                        ? pick(lang, '已复制', 'Copied')
-                        : pick(lang, '复制邀请码', 'Copy Invite Code')}
-                    </span>
-                  </button>
-                </div>
-              )}
               <div className='flex flex-wrap items-center gap-4 text-xs'>
                 <div>
                   <div className='ef-eyebrow text-[10px]'>
@@ -375,29 +349,86 @@ export function WalletProfilePage({
             </div>
 
             {inviteUrl && (
-              <div className='mt-4 flex flex-wrap gap-2'>
-                <input
-                  readOnly
-                  className='ef-input ef-mono min-w-[240px] flex-1 opacity-85'
-                  value={inviteUrl}
-                />
-                <button
-                  type='button'
-                  onClick={handleCopyInvite}
-                  className='ef-btn-outline inline-flex items-center gap-1.5 px-4 py-2 text-xs'
-                >
-                  {copiedAff ? (
-                    <Check className='size-3.5 text-[var(--ef-green)]' />
-                  ) : (
-                    <Copy className='size-3.5' />
-                  )}
-                  <span>
-                    {copiedAff
-                      ? pick(lang, '已复制链接', 'Copied')
-                      : pick(lang, '复制邀请链接', 'Copy Invite Link')}
-                  </span>
-                </button>
-              </div>
+              <>
+                <div className='mt-4 grid gap-3 md:grid-cols-2'>
+                  <div>
+                    <div className='ef-eyebrow mb-1.5 text-[10px]'>
+                      {pick(lang, '我的邀请码', 'MY INVITE CODE')}
+                    </div>
+                    <div className='flex gap-2'>
+                      <input
+                        readOnly
+                        className='ef-input ef-mono min-w-0 flex-1 opacity-85'
+                        value={affCode}
+                      />
+                      <button
+                        type='button'
+                        onClick={handleCopyAffCode}
+                        className='ef-btn-outline inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs'
+                      >
+                        {copiedAffCode ? (
+                          <Check className='size-3.5 text-[var(--ef-green)]' />
+                        ) : (
+                          <Copy className='size-3.5' />
+                        )}
+                        <span>
+                          {copiedAffCode
+                            ? pick(lang, '已复制', 'Copied')
+                            : pick(lang, '复制邀请码', 'Copy Invite Code')}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <div className='ef-eyebrow mb-1.5 text-[10px]'>
+                      {pick(lang, '邀请链接', 'INVITE LINK')}
+                    </div>
+                    <div className='flex gap-2'>
+                      <input
+                        readOnly
+                        className='ef-input ef-mono min-w-0 flex-1 opacity-85'
+                        value={inviteUrl}
+                      />
+                      <button
+                        type='button'
+                        onClick={handleCopyInvite}
+                        className='ef-btn-outline inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs'
+                      >
+                        {copiedAff ? (
+                          <Check className='size-3.5 text-[var(--ef-green)]' />
+                        ) : (
+                          <Copy className='size-3.5' />
+                        )}
+                        <span>
+                          {copiedAff
+                            ? pick(lang, '已复制链接', 'Copied')
+                            : pick(lang, '复制邀请链接', 'Copy Invite Link')}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className='mt-4 border border-[var(--ef-green)]/30 bg-[var(--ef-green)]/10 px-4 py-3 text-xs'>
+                  <div className='ef-eyebrow text-[var(--ef-green)]'>
+                    {pick(lang, '使用说明', 'HOW IT WORKS')}
+                  </div>
+                  <ol className='mt-2 list-decimal space-y-1 pl-4 text-[var(--ef-ink-2)]'>
+                    <li>
+                      {pick(lang, '将邀请码或邀请链接分享给新用户。', 'Share your invite code or link with new users.')}
+                    </li>
+                    <li>
+                      {pick(
+                        lang,
+                        '被邀请人充值后，您可获得返利（默认 5%，具体比例以站点配置为准）。',
+                        'When an invitee tops up, you earn a rebate (5% default, configurable by admin).'
+                      )}
+                    </li>
+                    <li>
+                      {pick(lang, '返利额度可随时划转至可用余额。', 'Rebate quota can be transferred to your balance at any time.')}
+                    </li>
+                  </ol>
+                </div>
+              </>
             )}
           </div>
 
