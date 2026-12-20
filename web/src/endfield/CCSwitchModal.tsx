@@ -13,13 +13,32 @@ import { EndfieldSelect } from './EndfieldSelect'
 import { pick, type Lang } from './i18n'
 import { ProviderIcon } from './ProviderIcon'
 
-type CCSwitchApp = 'claude' | 'codex' | 'gemini' | 'opencode' | 'openclaw'
+type CCSwitchApp =
+  | 'claude'
+  | 'claude-desktop'
+  | 'codex'
+  | 'gemini'
+  | 'agy'
+  | 'grokbuild'
+  | 'opencode'
+  | 'openclaw'
+  | 'hermes'
+  | 'pi'
+  | 'mcode'
+  | 'kimi'
+  | 'dsh'
+  | 'omp'
+  | 'copilot'
+  | 'workbuddy'
+  | 'zcode'
 
 interface AppPreset {
   id: CCSwitchApp
   label: string
   apiFormat: 'anthropic' | 'openai_responses' | 'gemini_native' | 'openai_chat'
   includeV1: boolean
+  // CC Switch rejects a provider import for these apps when `model` is empty.
+  requiresModel?: boolean
   hintZh: string
   hintEn: string
 }
@@ -28,6 +47,14 @@ const APP_PRESETS: AppPreset[] = [
   {
     id: 'claude',
     label: 'Claude Code',
+    apiFormat: 'anthropic',
+    includeV1: false,
+    hintZh: 'Anthropic Messages 协议（端点不带 /v1）',
+    hintEn: 'Anthropic Messages format (root origin without /v1)',
+  },
+  {
+    id: 'claude-desktop',
+    label: 'Claude Desktop',
     apiFormat: 'anthropic',
     includeV1: false,
     hintZh: 'Anthropic Messages 协议（端点不带 /v1）',
@@ -50,6 +77,22 @@ const APP_PRESETS: AppPreset[] = [
     hintEn: 'Gemini native format (root origin without /v1)',
   },
   {
+    id: 'agy',
+    label: 'Antigravity CLI',
+    apiFormat: 'gemini_native',
+    includeV1: false,
+    hintZh: 'Gemini 原生协议（端点不带 /v1）',
+    hintEn: 'Gemini native format (root origin without /v1)',
+  },
+  {
+    id: 'grokbuild',
+    label: 'Grok Build',
+    apiFormat: 'openai_responses',
+    includeV1: true,
+    hintZh: 'OpenAI Responses 协议（端点含 /v1）',
+    hintEn: 'OpenAI Responses format (endpoint with /v1)',
+  },
+  {
     id: 'opencode',
     label: 'OpenCode',
     apiFormat: 'openai_chat',
@@ -62,6 +105,86 @@ const APP_PRESETS: AppPreset[] = [
     label: 'OpenClaw',
     apiFormat: 'openai_chat',
     includeV1: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'hermes',
+    label: 'Hermes',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'pi',
+    label: 'Pi',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'mcode',
+    label: 'MiniMax Code',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'kimi',
+    label: 'Kimi Code',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'dsh',
+    label: 'DeepSeek Harness',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'omp',
+    label: 'Oh My Pi',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'copilot',
+    label: 'GitHub Copilot CLI',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'workbuddy',
+    label: 'WorkBuddy',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
+    hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
+    hintEn: 'OpenAI Chat format (endpoint with /v1)',
+  },
+  {
+    id: 'zcode',
+    label: 'ZCode',
+    apiFormat: 'openai_chat',
+    includeV1: true,
+    requiresModel: true,
     hintZh: 'OpenAI Chat 兼容协议（端点含 /v1）',
     hintEn: 'OpenAI Chat format (endpoint with /v1)',
   },
@@ -161,6 +284,7 @@ export function CCSwitchModal({
   const [haikuModel, setHaikuModel] = useState('')
   const [sonnetModel, setSonnetModel] = useState('')
   const [opusModel, setOpusModel] = useState('')
+  const [fableModel, setFableModel] = useState('')
   const [syncBalance, setSyncBalance] = useState(true)
   const [enableUserQuotaOnToken, setEnableUserQuotaOnToken] = useState(true)
   const [autoInterval, setAutoInterval] = useState('10')
@@ -194,6 +318,7 @@ export function CCSwitchModal({
     setHaikuModel('')
     setSonnetModel('')
     setOpusModel('')
+    setFableModel('')
     setSyncBalance(true)
     setEnableUserQuotaOnToken(true)
     setAutoInterval('10')
@@ -216,6 +341,7 @@ export function CCSwitchModal({
       setHaikuModel((prev) => (prev && !list.includes(prev) ? '' : prev))
       setSonnetModel((prev) => (prev && !list.includes(prev) ? '' : prev))
       setOpusModel((prev) => (prev && !list.includes(prev) ? '' : prev))
+      setFableModel((prev) => (prev && !list.includes(prev) ? '' : prev))
     })
     return () => {
       cancelled = true
@@ -243,6 +369,19 @@ export function CCSwitchModal({
 
   const buildDeepLink = async (): Promise<string | null> => {
     setErr('')
+    // CC Switch rejects a provider import for these apps when `model` is
+    // empty — refuse before touching anything (including the token's quota
+    // permission), so a refused link never leaves a side effect behind.
+    if (preset.requiresModel && !model.trim()) {
+      setErr(
+        pick(
+          lang,
+          '该客户端必须选择默认模型',
+          'This client requires a default model'
+        )
+      )
+      return null
+    }
     if (syncBalance && token.allow_user_quota_query === false && enableUserQuotaOnToken) {
       const upd = await updateToken(
         {
@@ -292,10 +431,11 @@ export function CCSwitchModal({
       params.set('iconUrl', `${rawOrigin}/logo.png`)
     }
     if (model.trim()) params.set('model', model.trim())
-    if (app === 'claude') {
+    if (app === 'claude' || app === 'claude-desktop') {
       if (haikuModel.trim()) params.set('haikuModel', haikuModel.trim())
       if (sonnetModel.trim()) params.set('sonnetModel', sonnetModel.trim())
       if (opusModel.trim()) params.set('opusModel', opusModel.trim())
+      if (fableModel.trim()) params.set('fableModel', fableModel.trim())
     }
     if (syncBalance) {
       params.set('usageScript', encodeBase64Utf8(buildUsageScript(quotaPerUnit)))
@@ -370,7 +510,10 @@ export function CCSwitchModal({
                 <button
                   key={p.id}
                   type='button'
-                  onClick={() => setApp(p.id)}
+                  onClick={() => {
+                    setApp(p.id)
+                    setErr('')
+                  }}
                   className={`ef-mono px-3 py-1.5 text-xs font-bold transition-colors ${
                     app === p.id
                       ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
@@ -401,13 +544,18 @@ export function CCSwitchModal({
 
             <div>
               <label className='ef-eyebrow mb-1 block' htmlFor='ef-ccswitch-model'>
-                {pick(lang, '默认模型（原生模型可留空）', 'DEFAULT MODEL (OPTIONAL)')}
+                {preset.requiresModel
+                  ? pick(lang, '默认模型（必填）', 'DEFAULT MODEL (REQUIRED)')
+                  : pick(lang, '默认模型（原生模型可留空）', 'DEFAULT MODEL (OPTIONAL)')}
               </label>
               <EndfieldSelect
                 id='ef-ccswitch-model'
                 mono
                 value={model}
-                onValueChange={setModel}
+                onValueChange={(v) => {
+                  setModel(v)
+                  if (v) setErr('')
+                }}
                 options={[
                   { value: '', label: pick(lang, '留空', 'Leave blank') },
                   ...modelList.map((m) => ({
@@ -420,7 +568,7 @@ export function CCSwitchModal({
             </div>
           </div>
 
-          {app === 'claude' && (
+          {(app === 'claude' || app === 'claude-desktop') && (
             <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/40 p-3.5'>
               <div className='ef-eyebrow mb-2 text-[10px]'>
                 {pick(
@@ -429,7 +577,7 @@ export function CCSwitchModal({
                   'CLAUDE MODEL ALIASES (OPTIONAL)'
                 )}
               </div>
-              <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
+              <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
                 <EndfieldSelect
                   mono
                   ariaLabel='Haiku model'
@@ -466,6 +614,21 @@ export function CCSwitchModal({
                   triggerClassName='py-1.5'
                   value={opusModel}
                   onValueChange={setOpusModel}
+                  options={[
+                    { value: '', label: pick(lang, '留空', 'Leave blank') },
+                    ...modelList.map((m) => ({
+                      value: m,
+                      label: m,
+                      icon: <ProviderIcon hints={[m]} size={14} />,
+                    })),
+                  ]}
+                />
+                <EndfieldSelect
+                  mono
+                  ariaLabel='Fable model'
+                  triggerClassName='py-1.5'
+                  value={fableModel}
+                  onValueChange={setFableModel}
                   options={[
                     { value: '', label: pick(lang, '留空', 'Leave blank') },
                     ...modelList.map((m) => ({
