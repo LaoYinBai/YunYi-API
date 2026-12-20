@@ -2,7 +2,10 @@ import { Layers } from 'lucide-react'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
 
+import doubaoIcon from './doubao-icon.png'
+
 const DOMESTIC_GROUP_PATTERN = /国模/
+const DOUBAO_APP_PATTERN = /豆包|\bdoubao\b/i
 
 const FRIENDLY_VENDOR_PATTERNS: ReadonlyArray<{
   pattern: RegExp
@@ -57,6 +60,22 @@ export function ProviderIcon({
         style={{ width: size, height: size }}
       >
         <Layers size={size} className='text-[var(--ef-green)]' />
+      </span>
+    )
+  }
+  if (hints.some((h) => h && DOUBAO_APP_PATTERN.test(h))) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center align-middle ${className}`}
+        style={{ width: size, height: size }}
+      >
+        <img
+          src={doubaoIcon}
+          alt='Doubao'
+          width={size}
+          height={size}
+          className='size-full rounded-[22%] object-cover'
+        />
       </span>
     )
   }
