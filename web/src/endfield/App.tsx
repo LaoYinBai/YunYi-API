@@ -33,6 +33,7 @@ import { LogsPage } from './pages/LogsPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PlaygroundPage } from './pages/PlaygroundPage'
 import { PricingPage } from './pages/PricingPage'
+import { QualityReportPage } from './pages/QualityReportPage'
 import { WalletProfilePage } from './pages/WalletProfilePage'
 
 function normalizePath(raw: string): string {
@@ -430,7 +431,8 @@ export function App() {
         />
       ) : (
         <main key={effectivePath} className='ef-wipe-in relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6'>
-          {effectivePath === '/pricing' && <PricingPage lang={lang} />}
+          {effectivePath === '/pricing' && <PricingPage lang={lang} onNavigate={navigate} />}
+          {effectivePath === '/quality' && <QualityReportPage lang={lang} />}
           {effectivePath === '/docs' && (
             <DocsPage status={status} lang={lang} onNavigate={navigate} />
           )}

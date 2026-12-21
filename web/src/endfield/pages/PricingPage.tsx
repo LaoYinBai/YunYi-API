@@ -1,4 +1,4 @@
-import { Check, Copy, LayoutGrid, List, Search } from 'lucide-react'
+import { Check, Copy, LayoutGrid, List, Search, ShieldCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import {
@@ -208,7 +208,13 @@ function getModelMeta(modelName: string, apiDescription?: string): ModelMeta {
   }
 }
 
-export function PricingPage({ lang }: { lang: Lang }) {
+export function PricingPage({
+  lang,
+  onNavigate,
+}: {
+  lang: Lang
+  onNavigate?: (path: string) => void
+}) {
   const [models, setModels] = useState<PricingItem[]>([])
   const [healthMap, setHealthMap] = useState<Record<string, ModelHealthItem>>({})
   const [groupRatioMap, setGroupRatioMap] = useState<Record<string, number>>({})
@@ -340,6 +346,14 @@ export function PricingPage({ lang }: { lang: Lang }) {
           </p>
         </div>
         <div className='flex items-center gap-2'>
+          <button
+            type='button'
+            onClick={() => onNavigate?.('/quality')}
+            className='inline-flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3 py-2 text-xs font-bold text-[var(--ef-ink-2)] hover:border-[var(--ef-ink)] hover:text-[var(--ef-ink)]'
+          >
+            <ShieldCheck className='size-3.5 text-[var(--ef-green)]' />
+            <span>{pick(lang, '质量报告', 'Quality Report')}</span>
+          </button>
           <div className='flex border border-[var(--ef-rule)] bg-[var(--ef-panel)]'>
             <button
               type='button'
