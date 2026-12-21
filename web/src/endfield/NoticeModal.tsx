@@ -2,6 +2,8 @@ import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { Markdown } from '@/components/ui/markdown'
+
 import { fetchNotice } from './api'
 import brandLogo from './brand-logo.png'
 import { pick, type Lang } from './i18n'
@@ -57,9 +59,9 @@ export function NoticeModal({ open, lang, onClose }: NoticeModalProps) {
               <div className='ef-eyebrow text-[var(--ef-ink)]'>
                 {pick(lang, '// 00 · 站点最新公告', '// 00 · ANNOUNCEMENT')}
               </div>
-              <div className='mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[var(--ef-ink)]'>
+              <Markdown className='mt-2 text-xs leading-relaxed [&_a]:text-[var(--ef-signal)] [&_p]:text-[var(--ef-ink)]'>
                 {serverNotice}
-              </div>
+              </Markdown>
             </div>
           )}
 

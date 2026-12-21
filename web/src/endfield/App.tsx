@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import brandLogo from './brand-logo.png'
 
 import {
+  fetchNotice,
   fetchSelf,
   fetchStatus,
   formatQuota,
@@ -15,6 +16,7 @@ import {
 import { EndfieldBackdrop } from './EndfieldBackdrop'
 import { scrambleElement, toggleThemeWithReveal } from './fx'
 import { pick, tr, type Lang } from './i18n'
+import { dismissNotice, isNoticeDismissed } from './notice'
 import { NoticeModal } from './NoticeModal'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
@@ -64,19 +66,27 @@ export function App() {
   const [user, setUser] = useState<UserInfo | null>(null)
   const [booting, setBooting] = useState(true)
   const [noticeOpen, setNoticeOpen] = useState(false)
+  const [noticeText, setNoticeText] = useState('')
   const balRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
-    if (user && typeof window !== 'undefined') {
-      if (localStorage.getItem('yunyi-notice-dismissed') !== '1') {
+    if (!user || typeof window === 'undefined') return
+    let cancelled = false
+    void fetchNotice().then((text) => {
+      if (cancelled) return
+      setNoticeText(text.trim())
+      if (!isNoticeDismissed(text)) {
         setNoticeOpen(true)
       }
+    })
+    return () => {
+      cancelled = true
     }
   }, [user])
 
   const handleCloseNotice = (dontShowAgain: boolean) => {
-    if (dontShowAgain && typeof window !== 'undefined') {
-      localStorage.setItem('yunyi-notice-dismissed', '1')
+    if (dontShowAgain) {
+      dismissNotice(noticeText)
     }
     setNoticeOpen(false)
   }
