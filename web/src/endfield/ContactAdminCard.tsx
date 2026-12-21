@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { pick, type Lang } from './i18n'
 import wechatQr from './wechat-qr.jpg'
 
-export const ADMIN_CONTACT_EMAIL = 'silvite@modiconnect.cn'
+export const ADMIN_CONTACT_EMAIL = 'yunyi@silvite.cn'
 
 export function BannedAccountModal({
   open,
