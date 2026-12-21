@@ -122,6 +122,10 @@ export function OverviewPage({
 
   useEffect(() => {
     void loadData(scopeAll)
+  }, [scopeAll])
+
+  useEffect(() => {
+    if (loading) return
     const timer = window.setTimeout(() => {
       scrambleElement(kpi1Ref.current, 480)
       scrambleElement(kpi2Ref.current, 520)
@@ -129,7 +133,7 @@ export function OverviewPage({
       scrambleElement(kpi4Ref.current, 560)
     }, 80)
     return () => window.clearTimeout(timer)
-  }, [scopeAll])
+  }, [loading, scopeAll])
 
   const handleCopyBase = () => {
     void navigator.clipboard?.writeText(baseUrl)
@@ -375,7 +379,7 @@ export function OverviewPage({
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
         <div
           onMouseEnter={() => scrambleElement(kpi1Ref.current, 360)}
-          className='ef-panel ef-corner-box ef-assemble p-5'
+          className='ef-panel ef-corner-box ef-assemble min-w-0 p-5'
           style={{ animationDelay: '40ms' }}
         >
           <div className='flex items-center justify-between gap-2'>
@@ -419,7 +423,7 @@ export function OverviewPage({
 
         <div
           onMouseEnter={() => scrambleElement(kpi2Ref.current, 360)}
-          className='ef-panel ef-assemble p-5'
+          className='ef-panel ef-assemble min-w-0 p-5'
           style={{ animationDelay: '90ms' }}
         >
           <div className='ef-eyebrow'>
@@ -434,10 +438,10 @@ export function OverviewPage({
             )
             return (
               <>
-                <div className='mt-2 flex flex-wrap items-baseline justify-between gap-2'>
+                <div className='mt-2 flex min-w-0 flex-nowrap items-baseline justify-between gap-2'>
                   <div
                     ref={kpi2Ref}
-                    className='ef-mono text-2xl font-extrabold text-[var(--ef-blue)]'
+                    className='ef-mono min-w-0 truncate text-2xl font-extrabold text-[var(--ef-blue)] tabular-nums'
                   >
                     {formatQuota(rawQuota, quotaPerUnit)}
                   </div>
@@ -447,7 +451,7 @@ export function OverviewPage({
                       `按外模 1 元 = $1 额度与参考汇率 1:${fx} 估算`,
                       `Estimated at ¥1=$1 vs 1:${fx} FX rate`
                     )}
-                    className='ef-mono bg-[var(--ef-green)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-green)]'
+                    className='ef-mono shrink-0 whitespace-nowrap bg-[var(--ef-green)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-green)]'
                   >
                     {pick(lang, `已省 ${formatRmb(savedRmb)}`, `SAVED ${formatRmb(savedRmb)}`)}
                   </span>
@@ -480,7 +484,7 @@ export function OverviewPage({
 
         <div
           onMouseEnter={() => scrambleElement(kpi3Ref.current, 360)}
-          className='ef-panel ef-assemble p-5'
+          className='ef-panel ef-assemble min-w-0 p-5'
           style={{ animationDelay: '140ms' }}
         >
           <div className='ef-eyebrow'>ACTIVE_KEYS &amp; TOKENS</div>

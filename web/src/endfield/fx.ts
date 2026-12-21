@@ -24,17 +24,12 @@ export function scrambleElement(el: HTMLElement | null, durationMs = 420) {
   if (prev) {
     cancelAnimationFrame(prev.frame)
     el.textContent = prev.final
+    running.delete(el)
   }
-  const final = el.dataset.fxValue || el.textContent || ''
+  const final = el.textContent || ''
   if (!/[0-9A-Za-z]/.test(final)) return
-  el.dataset.fxValue = final
 
   const started = performance.now()
-  const prevMinWidth = el.style.minWidth
-  const rectWidth = el.getBoundingClientRect().width
-  if (rectWidth > 0) {
-    el.style.minWidth = `${Math.ceil(rectWidth)}px`
-  }
   const state = { frame: 0, final }
   running.set(el, state)
 
@@ -50,7 +45,6 @@ export function scrambleElement(el: HTMLElement | null, durationMs = 420) {
       state.frame = requestAnimationFrame(step)
     } else {
       el.textContent = final
-      el.style.minWidth = prevMinWidth
       running.delete(el)
     }
   }
