@@ -26,6 +26,7 @@ export interface SystemStatus {
   password_login_enabled?: boolean
   password_register_enabled?: boolean
   email_verification?: boolean
+  contact_email?: string
   turnstile_check?: boolean
   turnstile_site_key?: string
   docs_link?: string

@@ -5,22 +5,24 @@ import { createPortal } from 'react-dom'
 import { pick, type Lang } from './i18n'
 import wechatQr from './wechat-qr.jpg'
 
-export const ADMIN_CONTACT_EMAIL = 'yunyi@silvite.cn'
-
 export function BannedAccountModal({
   open,
   lang,
+  contactEmail,
   onClose,
 }: {
   open: boolean
   lang: Lang
+  contactEmail?: string
   onClose: () => void
 }) {
   const [copiedEmail, setCopiedEmail] = useState(false)
   if (!open || typeof document === 'undefined') return null
+  const email = contactEmail?.trim() || ''
 
   const copyEmail = () => {
-    void navigator.clipboard?.writeText(ADMIN_CONTACT_EMAIL)
+    if (!email) return
+    void navigator.clipboard?.writeText(email)
     setCopiedEmail(true)
     window.setTimeout(() => setCopiedEmail(false), 1600)
   }
@@ -69,27 +71,29 @@ export function BannedAccountModal({
             />
           </div>
 
-          <div className='mt-4 flex w-full items-center justify-between gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3 py-2 text-xs'>
-            <a
-              href={`mailto:${ADMIN_CONTACT_EMAIL}`}
-              className='ef-mono inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-[var(--ef-ink)] hover:text-[var(--ef-signal)]'
-            >
-              <Mail className='size-3.5 shrink-0 text-[var(--ef-signal)]' />
-              <span className='truncate'>{ADMIN_CONTACT_EMAIL}</span>
-            </a>
-            <button
-              type='button'
-              onClick={copyEmail}
-              className='ef-mono inline-flex shrink-0 items-center gap-1 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-2 py-1 text-[11px] hover:border-[var(--ef-signal)]'
-            >
-              {copiedEmail ? (
-                <Check className='size-3 text-[var(--ef-green)]' />
-              ) : (
-                <Copy className='size-3' />
-              )}
-              <span>{copiedEmail ? pick(lang, '已复制', 'COPIED') : pick(lang, '复制', 'COPY')}</span>
-            </button>
-          </div>
+          {email && (
+            <div className='mt-4 flex w-full items-center justify-between gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3 py-2 text-xs'>
+              <a
+                href={`mailto:${email}`}
+                className='ef-mono inline-flex min-w-0 items-center gap-1.5 truncate font-bold text-[var(--ef-ink)] hover:text-[var(--ef-signal)]'
+              >
+                <Mail className='size-3.5 shrink-0 text-[var(--ef-signal)]' />
+                <span className='truncate'>{email}</span>
+              </a>
+              <button
+                type='button'
+                onClick={copyEmail}
+                className='ef-mono inline-flex shrink-0 items-center gap-1 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-2 py-1 text-[11px] hover:border-[var(--ef-signal)]'
+              >
+                {copiedEmail ? (
+                  <Check className='size-3 text-[var(--ef-green)]' />
+                ) : (
+                  <Copy className='size-3' />
+                )}
+                <span>{copiedEmail ? pick(lang, '已复制', 'COPIED') : pick(lang, '复制', 'COPY')}</span>
+              </button>
+            </div>
+          )}
 
           <p className='ef-mono mt-2.5 text-[11px] text-[var(--ef-ink-2)]'>
             {pick(lang, '联系备注：云驿申诉 + 注册邮箱', 'Note: YunYi Appeal + Account Email')}

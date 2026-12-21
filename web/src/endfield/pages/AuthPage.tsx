@@ -888,7 +888,12 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
           </div>
         </div>
       </div>
-      <BannedAccountModal open={bannedOpen} lang={lang} onClose={() => setBannedOpen(false)} />
+      <BannedAccountModal
+        open={bannedOpen}
+        lang={lang}
+        contactEmail={status.contact_email}
+        onClose={() => setBannedOpen(false)}
+      />
     </div>
   )
 }
