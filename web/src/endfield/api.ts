@@ -887,6 +887,23 @@ export function calcCostSavings(
   return { usd, fx, actualRmb, officialRmb, savedRmb }
 }
 
+export type TicketCategory = 'billing' | 'model' | 'appeal' | 'other'
+
+export async function submitTicket(payload: {
+  category: TicketCategory
+  subject: string
+  message: string
+  contact_email: string
+}): Promise<ApiEnvelope> {
+  const res = await fetch('/api/ticket', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return (await res.json()) as ApiEnvelope
+}
+
 export function formatTime(ts: number): string {
   if (!ts) return '—'
   const d = new Date(ts * 1000)

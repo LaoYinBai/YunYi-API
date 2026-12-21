@@ -1,4 +1,4 @@
-import { BookOpen, Languages, LogOut, Megaphone, Moon, Sun } from 'lucide-react'
+import { BookOpen, Languages, LifeBuoy, LogOut, Megaphone, Moon, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import brandLogo from './brand-logo.png'
@@ -22,6 +22,7 @@ import { EndfieldBackdrop } from './EndfieldBackdrop'
 import { scrambleElement, toggleThemeWithReveal } from './fx'
 import { pick, tr, type Lang } from './i18n'
 import { NoticeModal } from './NoticeModal'
+import { TicketModal } from './TicketModal'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { DocsPage } from './pages/DocsPage'
@@ -71,6 +72,7 @@ export function App() {
   const [booting, setBooting] = useState(true)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [announcementsOpen, setAnnouncementsOpen] = useState(false)
+  const [ticketOpen, setTicketOpen] = useState(false)
   const balRef = useRef<HTMLSpanElement>(null)
 
   const announcements = status.announcements ?? []
@@ -459,18 +461,36 @@ export function App() {
           )}
         </main>
       )}
-      <button
-        type='button'
-        onClick={openAnnouncements}
-        aria-label={pick(lang, '最近通知', 'Recent notices')}
-        className='ef-cut-btn fixed right-4 bottom-14 z-40 flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl'
-      >
-        <Megaphone className='size-4 text-[var(--ef-signal)]' />
-        {pick(lang, '最近通知', 'Notices')}
-        {hasUnseenAnnouncements && !announcementsOpen && (
-          <span className='absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500' />
-        )}
-      </button>
+      <div className='fixed right-4 bottom-14 z-40 flex flex-col items-end gap-2'>
+        <button
+          type='button'
+          onClick={() => setTicketOpen(true)}
+          aria-label={pick(lang, '发送工单', 'Submit ticket')}
+          className='ef-cut-btn flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl hover:border-[var(--ef-signal)]'
+        >
+          <LifeBuoy className='size-4 text-[var(--ef-signal)]' />
+          {pick(lang, '发送工单', 'Ticket')}
+        </button>
+        <button
+          type='button'
+          onClick={openAnnouncements}
+          aria-label={pick(lang, '最近通知', 'Recent notices')}
+          className='ef-cut-btn relative flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl hover:border-[var(--ef-signal)]'
+        >
+          <Megaphone className='size-4 text-[var(--ef-signal)]' />
+          {pick(lang, '最近通知', 'Notices')}
+          {hasUnseenAnnouncements && !announcementsOpen && (
+            <span className='absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500' />
+          )}
+        </button>
+      </div>
+      <TicketModal
+        open={ticketOpen}
+        lang={lang}
+        user={user}
+        contactEmail={status.contact_email}
+        onClose={() => setTicketOpen(false)}
+      />
       <AnnouncementsModal
         open={announcementsOpen}
         lang={lang}

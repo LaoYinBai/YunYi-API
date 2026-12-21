@@ -234,13 +234,13 @@ func SendEmailVerification(c *gin.Context) {
 	// The address may not belong to an account yet, so the mail follows the
 	// request language.
 	systemName := map[string]any{"SystemName": common.SystemName}
-	subject := i18n.T(c, i18n.MsgEmailVerificationSubject, systemName)
-	content := fmt.Sprintf("<p>%s</p>"+
-		"<p>%s</p>"+
-		"<p>%s</p>",
-		i18n.T(c, i18n.MsgEmailVerificationGreeting, systemName),
-		i18n.T(c, i18n.MsgEmailVerificationCode, map[string]any{"Code": code}),
-		i18n.T(c, i18n.MsgEmailVerificationValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
+	subject := fmt.Sprintf("%s · %s", code, i18n.T(c, i18n.MsgEmailVerificationSubject, systemName))
+	intro := "您的验证码："
+	if strings.HasPrefix(strings.ToLower(i18n.StatedLang(c)), "en") {
+		intro = "Your verification code:"
+	}
+	validity := i18n.T(c, i18n.MsgEmailVerificationValidity, map[string]any{"Minutes": common.VerificationValidMinutes})
+	content := common.FormatVerificationEmailHTML(common.SystemName, code, intro, validity)
 	err = common.SendEmail(subject, email, content)
 	if err != nil {
 		common.ApiError(c, err)
