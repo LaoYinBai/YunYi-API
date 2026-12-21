@@ -5,6 +5,14 @@ import {
   clearAuthentication,
 } from '@/lib/api'
 
+export interface AnnouncementItem {
+  id?: number
+  content: string
+  publishDate?: string
+  type?: 'default' | 'ongoing' | 'success' | 'warning' | 'error'
+  extra?: string
+}
+
 export interface SystemStatus {
   system_name?: string
   logo?: string
@@ -21,7 +29,7 @@ export interface SystemStatus {
   turnstile_check?: boolean
   turnstile_site_key?: string
   docs_link?: string
-  announcements?: Array<{ content?: string; publishDate?: string }>
+  announcements?: AnnouncementItem[]
   [key: string]: unknown
 }
 

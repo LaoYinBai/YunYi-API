@@ -1,10 +1,9 @@
-import { BookOpen, Languages, LogOut, Moon, Sun } from 'lucide-react'
+import { BookOpen, Languages, LogOut, Megaphone, Moon, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import brandLogo from './brand-logo.png'
 
 import {
-  fetchNotice,
   fetchSelf,
   fetchStatus,
   formatQuota,
@@ -13,10 +12,15 @@ import {
   type SystemStatus,
   type UserInfo,
 } from './api'
+import { AnnouncementsModal } from './AnnouncementsModal'
+import {
+  ANNOUNCEMENTS_SEEN_KEY,
+  isContentSeen,
+  markContentSeen,
+} from './announcements'
 import { EndfieldBackdrop } from './EndfieldBackdrop'
 import { scrambleElement, toggleThemeWithReveal } from './fx'
 import { pick, tr, type Lang } from './i18n'
-import { dismissNotice, isNoticeDismissed } from './notice'
 import { NoticeModal } from './NoticeModal'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
@@ -66,27 +70,44 @@ export function App() {
   const [user, setUser] = useState<UserInfo | null>(null)
   const [booting, setBooting] = useState(true)
   const [noticeOpen, setNoticeOpen] = useState(false)
-  const [noticeText, setNoticeText] = useState('')
+  const [announcementsOpen, setAnnouncementsOpen] = useState(false)
   const balRef = useRef<HTMLSpanElement>(null)
 
+  const announcements = status.announcements ?? []
+  const announcementsKey = JSON.stringify(announcements)
+  const hasUnseenAnnouncements =
+    announcements.length > 0 &&
+    !isContentSeen(ANNOUNCEMENTS_SEEN_KEY, announcementsKey)
+
+  // A new announcement pops the notifications modal; the entry notice only
+  // auto-opens when there is nothing unseen, so the two modals never stack.
   useEffect(() => {
-    if (!user || typeof window === 'undefined') return
-    let cancelled = false
-    void fetchNotice().then((text) => {
-      if (cancelled) return
-      setNoticeText(text.trim())
-      if (!isNoticeDismissed(text)) {
-        setNoticeOpen(true)
-      }
-    })
-    return () => {
-      cancelled = true
+    if (typeof window === 'undefined') return
+    if (
+      announcements.length > 0 &&
+      !isContentSeen(ANNOUNCEMENTS_SEEN_KEY, announcementsKey)
+    ) {
+      setAnnouncementsOpen(true)
+      markContentSeen(ANNOUNCEMENTS_SEEN_KEY, announcementsKey)
+      return
     }
-  }, [user])
+    if (
+      user &&
+      !announcementsOpen &&
+      localStorage.getItem('yunyi-notice-dismissed') !== '1'
+    ) {
+      setNoticeOpen(true)
+    }
+  }, [user, status, announcementsKey, announcements.length, announcementsOpen])
+
+  const openAnnouncements = () => {
+    setAnnouncementsOpen(true)
+    markContentSeen(ANNOUNCEMENTS_SEEN_KEY, announcementsKey)
+  }
 
   const handleCloseNotice = (dontShowAgain: boolean) => {
-    if (dontShowAgain) {
-      dismissNotice(noticeText)
+    if (dontShowAgain && typeof window !== 'undefined') {
+      localStorage.setItem('yunyi-notice-dismissed', '1')
     }
     setNoticeOpen(false)
   }
@@ -438,6 +459,24 @@ export function App() {
           )}
         </main>
       )}
+      <button
+        type='button'
+        onClick={openAnnouncements}
+        aria-label={pick(lang, '最近通知', 'Recent notices')}
+        className='ef-cut-btn fixed right-4 bottom-4 z-40 flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl'
+      >
+        <Megaphone className='size-4 text-[var(--ef-signal)]' />
+        {pick(lang, '最近通知', 'Notices')}
+        {hasUnseenAnnouncements && !announcementsOpen && (
+          <span className='absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500' />
+        )}
+      </button>
+      <AnnouncementsModal
+        open={announcementsOpen}
+        lang={lang}
+        items={announcements}
+        onClose={() => setAnnouncementsOpen(false)}
+      />
       <NoticeModal open={noticeOpen} lang={lang} onClose={handleCloseNotice} />
     </div>
   )

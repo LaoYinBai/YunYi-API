@@ -1,10 +1,7 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 
-import { Markdown } from '@/components/ui/markdown'
-
-import { fetchNotice } from './api'
 import brandLogo from './brand-logo.png'
 import { pick, type Lang } from './i18n'
 
@@ -16,12 +13,6 @@ interface NoticeModalProps {
 
 export function NoticeModal({ open, lang, onClose }: NoticeModalProps) {
   const [dontShow, setDontShow] = useState(false)
-  const [serverNotice, setServerNotice] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    void fetchNotice().then((text) => setServerNotice(text.trim()))
-  }, [open])
 
   if (!open || typeof document === 'undefined') return null
 
@@ -53,18 +44,6 @@ export function NoticeModal({ open, lang, onClose }: NoticeModalProps) {
 
         {/* Body */}
         <div className='space-y-4 p-6 text-sm leading-relaxed'>
-          {/* Dynamic admin notice if set */}
-          {serverNotice && (
-            <div className='border border-[var(--ef-signal)]/40 bg-[var(--ef-signal)]/5 p-4'>
-              <div className='ef-eyebrow text-[var(--ef-ink)]'>
-                {pick(lang, '// 00 · 站点最新公告', '// 00 · ANNOUNCEMENT')}
-              </div>
-              <Markdown className='mt-2 text-xs leading-relaxed [&_a]:text-[var(--ef-signal)] [&_p]:text-[var(--ef-ink)]'>
-                {serverNotice}
-              </Markdown>
-            </div>
-          )}
-
           {/* Billing highlight */}
           <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-4'>
             <div className='ef-eyebrow text-[var(--ef-ink)]'>
