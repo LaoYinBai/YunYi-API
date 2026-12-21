@@ -74,11 +74,11 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '全天统一低价无峰谷波动', '支持思考内容 reasoning_content'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Flat all-day pricing', 'Supports reasoning_content'],
     notesZh: [
-      'DeepSeek 独立归属 `DeepSeek` 分组（×0.3），不包含在 `国模分组（除DeepSeek）` 中。',
+      'DeepSeek 分两路：`DeepSeek` 分组（×0.3）；官key DeepSeek（`deepseek-v4.1-flash-1214`、`deepseek-v4-pro`）位于 `国模分组（含官key DeepSeek）`（×0.55）。',
       '推理模型在响应 `choices[0].message.reasoning_content` 中返回思考过程；测试短回复时建议 `max_tokens` 给够（≥ 64），避免全被思考耗尽。',
     ],
     notesEn: [
-      'DeepSeek lives in the dedicated `DeepSeek` group (×0.3), separate from `国模分组（除DeepSeek）`.',
+      'DeepSeek comes in two routes: the `DeepSeek` group (×0.3), and official-key DeepSeek (`deepseek-v4.1-flash-1214`, `deepseek-v4-pro`) in `国模分组（含官key DeepSeek）` (×0.55).',
       'Reasoning output appears in `choices[0].message.reasoning_content`; keep `max_tokens` >= 64 when testing short answers.',
     ],
     defaultModel: 'deepseek-v4-pro',
@@ -95,11 +95,11 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '低延迟 Flash / FlashX 档位', '兼容 OpenAI 标准 SDK'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Low-latency Flash / FlashX tiers', 'Standard OpenAI SDK'],
     notesZh: [
-      '主力稳定池位于 `国模分组（除DeepSeek）`（×0.55）；`glm-5.2` / `glm-5.4` 等试验模型见 `福利分组`（不保稳定）。',
+      '主力稳定池位于 `国模分组（含官key DeepSeek）`（×0.55）；`glm-5.2` / `glm-5.4` 等试验模型见 `福利分组`（不保稳定）。',
       'Flash 系列可能返回 `reasoning_content`，接入业务时请同时处理 `content` 与 `reasoning_content`。',
     ],
     notesEn: [
-      'Production pool is in `国模分组（除DeepSeek）` (×0.55); experimental variants may appear in the welfare group.',
+      'Production pool is in `国模分组（含官key DeepSeek）` (×0.55); experimental variants may appear in the welfare group.',
       'Flash variants may emit `reasoning_content`; handle both `content` and `reasoning_content` in your parser.',
     ],
     defaultModel: 'glm-5.3-flash',
@@ -159,10 +159,10 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '极低缓存读取单价', '兼容 OpenAI 标准接口'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Very low cache-read cost', 'Standard OpenAI API'],
     notesZh: [
-      '均位于 `国模分组（除DeepSeek）`（×0.55），直接用 `mimo-v2.6-flash` 或 `mimo-v2.6-pro` 调用即可。',
+      '均位于 `国模分组（含官key DeepSeek）`（×0.55），直接用 `mimo-v2.6-flash` 或 `mimo-v2.6-pro` 调用即可。',
     ],
     notesEn: [
-      'Available under `国模分组（除DeepSeek）` (×0.55) using `mimo-v2.6-flash` or `mimo-v2.6-pro`.',
+      'Available under `国模分组（含官key DeepSeek）` (×0.55) using `mimo-v2.6-flash` or `mimo-v2.6-pro`.',
     ],
     defaultModel: 'mimo-v2.6-flash',
   },
@@ -178,10 +178,10 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '支持缓存读取与写入计费', '适合 JSON 结构化输出'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Cache read/write supported', 'Strong structured output'],
     notesZh: [
-      '位于 `国模分组（除DeepSeek）`（×0.55），兼容 OpenAI SDK 与主流客户端。',
+      '位于 `国模分组（含官key DeepSeek）`（×0.55），兼容 OpenAI SDK 与主流客户端。',
     ],
     notesEn: [
-      'Served under `国模分组（除DeepSeek）` (×0.55) via standard OpenAI SDK.',
+      'Served under `国模分组（含官key DeepSeek）` (×0.55) via standard OpenAI SDK.',
     ],
     defaultModel: 'qwen3.8-max',
   },
