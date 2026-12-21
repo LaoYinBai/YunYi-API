@@ -463,7 +463,7 @@ export function App() {
         type='button'
         onClick={openAnnouncements}
         aria-label={pick(lang, '最近通知', 'Recent notices')}
-        className='ef-cut-btn fixed right-4 bottom-4 z-40 flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl'
+        className='ef-cut-btn fixed right-4 bottom-14 z-40 flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl'
       >
         <Megaphone className='size-4 text-[var(--ef-signal)]' />
         {pick(lang, '最近通知', 'Notices')}
