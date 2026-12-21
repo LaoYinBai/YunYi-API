@@ -53,6 +53,7 @@ func GetStatus(c *gin.Context) {
 		"start_time":                  common.StartTime,
 		"email_verification":          common.EmailVerificationEnabled,
 		"contact_email":               common.SMTPFrom,
+		"site_texts":                  common.OptionMap["SiteTexts"],
 		"github_oauth":                common.GitHubOAuthEnabled,
 		"github_client_id":            common.GitHubClientId,
 		"discord_oauth":               system_setting.GetDiscordSettings().Enabled,

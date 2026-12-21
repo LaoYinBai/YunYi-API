@@ -18,9 +18,10 @@ import {
   isContentSeen,
   markContentSeen,
 } from './announcements'
+import { ContextMenu } from './ContextMenu'
 import { EndfieldBackdrop } from './EndfieldBackdrop'
 import { scrambleElement, toggleThemeWithReveal } from './fx'
-import { pick, tr, type Lang } from './i18n'
+import { pick, setSiteTextOverrides, tr, type Lang } from './i18n'
 import { NoticeModal } from './NoticeModal'
 import { TicketModal } from './TicketModal'
 import { AdminPage } from './pages/AdminPage'
@@ -68,6 +69,7 @@ export function App() {
     return localStorage.getItem('ef-lang') === 'en' ? 'en' : 'zh'
   })
   const [status, setStatus] = useState<SystemStatus>({})
+  setSiteTextOverrides(status.site_texts)
   const [user, setUser] = useState<UserInfo | null>(null)
   const [booting, setBooting] = useState(true)
   const [noticeOpen, setNoticeOpen] = useState(false)
@@ -498,6 +500,16 @@ export function App() {
         onClose={() => setAnnouncementsOpen(false)}
       />
       <NoticeModal open={noticeOpen} lang={lang} onClose={handleCloseNotice} />
+      <ContextMenu
+        lang={lang}
+        dark={dark}
+        isLoggedIn={Boolean(user)}
+        onNavigate={navigate}
+        onToggleTheme={() => setDark((d) => !d)}
+        onToggleLang={() => setLang((l) => (l === 'zh' ? 'en' : 'zh'))}
+        onOpenTicket={() => setTicketOpen(true)}
+        onOpenNotices={openAnnouncements}
+      />
     </div>
   )
 }

@@ -2,7 +2,13 @@ import { Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { fetchOptions, updateOption } from '../../api'
-import { pick, type Lang } from '../../i18n'
+import {
+  DEFAULT_TEXT_DICT,
+  parseSiteTextOverrides,
+  pick,
+  type Lang,
+  type SiteTextOverrides,
+} from '../../i18n'
 
 interface AdminOptionsTabProps {
   lang: Lang
@@ -21,6 +27,11 @@ export function AdminOptionsTab({
   const [optionQuery, setOptionQuery] = useState('')
   const [noticeDraft, setNoticeDraft] = useState('')
   const [savingNotice, setSavingNotice] = useState(false)
+  const [showSiteTexts, setShowSiteTexts] = useState(false)
+  const [siteTextQuery, setSiteTextQuery] = useState('')
+  const [siteTextsDraft, setSiteTextsDraft] = useState<SiteTextOverrides>({})
+  const [customTextKey, setCustomTextKey] = useState('')
+  const [savingSiteTexts, setSavingSiteTexts] = useState(false)
 
   useEffect(() => {
     setLoading(true)
@@ -32,6 +43,8 @@ export function AdminOptionsTab({
         setOptions(list)
         const noticeOpt = list.find((o) => o.key === 'Notice')
         setNoticeDraft(noticeOpt?.value || '')
+        const textsOpt = list.find((o) => o.key === 'SiteTexts')
+        setSiteTextsDraft(parseSiteTextOverrides(textsOpt?.value))
       })
       .finally(() => setLoading(false))
   }, [])
@@ -59,6 +72,38 @@ export function AdminOptionsTab({
       await saveOpt('Notice', noticeDraft, pick(lang, '全站公告与进站须知', 'Site Notice'))
     } finally {
       setSavingNotice(false)
+    }
+  }
+
+  const updateSiteTextField = (key: string, field: 'zh' | 'en', value: string) => {
+    setSiteTextsDraft((prev) => {
+      const next = { ...prev }
+      const entry = { ...(next[key] || {}) }
+      if (value.trim()) {
+        entry[field] = value
+        next[key] = entry
+      } else {
+        delete entry[field]
+        if (Object.keys(entry).length === 0) {
+          delete next[key]
+        } else {
+          next[key] = entry
+        }
+      }
+      return next
+    })
+  }
+
+  const handleSaveSiteTexts = async () => {
+    setSavingSiteTexts(true)
+    try {
+      await saveOpt(
+        'SiteTexts',
+        JSON.stringify(siteTextsDraft),
+        pick(lang, '全站文案库', 'Site Texts')
+      )
+    } finally {
+      setSavingSiteTexts(false)
     }
   }
 
@@ -309,6 +354,126 @@ export function AdminOptionsTab({
             )
           })}
         </div>
+      </div>
+
+      {/* Site Texts Live Library */}
+      <div className='ef-panel'>
+        <button
+          type='button'
+          onClick={() => setShowSiteTexts((v) => !v)}
+          className='flex w-full items-center justify-between px-5 py-3 text-left hover:bg-[var(--ef-panel-muted)]'
+        >
+          <span className='ef-eyebrow text-[var(--ef-ink)]'>
+            {pick(
+              lang,
+              `// SITE_TEXTS · 站内文案库（实时生效，已覆盖 ${Object.keys(siteTextsDraft).length} 项）`,
+              `// SITE_TEXTS (${Object.keys(siteTextsDraft).length} overridden)`
+            )}
+          </span>
+          <span className='ef-mono text-xs text-[var(--ef-ink-2)]'>
+            {showSiteTexts
+              ? pick(lang, '收起 ▲', 'Collapse ▲')
+              : pick(lang, '展开 ▼', 'Expand ▼')}
+          </span>
+        </button>
+        {showSiteTexts && (
+          <div className='border-t border-[var(--ef-rule)]'>
+            <div className='flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-3'>
+              <input
+                className='ef-input ef-mono min-w-[220px] flex-1'
+                placeholder={pick(
+                  lang,
+                  '搜索词条 key 或默认中英文文案...',
+                  'Search text key or default copy...'
+                )}
+                value={siteTextQuery}
+                onChange={(e) => setSiteTextQuery(e.target.value)}
+              />
+              <button
+                type='button'
+                disabled={savingSiteTexts}
+                onClick={() => void handleSaveSiteTexts()}
+                className='ef-btn-signal ef-cut-sm inline-flex items-center gap-1.5 px-4 py-2 text-xs uppercase'
+              >
+                <Save className='size-3.5' />
+                <span>{savingSiteTexts ? 'SAVING...' : pick(lang, '保存文案库', 'Save Copy')}</span>
+              </button>
+            </div>
+            <div className='flex flex-wrap items-center gap-2 border-b border-[var(--ef-rule)] p-3 text-xs'>
+              <input
+                className='ef-input ef-mono min-w-[200px] flex-1'
+                placeholder={pick(
+                  lang,
+                  '自定义覆盖：输入原中文文案（如：控制台总览）',
+                  'Custom override: original zh text'
+                )}
+                value={customTextKey}
+                onChange={(e) => setCustomTextKey(e.target.value)}
+              />
+              <button
+                type='button'
+                onClick={() => {
+                  const k = customTextKey.trim()
+                  if (!k) return
+                  setSiteTextsDraft((prev) => ({ ...prev, [k]: prev[k] || { zh: k } }))
+                  setCustomTextKey('')
+                }}
+                className='ef-btn-outline px-3 py-2 text-xs'
+              >
+                {pick(lang, '+ 新增覆盖项', '+ Add Override')}
+              </button>
+            </div>
+            <div className='max-h-[420px] divide-y divide-[var(--ef-rule)] overflow-y-auto'>
+              {Array.from(
+                new Set([
+                  ...Object.keys(siteTextsDraft).filter((k) => !(k in DEFAULT_TEXT_DICT)),
+                  ...Object.keys(DEFAULT_TEXT_DICT),
+                ])
+              )
+                .filter((k) => {
+                  const q = siteTextQuery.trim().toLowerCase()
+                  if (!q) return true
+                  const def = (DEFAULT_TEXT_DICT as Record<string, { zh: string; en: string }>)[k]
+                  return (
+                    k.toLowerCase().includes(q) ||
+                    def?.zh.toLowerCase().includes(q) ||
+                    def?.en.toLowerCase().includes(q) ||
+                    siteTextsDraft[k]?.zh?.toLowerCase().includes(q) ||
+                    siteTextsDraft[k]?.en?.toLowerCase().includes(q)
+                  )
+                })
+                .map((key) => {
+                  const def = (DEFAULT_TEXT_DICT as Record<string, { zh: string; en: string }>)[key]
+                  const ov = siteTextsDraft[key]
+                  return (
+                    <div
+                      key={key}
+                      className='grid grid-cols-1 gap-2 px-4 py-2.5 text-xs lg:grid-cols-[200px_1fr_1fr]'
+                    >
+                      <div className='min-w-0'>
+                        <div className='ef-mono truncate font-bold text-[var(--ef-ink)]'>{key}</div>
+                        <div className='truncate text-[10px] text-[var(--ef-ink-3)]'>
+                          {def ? `${def.zh} / ${def.en}` : pick(lang, '自定义覆盖', 'Custom')}
+                        </div>
+                      </div>
+                      <input
+                        className='ef-input py-1 text-xs'
+                        placeholder={def?.zh || key}
+                        value={ov?.zh ?? ''}
+                        onChange={(e) => updateSiteTextField(key, 'zh', e.target.value)}
+                      />
+                      <input
+                        className='ef-input py-1 text-xs'
+                        placeholder={def?.en || key}
+                        value={ov?.en ?? ''}
+                        onChange={(e) => updateSiteTextField(key, 'en', e.target.value)}
+                      />
+                    </div>
+                  )
+                })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Collapsible Raw Options */}

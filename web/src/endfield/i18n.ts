@@ -117,10 +117,44 @@ const dict = {
 
 export type TextKey = keyof typeof dict
 
+export const DEFAULT_TEXT_DICT = dict
+
+export type SiteTextOverrides = Record<string, { zh?: string; en?: string }>
+
+let runtimeOverrides: SiteTextOverrides = {}
+
+export function parseSiteTextOverrides(
+  raw?: string | SiteTextOverrides | null
+): SiteTextOverrides {
+  if (!raw) return {}
+  if (typeof raw === 'object') return raw
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as SiteTextOverrides
+    }
+  } catch {
+    // Ignore malformed JSON in option storage.
+  }
+  return {}
+}
+
+export function setSiteTextOverrides(raw?: string | SiteTextOverrides | null) {
+  runtimeOverrides = parseSiteTextOverrides(raw)
+}
+
 export function tr(lang: Lang, key: TextKey): string {
+  const override = runtimeOverrides[key]?.[lang]
+  if (typeof override === 'string' && override.length > 0) {
+    return override
+  }
   return dict[key][lang]
 }
 
 export function pick(lang: Lang, zh: string, en: string): string {
+  const override = runtimeOverrides[`pick:${zh}`]?.[lang] ?? runtimeOverrides[zh]?.[lang]
+  if (typeof override === 'string' && override.length > 0) {
+    return override
+  }
   return lang === 'zh' ? zh : en
 }

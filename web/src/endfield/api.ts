@@ -27,6 +27,7 @@ export interface SystemStatus {
   password_register_enabled?: boolean
   email_verification?: boolean
   contact_email?: string
+  site_texts?: string | Record<string, { zh?: string; en?: string }>
   turnstile_check?: boolean
   turnstile_site_key?: string
   docs_link?: string
