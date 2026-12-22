@@ -227,6 +227,135 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
   },
 ]
 
+export interface DocClientDownload {
+  id: string
+  name: string
+  iconHint: string
+  protocolTag: string
+  descZh: string
+  descEn: string
+  url: string
+  secondaryUrl?: string
+  secondaryLabelZh?: string
+  secondaryLabelEn?: string
+  featured?: boolean
+}
+
+export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
+  {
+    id: 'cc-switch',
+    name: 'CC Switch',
+    iconHint: 'claude-sonnet-5-5',
+    protocolTag: '全协议管理',
+    descZh: '跨平台桌面配置助手：统一管理多家 API、MCP 与提示词。在本站「密钥」页点击「CC Switch」即可一键导入，免手改配置。',
+    descEn: 'Cross-platform desktop manager for providers, MCP servers, and prompts. Use one-click import on any key row in Keys.',
+    url: 'https://github.com/farion1231/cc-switch/releases',
+    secondaryUrl: 'https://www.ccswitch.io',
+    secondaryLabelZh: '官网',
+    secondaryLabelEn: 'Website',
+    featured: true,
+  },
+  {
+    id: 'claude-desktop',
+    name: 'Claude Desktop',
+    iconHint: 'claude-opus-5-5',
+    protocolTag: 'Anthropic /v1/messages',
+    descZh: 'Anthropic 官方桌面客户端，通过 CC Switch 接入本站 ccmax / 旗舰Claude。',
+    descEn: 'Official Anthropic desktop app; connect to ccmax / flagship Claude via CC Switch.',
+    url: 'https://claude.ai/download',
+  },
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    iconHint: 'claude-sonnet-5-5',
+    protocolTag: 'Anthropic /v1/messages',
+    descZh: 'Anthropic 官方终端编程 Agent，推荐配合 ccmax 分组走原生协议。',
+    descEn: 'Official Anthropic terminal coding agent; recommended with ccmax native routing.',
+    url: 'https://github.com/anthropics/claude-code',
+  },
+  {
+    id: 'codex',
+    name: 'OpenAI Codex',
+    iconHint: 'gpt-6.3-astra',
+    protocolTag: 'OpenAI /v1/responses',
+    descZh: 'OpenAI 官方终端编程 Agent，接入本站 GPT Plus / GPT Pro / GPT企业分组。',
+    descEn: 'Official OpenAI terminal coding agent for GPT Plus / Pro / Enterprise pools.',
+    url: 'https://github.com/openai/codex',
+  },
+  {
+    id: 'gemini-cli',
+    name: 'Gemini CLI',
+    iconHint: 'gemini',
+    protocolTag: 'Gemini 原生',
+    descZh: 'Google 官方终端 AI 助手，支持 CC Switch 一键切换端点。',
+    descEn: 'Official Google terminal assistant with CC Switch endpoint switching.',
+    url: 'https://github.com/google-gemini/gemini-cli',
+  },
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    iconHint: 'opencode',
+    protocolTag: 'OpenAI /v1',
+    descZh: '开源终端编程 Agent（原 sst/opencode），生态活跃、兼容多模型。',
+    descEn: 'Open-source terminal coding agent (formerly sst/opencode).',
+    url: 'https://github.com/anomalyco/opencode',
+  },
+  {
+    id: 'grok-build',
+    name: 'Grok Build',
+    iconHint: 'grok',
+    protocolTag: 'OpenAI /v1/responses',
+    descZh: 'xAI 官方 Rust 全屏 TUI 终端编程 Agent。',
+    descEn: 'Official xAI fullscreen TUI coding agent built in Rust.',
+    url: 'https://github.com/xai-org/grok-build',
+  },
+  {
+    id: 'copilot-cli',
+    name: 'GitHub Copilot CLI',
+    iconHint: 'github',
+    protocolTag: 'OpenAI /v1',
+    descZh: 'GitHub 官方终端编程助手，支持通过 CC Switch 配置自定义端点。',
+    descEn: 'Official GitHub terminal assistant configurable via CC Switch.',
+    url: 'https://docs.github.com/en/copilot/how-tos/copilot-cli',
+  },
+  {
+    id: 'antigravity-cli',
+    name: 'Antigravity CLI',
+    iconHint: 'gemini',
+    protocolTag: 'Gemini 原生',
+    descZh: 'Google Antigravity 官方命令行工具。',
+    descEn: 'Official Google Antigravity command-line interface.',
+    url: 'https://antigravity.google',
+  },
+  {
+    id: 'openclaw',
+    name: 'OpenClaw',
+    iconHint: 'openclaw',
+    protocolTag: 'OpenAI /v1',
+    descZh: '开源 AI Agent 框架与自动化工具。',
+    descEn: 'Open-source AI agent framework and automation tool.',
+    url: 'https://github.com/openclaw/openclaw',
+  },
+  {
+    id: 'hermes-agent',
+    name: 'Hermes Agent',
+    iconHint: 'hermes',
+    protocolTag: 'OpenAI /v1',
+    descZh: 'Nous Research 开源 Agent，兼容 OpenAI 对话协议。',
+    descEn: 'Open-source agent from Nous Research with OpenAI-compatible API.',
+    url: 'https://github.com/NousResearch/hermes-agent',
+  },
+  {
+    id: 'pi',
+    name: 'Pi',
+    iconHint: 'pi',
+    protocolTag: 'OpenAI /v1',
+    descZh: '轻量、可扩展的终端编程 Agent CLI 工具链。',
+    descEn: 'Minimal, extensible terminal coding agent toolkit.',
+    url: 'https://github.com/earendil-works/pi',
+  },
+]
+
 export interface DocErrorCode {
   code: string
   zh: string

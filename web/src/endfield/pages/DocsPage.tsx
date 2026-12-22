@@ -4,33 +4,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchPricing, type SystemStatus } from '../api'
 import { pick, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
-import { DOC_ERROR_CODES, DOC_VENDOR_GUIDES, type DocVendorGuide } from './docsData'
+import { DOC_CLIENT_DOWNLOADS, DOC_ERROR_CODES, DOC_VENDOR_GUIDES, type DocVendorGuide } from './docsData'
 
 interface PricingItem {
   model_name: string
-  quota_type: number
-  model_ratio: number
-  model_price: number
-  completion_ratio: number
-  cache_ratio?: number
-  create_cache_ratio?: number
-  enable_groups: string[]
 }
 
 type CodeLang = 'curl' | 'python' | 'node'
-
-const DOMESTIC_PATTERN = /^(deepseek|glm|kimi|minimax|qwen|doubao|mimo|hy\d|step-)/i
-
-function isDomestic(modelName: string): boolean {
-  return DOMESTIC_PATTERN.test(modelName)
-}
-
-function formatPrice(val: number, cur: string): string {
-  if (val === 0) return `${cur}0`
-  if (val < 0.01) return `${cur}${val.toFixed(4)}`
-  if (val < 1) return `${cur}${val.toFixed(3)}`
-  return `${cur}${val.toFixed(2)}`
-}
 
 function buildSnippet(
   protocol: 'openai' | 'responses' | 'anthropic' | 'image',
@@ -247,8 +227,6 @@ export function DocsPage({
   onNavigate: (path: string) => void
 }) {
   const [models, setModels] = useState<PricingItem[]>([])
-  const [groupRatioMap, setGroupRatioMap] = useState<Record<string, number>>({})
-  const [usableGroupMap, setUsableGroupMap] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [codeLang, setCodeLang] = useState<CodeLang>('curl')
@@ -268,8 +246,6 @@ export function DocsPage({
         const res = await fetchPricing()
         const list = res?.data ?? []
         setModels(Array.isArray(list) ? list : [])
-        setGroupRatioMap((res?.group_ratio ?? {}) as Record<string, number>)
-        setUsableGroupMap((res?.usable_group ?? {}) as Record<string, string>)
       } finally {
         setLoading(false)
       }
@@ -285,22 +261,8 @@ export function DocsPage({
     }, 1600)
   }
 
-  const groupRows = useMemo(() => {
-    const counts: Record<string, number> = {}
-    models.forEach((m) => {
-      ;(m.enable_groups || []).forEach((g) => {
-        counts[g] = (counts[g] ?? 0) + 1
-      })
-    })
-    return Object.keys(counts)
-      .sort()
-      .map((g) => ({
-        name: g,
-        count: counts[g],
-        ratio: groupRatioMap[g] ?? 1,
-        desc: usableGroupMap[g] ?? '',
-      }))
-  }, [models, groupRatioMap, usableGroupMap])
+  const featuredClient = DOC_CLIENT_DOWNLOADS.find((c) => c.featured)
+  const regularClients = DOC_CLIENT_DOWNLOADS.filter((c) => !c.featured)
 
   const vendorSections = useMemo(() => {
     return DOC_VENDOR_GUIDES.map((guide) => {
@@ -316,12 +278,6 @@ export function DocsPage({
     document.getElementById(`doc-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const getMinRatio = (m: PricingItem): number => {
-    const gs = m.enable_groups || []
-    if (gs.length === 0) return 1
-    return Math.min(...gs.map((g) => groupRatioMap[g] ?? 1))
-  }
-
   return (
     <div className='space-y-6'>
       {/* Header */}
@@ -334,8 +290,8 @@ export function DocsPage({
           <p className='mt-1.5 text-xs text-[var(--ef-ink-2)]'>
             {pick(
               lang,
-              '参考主流厂商官方 API 规范整理，模型列表与价格与站内实时同步。',
-              'Structured after official provider API guides; models and prices sync live from the gateway.'
+              '覆盖快速接入、正版客户端下载、协议说明与错误排查；实时模型与价格请前往模型广场。',
+              'Quickstart, official client downloads, protocol guides, and troubleshooting; see Model Catalog for live models and pricing.'
             )}
           </p>
         </div>
@@ -374,7 +330,7 @@ export function DocsPage({
             </div>
             {[
               { id: 'quickstart', zh: '01 · 快速开始', en: '01 · Quickstart' },
-              { id: 'groups', zh: '02 · 分组与模型', en: '02 · Groups & Models' },
+              { id: 'clients', zh: '02 · 客户端下载', en: '02 · Clients' },
               { id: 'reference', zh: '03 · 接口参考', en: '03 · API Reference' },
               { id: 'errors', zh: '04 · 错误码排查', en: '04 · Error Codes' },
             ].map((item) => (
@@ -470,16 +426,31 @@ export function DocsPage({
               <li>
                 {pick(
                   lang,
-                  '使用 CC Switch / Claude Code / Codex / Cursor 等客户端时，直接在密钥行点击「CC Switch」一键导入，免手动配置。',
-                  'For CC Switch / Claude Code / Codex / Cursor, click CC Switch on any key row for one-click import.'
-                )}
+                  '使用 CC Switch 统一接入 Claude Desktop / Claude Code / Codex 等客户端：在密钥行点击「CC Switch」一键导入，免手动配置。',
+                  'Use CC Switch to connect Claude Desktop, Claude Code, Codex, and more—click CC Switch on any key row for one-click import.'
+                )}{' '}
+                <button
+                  type='button'
+                  onClick={() => scrollTo('clients')}
+                  className='font-semibold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                >
+                  {pick(lang, '前往客户端下载 ↓', 'Download clients ↓')}
+                </button>
               </li>
               <li>
                 {pick(
                   lang,
-                  '代码直连时只需把官方 SDK 的 Base URL 替换为本站地址，API Key 替换为本站密钥即可。',
-                  'For direct SDK calls, replace the official base URL and API key with your site endpoint and key.'
-                )}
+                  '代码直连时只需把官方 SDK 的 Base URL 替换为本站地址，API Key 替换为本站密钥即可；实时模型列表与倍率请查看',
+                  'For direct SDK calls, replace the official base URL and API key; view live models and ratios in'
+                )}{' '}
+                <button
+                  type='button'
+                  onClick={() => onNavigate('/pricing')}
+                  className='font-semibold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                >
+                  {pick(lang, '模型广场 ↗', 'Model Catalog ↗')}
+                </button>
+                {lang === 'zh' ? '。' : '.'}
               </li>
             </ol>
 
@@ -492,52 +463,111 @@ export function DocsPage({
             />
           </section>
 
-          {/* 02 Groups & Models */}
-          <section id='doc-groups' className='ef-panel scroll-mt-20 space-y-4 p-6'>
+          {/* 02 Clients */}
+          <section id='doc-clients' className='ef-panel scroll-mt-20 space-y-4 p-6'>
             <div className='border-b border-[var(--ef-rule)] pb-3'>
-              <div className='ef-eyebrow'>{'// 02 · GROUPS_AND_MODELS'}</div>
+              <div className='ef-eyebrow'>{'// 02 · OFFICIAL_CLIENTS'}</div>
               <h2 className='mt-0.5 text-lg font-extrabold'>
-                {pick(lang, `分组与在线模型（实时 ${models.length} 个）`, `Groups & Live Models (${models.length})`)}
+                {pick(lang, '正版客户端与工具下载', 'Official Clients & Tools')}
               </h2>
+              <p className='mt-1 text-xs text-[var(--ef-ink-2)]'>
+                {pick(
+                  lang,
+                  '精选 CC Switch 主流支持客户端，全部指向官方站点或 GitHub 仓库。',
+                  'Curated CC Switch-supported clients linking directly to official sites or GitHub repositories.'
+                )}
+              </p>
             </div>
 
-            <div className='overflow-x-auto border border-[var(--ef-rule)]'>
-              <table className='w-full text-left text-xs'>
-                <thead className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
-                  <tr>
-                    <th className='ef-eyebrow px-3 py-2.5'>{pick(lang, '分组名称', 'Group')}</th>
-                    <th className='ef-eyebrow px-3 py-2.5'>{pick(lang, '站内倍率', 'Ratio')}</th>
-                    <th className='ef-eyebrow px-3 py-2.5'>{pick(lang, '模型数', 'Models')}</th>
-                    <th className='ef-eyebrow px-3 py-2.5'>{pick(lang, '备注说明', 'Notes')}</th>
-                  </tr>
-                </thead>
-                <tbody className='divide-y divide-[var(--ef-rule)]'>
-                  {groupRows.map((g) => (
-                    <tr key={g.name}>
-                      <td className='ef-mono px-3 py-2.5 font-bold'>
-                        <span className='inline-flex items-center gap-1.5'>
-                          <ProviderIcon hints={[g.name, g.desc]} size={14} />
-                          <span>{g.name}</span>
-                        </span>
-                      </td>
-                      <td className='ef-mono px-3 py-2.5 font-bold text-[var(--ef-green)]'>
-                        ×{g.ratio}
-                      </td>
-                      <td className='ef-mono px-3 py-2.5'>{g.count}</td>
-                      <td className='px-3 py-2.5 text-[var(--ef-ink-2)]'>
-                        {g.name.includes('福利')
-                          ? pick(lang, '低价福利池，不保稳定，酌情使用', 'Low-cost best-effort pool')
-                          : g.name === 'Image'
-                            ? pick(lang, '图像生成与编辑接口', 'Image generation & edit API')
-                            : g.name === 'ccmax'
-                              ? pick(lang, '原生 Anthropic 协议，推荐 Claude Code', 'Native Anthropic route')
-                              : pick(lang, '常规稳定可用分组', 'Standard active group')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {featuredClient && (
+              <div className='flex flex-wrap items-center justify-between gap-4 border border-[var(--ef-signal)] bg-[var(--ef-signal)]/10 p-4'>
+                <div className='min-w-0 flex-1 space-y-1'>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <span className='ef-mono bg-[var(--ef-signal)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--ef-on-signal)] uppercase'>
+                      {pick(lang, '必备', 'REQUIRED')}
+                    </span>
+                    <span className='text-sm font-extrabold'>{featuredClient.name}</span>
+                    <span className='ef-mono bg-[var(--ef-chip)] px-2 py-0.5 text-[10px]'>
+                      {featuredClient.protocolTag}
+                    </span>
+                  </div>
+                  <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
+                    {pick(lang, featuredClient.descZh, featuredClient.descEn)}
+                  </p>
+                </div>
+                <div className='flex shrink-0 flex-wrap items-center gap-2'>
+                  <a
+                    href={featuredClient.url}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className='ef-btn-signal ef-cut-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold'
+                  >
+                    <span>GitHub Releases</span>
+                    <ExternalLink className='size-3' />
+                  </a>
+                  {featuredClient.secondaryUrl && (
+                    <a
+                      href={featuredClient.secondaryUrl}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      className='ef-btn-outline inline-flex items-center gap-1.5 px-3 py-2 text-xs'
+                    >
+                      <span>
+                        {pick(
+                          lang,
+                          featuredClient.secondaryLabelZh || '官网',
+                          featuredClient.secondaryLabelEn || 'Website'
+                        )}
+                      </span>
+                      <ExternalLink className='size-3' />
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+              {regularClients.map((client) => (
+                <div
+                  key={client.id}
+                  className='flex flex-col justify-between gap-3 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-3.5'
+                >
+                  <div className='space-y-1.5'>
+                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                      <span className='inline-flex items-center gap-2 text-sm font-bold'>
+                        <ProviderIcon hints={[client.iconHint, client.name]} size={15} />
+                        <span>{client.name}</span>
+                      </span>
+                      <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
+                        {client.protocolTag}
+                      </span>
+                    </div>
+                    <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
+                      {pick(lang, client.descZh, client.descEn)}
+                    </p>
+                  </div>
+                  <div className='flex justify-end'>
+                    <a
+                      href={client.url}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      className='ef-mono inline-flex items-center gap-1 text-[11px] font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                    >
+                      <span>{pick(lang, '官方入口', 'Official Site')}</span>
+                      <ExternalLink className='size-3' />
+                    </a>
+                  </div>
+                </div>
+              ))}
             </div>
+
+            <p className='text-[11px] leading-relaxed text-[var(--ef-ink-2)]'>
+              {pick(
+                lang,
+                '注：以上均为第三方官方站点或仓库，本站仅提供导航与接入配置，下载前请核对域名谨防仿冒。其它 CC Switch 支持的小众/国内客户端同样可在「密钥」页一键导入。',
+                'Note: All links point to third-party official sites or repositories. Verify domains before downloading. Other CC Switch-supported clients can also be imported from the Keys page.'
+              )}
+            </p>
           </section>
 
           {/* 03 API Reference */}
@@ -657,75 +687,24 @@ export function DocsPage({
                   </div>
                 </div>
 
-                {/* Live Model Table for this Vendor */}
-                {vModels.length > 0 && (
-                  <div className='overflow-x-auto border border-[var(--ef-rule)]'>
-                    <table className='w-full text-left text-xs'>
-                      <thead className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
-                        <tr>
-                          <th className='ef-eyebrow px-3 py-2'>{pick(lang, '模型 ID（点击复制）', 'Model ID')}</th>
-                          <th className='ef-eyebrow px-3 py-2'>{pick(lang, '输入 / 1M', 'Input / 1M')}</th>
-                          <th className='ef-eyebrow px-3 py-2'>{pick(lang, '输出 / 1M', 'Output / 1M')}</th>
-                          <th className='ef-eyebrow px-3 py-2'>{pick(lang, '缓存读 / 1M', 'Cache Read')}</th>
-                          <th className='ef-eyebrow px-3 py-2'>{pick(lang, '所属分组', 'Groups')}</th>
-                        </tr>
-                      </thead>
-                      <tbody className='divide-y divide-[var(--ef-rule)]'>
-                        {vModels.map((m) => {
-                          const r = getMinRatio(m)
-                          const cur = isDomestic(m.model_name) ? '¥' : '$'
-                          const isPerCall = m.quota_type === 1
-                          const inPerM = m.model_ratio * 2 * r
-                          const outPerM = inPerM * (m.completion_ratio || 1)
-                          const cachePerM =
-                            typeof m.cache_ratio === 'number' ? inPerM * m.cache_ratio : null
-                          const copyId = `m-${guide.id}-${m.model_name}`
-                          return (
-                            <tr key={m.model_name}>
-                              <td className='ef-mono px-3 py-2'>
-                                <button
-                                  type='button'
-                                  onClick={() => copyText(copyId, m.model_name)}
-                                  className='inline-flex items-center gap-1.5 font-bold hover:text-[var(--ef-signal)]'
-                                >
-                                  <span>{m.model_name}</span>
-                                  {copiedKey === copyId ? (
-                                    <Check className='size-3 text-[var(--ef-green)]' />
-                                  ) : (
-                                    <Copy className='size-3 opacity-50' />
-                                  )}
-                                </button>
-                              </td>
-                              <td className='ef-mono px-3 py-2 font-bold'>
-                                {isPerCall
-                                  ? `${formatPrice(m.model_price * r, cur)}/${pick(lang, '次', 'call')}`
-                                  : formatPrice(inPerM, cur)}
-                              </td>
-                              <td className='ef-mono px-3 py-2 font-bold'>
-                                {isPerCall ? '—' : formatPrice(outPerM, cur)}
-                              </td>
-                              <td className='ef-mono px-3 py-2 font-bold text-[var(--ef-green)]'>
-                                {isPerCall || cachePerM === null ? '—' : formatPrice(cachePerM, cur)}
-                              </td>
-                              <td className='px-3 py-2'>
-                                <div className='flex flex-wrap gap-1'>
-                                  {(m.enable_groups || []).map((g) => (
-                                    <span
-                                      key={g}
-                                      className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'
-                                    >
-                                      {g} ×{groupRatioMap[g] ?? 1}
-                                    </span>
-                                  ))}
-                                </div>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                {/* Link to live catalog instead of duplicate table */}
+                <div className='flex flex-wrap items-center justify-between gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3 py-2 text-xs'>
+                  <span className='text-[var(--ef-ink-2)]'>
+                    {pick(
+                      lang,
+                      '实时模型 ID、价格倍率与可用率统一在模型广场维护',
+                      'Live model IDs, ratios, and uptime live in the Model Catalog'
+                    )}
+                  </span>
+                  <button
+                    type='button'
+                    onClick={() => onNavigate('/pricing')}
+                    className='ef-mono inline-flex items-center gap-1 font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                  >
+                    <span>{pick(lang, '前往模型广场', 'Open Catalog')}</span>
+                    <ExternalLink className='size-3' />
+                  </button>
+                </div>
 
                 {/* Notes */}
                 <ul className='list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--ef-ink-2)]'>
