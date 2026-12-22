@@ -229,6 +229,16 @@ export function KeysPage({ status, lang }: KeysPageProps) {
           setIssuedModal({ token: newest, fullKey: formattedKey })
         }
       }
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { message?: string; code?: string } }; message?: string })?.response?.data
+      if (resp?.code === 'legal_consent_required' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('yunyi:legal-consent-required'))
+      }
+      setError(
+        resp?.message ||
+          (err as { message?: string })?.message ||
+          pick(lang, '请求失败，请刷新页面后重试', 'Request failed, please refresh and retry')
+      )
     } finally {
       setSubmitting(false)
     }

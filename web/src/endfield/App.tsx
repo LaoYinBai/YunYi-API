@@ -112,6 +112,12 @@ export function App() {
   useEffect(() => {
     void refreshLegalConsents()
   }, [refreshLegalConsents])
+
+  useEffect(() => {
+    const onConsentRequired = () => setNeedsLegalReconsent(true)
+    window.addEventListener('yunyi:legal-consent-required', onConsentRequired)
+    return () => window.removeEventListener('yunyi:legal-consent-required', onConsentRequired)
+  }, [])
   const balRef = useRef<HTMLSpanElement>(null)
 
   const announcements = status.announcements ?? []
