@@ -535,6 +535,7 @@ export function App() {
       <LegalFooter
         lang={lang}
         onNavigate={navigate}
+        onOpenWechat={() => setWechatOpen(true)}
         legalVersion={legalMeta?.version}
         pendingReview={legalMeta?.pending_review}
       />

@@ -165,7 +165,7 @@ export function UserMenuDropdown(props: UserMenuDropdownProps) {
               className='flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-[#ededed] hover:bg-white/10 hover:text-[var(--ef-signal)]'
             >
               <MessageCircle className='size-3.5 shrink-0 opacity-75' />
-              <span>{pick(props.lang, '联系站长微信', 'Admin WeChat')}</span>
+              <span>{pick(props.lang, '站长微信 · 进售后群', 'WeChat · Support Group')}</span>
             </button>
             <button
               type='button'

@@ -126,30 +126,27 @@ export function ContactAdminQrModal({ open, lang, onClose }: ContactAdminQrModal
             />
           </div>
           <div className='mt-4 text-sm font-extrabold'>
-            {pick(lang, '扫码添加站长微信', 'Scan to Add Admin on WeChat')}
+            {pick(
+              lang,
+              '添加站长微信进 YUNYI API 售后服务群',
+              'Add Admin on WeChat to Join YUNYI API Support Group'
+            )}
           </div>
           <div className='mt-2 w-full border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3 py-2 text-xs'>
             <div className='font-bold text-[var(--ef-ink)]'>
               {pick(
                 lang,
-                '额度充值、渠道对接与售后支持',
-                'Top-up, channel onboarding & support'
+                '进群交流、额度充值、渠道对接与售后支持',
+                'Support group, top-up, channel onboarding & help'
               )}
             </div>
             <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
               {pick(
                 lang,
-                '好友验证备注：云驿+用户名',
-                'Friend request note: YunYi + username'
+                '好友验证备注：云驿+用户名（或「进群」）',
+                'Friend request note: YunYi + username (or "Join Group")'
               )}
             </div>
-          </div>
-          <div className='mt-2 text-[11px] text-[var(--ef-ink-2)]'>
-            {pick(
-              lang,
-              '额度充值、渠道合作与售后技术支持',
-              'Top-up, onboarding & technical support'
-            )}
           </div>
     </EndfieldModal>
   )
@@ -183,14 +180,18 @@ export function ContactAdminCard({ lang }: { lang: Lang }) {
             </div>
             <div className='flex flex-wrap items-center gap-2'>
               <span className='text-base font-extrabold tracking-tight'>
-                {pick(lang, '扫码添加站长微信', 'Scan to Add Admin on WeChat')}
+                {pick(
+                  lang,
+                  '添加站长微信进 YUNYI API 售后服务群',
+                  'Add Admin on WeChat to Join YUNYI API Support Group'
+                )}
               </span>
             </div>
             <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
               {pick(
                 lang,
-                '好友验证备注请填写「云驿+用户名」，支持额度充值、定制渠道对接与售后技术支持。',
-                'Include "YunYi + username" in your friend request note for quota top-ups, channel onboarding, and technical support.'
+                '好友验证备注请填写「云驿+用户名」或「进群」，支持拉群交流、额度充值、定制渠道对接与售后技术支持。',
+                'Include "YunYi + username" or "Join Group" in your friend request note for group access, quota top-ups, channel onboarding, and technical support.'
               )}
             </p>
           </div>

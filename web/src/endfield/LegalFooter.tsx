@@ -3,6 +3,7 @@ import { pick, type Lang } from './i18n'
 interface LegalFooterProps {
   lang: Lang
   onNavigate: (path: string) => void
+  onOpenWechat?: () => void
   legalVersion?: string
   pendingReview?: boolean
 }
@@ -37,6 +38,19 @@ export function LegalFooter(props: LegalFooterProps) {
           >
             {pick(props.lang, '服务免责声明', 'Disclaimer')}
           </button>
+          {props.onOpenWechat && (
+            <button
+              type='button'
+              onClick={props.onOpenWechat}
+              className='font-medium text-[var(--ef-ink)] hover:text-[var(--ef-signal)] hover:underline underline-offset-4'
+            >
+              {pick(
+                props.lang,
+                '添加站长微信进 YUNYI API 售后服务群',
+                'Add Admin on WeChat · YUNYI API Support Group'
+              )}
+            </button>
+          )}
         </div>
         <div className='flex flex-wrap items-center gap-2'>
           <span className='ef-mono text-[11px] opacity-80'>{version}</span>
