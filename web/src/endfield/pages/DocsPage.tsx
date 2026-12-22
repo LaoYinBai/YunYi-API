@@ -490,6 +490,13 @@ export function DocsPage({
                     <span className='ef-mono bg-[var(--ef-chip)] px-2 py-0.5 text-[10px]'>
                       {featuredClient.protocolTag}
                     </span>
+                    <span className='ef-mono border border-[var(--ef-orange)]/50 bg-[var(--ef-orange)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-orange)]'>
+                      {pick(
+                        lang,
+                        featuredClient.networkNoteZh || '建议代理',
+                        featuredClient.networkNoteEn || 'Proxy recommended'
+                      )}
+                    </span>
                   </div>
                   <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
                     {pick(lang, featuredClient.descZh, featuredClient.descEn)}
@@ -556,6 +563,28 @@ export function DocsPage({
                       <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
                         {client.protocolTag}
                       </span>
+                    </div>
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                      <span
+                        className={`ef-mono border px-1.5 py-0.5 text-[10px] font-bold ${
+                          client.network === 'direct'
+                            ? 'border-[var(--ef-green)]/50 bg-[var(--ef-green)]/10 text-[var(--ef-green)]'
+                            : client.network === 'proxy'
+                              ? 'border-[var(--ef-red)]/50 bg-[var(--ef-red)]/10 text-[var(--ef-red)]'
+                              : 'border-[var(--ef-orange)]/50 bg-[var(--ef-orange)]/10 text-[var(--ef-orange)]'
+                        }`}
+                      >
+                        {client.network === 'direct'
+                          ? pick(lang, '直连可用', 'DIRECT')
+                          : client.network === 'proxy'
+                            ? pick(lang, '需要代理', 'PROXY')
+                            : pick(lang, '建议代理', 'MIXED')}
+                      </span>
+                      {client.networkNoteZh && (
+                        <span className='text-[10px] text-[var(--ef-ink-2)]'>
+                          {pick(lang, client.networkNoteZh, client.networkNoteEn || client.networkNoteZh)}
+                        </span>
+                      )}
                     </div>
                     <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
                       {pick(lang, client.descZh, client.descEn)}

@@ -227,11 +227,16 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
   },
 ]
 
+export type DocNetworkAccess = 'direct' | 'proxy' | 'mixed'
+
 export interface DocClientDownload {
   id: string
   name: string
   iconHint: string
   protocolTag: string
+  network: DocNetworkAccess
+  networkNoteZh?: string
+  networkNoteEn?: string
   descZh: string
   descEn: string
   url: string
@@ -251,6 +256,9 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     name: 'CC Switch',
     iconHint: 'claude-sonnet-5-5',
     protocolTag: '全协议管理',
+    network: 'mixed',
+    networkNoteZh: '官网可直连，GitHub 建议代理',
+    networkNoteEn: 'Site direct, GitHub proxy recommended',
     descZh: '跨平台桌面配置助手：统一管理多家 API、MCP 与提示词。在本站「密钥」页点击「CC Switch」即可一键导入，免手改配置。',
     descEn: 'Cross-platform desktop manager for providers, MCP servers, and prompts. Use one-click import on any key row in Keys.',
     url: 'https://www.ccswitch.io',
@@ -266,6 +274,9 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     name: 'Claude Desktop',
     iconHint: 'claude-opus-5-5',
     protocolTag: 'Anthropic /v1/messages',
+    network: 'proxy',
+    networkNoteZh: '官网下载需要代理',
+    networkNoteEn: 'Proxy required',
     descZh: 'Anthropic 官方桌面客户端，通过 CC Switch 接入本站 ccmax / 旗舰Claude；右侧附社区汉化仓库。',
     descEn: 'Official Anthropic desktop app; connect via CC Switch. Community Chinese patch repo linked alongside.',
     url: 'https://claude.ai/download',
@@ -280,6 +291,9 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     name: 'OpenAI Codex',
     iconHint: 'gpt-6.3-astra',
     protocolTag: 'OpenAI /v1/responses',
+    network: 'proxy',
+    networkNoteZh: '官网与 GitHub 下载需要代理',
+    networkNoteEn: 'Proxy required',
     descZh: 'OpenAI 官方终端编程 Agent，接入本站 GPT Plus / GPT Pro / GPT企业分组。',
     descEn: 'Official OpenAI terminal coding agent for GPT Plus / Pro / Enterprise pools.',
     url: 'https://openai.com/codex',
@@ -294,6 +308,9 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     name: 'Antigravity CLI',
     iconHint: 'gemini',
     protocolTag: 'Gemini 原生',
+    network: 'proxy',
+    networkNoteZh: '需要代理',
+    networkNoteEn: 'Proxy required',
     descZh: 'Google Antigravity 官方命令行工具。',
     descEn: 'Official Google Antigravity command-line interface.',
     url: 'https://antigravity.google',
@@ -305,6 +322,9 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     name: 'OpenCode',
     iconHint: 'opencode',
     protocolTag: 'OpenAI /v1',
+    network: 'mixed',
+    networkNoteZh: '建议代理（GitHub 下载易慢）',
+    networkNoteEn: 'Proxy recommended for GitHub',
     descZh: '开源终端编程 Agent（原 sst/opencode），生态活跃、兼容多模型。',
     descEn: 'Open-source terminal coding agent (formerly sst/opencode).',
     url: 'https://opencode.ai',
@@ -319,16 +339,19 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     name: 'DeepSeek Harness (dsh)',
     iconHint: 'deepseek-v4-pro',
     protocolTag: 'OpenAI /v1',
-    descZh: 'DeepSeek 官方开源 Agent 框架，推荐使用 npx @deepseek-ai/dsh web 启动。',
-    descEn: 'Official open-source DeepSeek agent harness; launch via npx @deepseek-ai/dsh web.',
+    network: 'direct',
+    networkNoteZh: '国内直连可用（GitHub Releases 建议代理）',
+    networkNoteEn: 'Direct in CN (proxy for GitHub optional)',
+    descZh: 'DeepSeek 官方桌面版客户端（Windows / macOS），下载后通过 CC Switch 接入本站。',
+    descEn: 'Official DeepSeek Harness desktop app (Windows / macOS); connect via CC Switch.',
     url: 'https://www.deepseek.com/harness/',
     urlLabelZh: '官网下载',
     urlLabelEn: 'Official Download',
     secondaryUrl: 'https://github.com/deepseek-ai/deepseek-harness/releases',
     secondaryLabelZh: 'GitHub Releases',
     secondaryLabelEn: 'GitHub Releases',
-    warningZh: '安全警示：网络上曾出现仿冒安装包夹带「银狐」病毒，切勿从搜索引擎第三方站下载，仅认准上方官方地址或 npm 官方包。',
-    warningEn: 'Security warning: Counterfeit installers carrying Silver Fox malware have circulated online. Use only the official links above or the official npm package.',
+    warningZh: '安全警示：网络上曾出现仿冒桌面安装包夹带「银狐」病毒，切勿从搜索引擎第三方站下载，仅认准上方 DeepSeek 官网或官方 GitHub Releases。',
+    warningEn: 'Security warning: Counterfeit desktop installers carrying Silver Fox malware have circulated online. Download only from the official DeepSeek site or GitHub Releases above.',
   },
 ]
 
