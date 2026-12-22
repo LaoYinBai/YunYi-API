@@ -6,7 +6,7 @@ import {
   Download,
   Search,
 } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { EndfieldSelect } from '../EndfieldSelect'
 
 import {
@@ -87,6 +87,8 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
 
   const quotaPerUnit = status.quota_per_unit || 500000
   const useAdminEndpoint = isAdmin && scopeAll
+  const didMountFiltersRef = useRef(false)
+  const reqSeqRef = useRef(0)
 
   const buildFilterParams = () => {
     const { startTimestamp, endTimestamp } = getRangeTimestamps(dateRange)
@@ -106,6 +108,7 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
   }
 
   const load = async (targetPage = page) => {
+    const seq = ++reqSeqRef.current
     setLoading(true)
     try {
       if (subTab === 'usage') {
@@ -114,21 +117,41 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
           size: 20,
           ...buildFilterParams(),
         })
+        if (seq !== reqSeqRef.current) return
         const list = res?.data?.items ?? res?.data ?? []
         setLogs(Array.isArray(list) ? list : [])
       } else {
         const res = await fetchAuditLogs(useAdminEndpoint, targetPage, 20)
+        if (seq !== reqSeqRef.current) return
         const list = res?.data?.items ?? res?.data ?? []
         setAudits(Array.isArray(list) ? list : [])
       }
     } finally {
-      setLoading(false)
+      if (seq === reqSeqRef.current) {
+        setLoading(false)
+      }
     }
   }
 
   useEffect(() => {
     void load(page)
   }, [subTab, page, scopeAll, typeFilter, dateRange])
+
+  useEffect(() => {
+    if (!didMountFiltersRef.current) {
+      didMountFiltersRef.current = true
+      return
+    }
+    if (subTab !== 'usage') return
+    const timer = window.setTimeout(() => {
+      if (page !== 1) {
+        setPage(1)
+      } else {
+        void load(1)
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [modelFilter, tokenFilter, userFilter, channelFilter])
 
   const handleSearch = () => {
     setPage(1)
@@ -261,7 +284,7 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                 <input
                   type='text'
                   className='ef-input ef-mono'
-                  placeholder={tr(lang, 'filterUserPh')}
+                  placeholder={pick(lang, '按用户名 / 备注过滤...', 'Filter by username / remark...')}
                   value={userFilter}
                   onChange={(e) => setUserFilter(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}

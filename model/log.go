@@ -485,6 +485,7 @@ type LogFilter struct {
 	EndTimestamp      int64
 	ModelName         string
 	Username          string
+	UserKeyword       string
 	TokenName         string
 	Channel           int
 	Group             string
@@ -502,6 +503,34 @@ func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
 	}
 	if tx, err = applyExplicitLogTextFilter(tx, "logs.username", f.Username); err != nil {
 		return nil, err
+	}
+	if f.UserKeyword != "" {
+		lowerKW := strings.ToLower(f.UserKeyword)
+		escaped := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(lowerKW)
+		pattern := "%" + escaped + "%"
+		var matchedUsers []string
+		if err = DB.Model(&User{}).
+			Where(
+				"LOWER(username) LIKE ? ESCAPE '!' OR LOWER(display_name) LIKE ? ESCAPE '!' OR LOWER(remark) LIKE ? ESCAPE '!'",
+				pattern, pattern, pattern,
+			).
+			Limit(500).
+			Pluck("username", &matchedUsers).Error; err != nil {
+			return nil, err
+		}
+		if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+			chEscaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(lowerKW)
+			chPattern := "%" + chEscaped + "%"
+			if len(matchedUsers) > 0 {
+				tx = tx.Where("lower(logs.username) LIKE ? OR logs.username IN ?", chPattern, matchedUsers)
+			} else {
+				tx = tx.Where("lower(logs.username) LIKE ?", chPattern)
+			}
+		} else if len(matchedUsers) > 0 {
+			tx = tx.Where("LOWER(logs.username) LIKE ? ESCAPE '!' OR logs.username IN ?", pattern, matchedUsers)
+		} else {
+			tx = tx.Where("LOWER(logs.username) LIKE ? ESCAPE '!'", pattern)
+		}
 	}
 	if f.TokenName != "" {
 		tx = tx.Where("logs.token_name = ?", f.TokenName)

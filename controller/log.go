@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -30,7 +31,12 @@ func logFilterFromQuery(c *gin.Context, admin bool) model.LogFilter {
 		UpstreamRequestId: c.Query("upstream_request_id"),
 	}
 	if admin {
-		filter.Username = c.Query("username")
+		rawUser := strings.TrimSpace(c.Query("username"))
+		if strings.Contains(rawUser, "%") {
+			filter.Username = rawUser
+		} else {
+			filter.UserKeyword = rawUser
+		}
 		filter.Channel, _ = strconv.Atoi(c.Query("channel"))
 	}
 	return filter
