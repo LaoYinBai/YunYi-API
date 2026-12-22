@@ -1,5 +1,5 @@
 import { Check, Copy, ExternalLink, Terminal } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { fetchPricing, type SystemStatus } from '../api'
 import { ContactAdminQrModal } from '../ContactAdminCard'
@@ -286,6 +286,86 @@ export function DocsPage({
   const scrollTo = (id: string) => {
     setActiveSection(id)
     document.getElementById(`doc-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const renderFaqAnswer = (text: string): ReactNode[] => {
+    const tokenRe =
+      /(《用户服务协议》|《隐私政策》|《服务免责声明》|「04 \/\/ 调试」|站内调试台|「02 · 客户端下载」|「密钥」页|「05 \/\/ 日志」|钱包页|站长微信|yunyi@silvite\.cn|Terms of Service|Privacy Policy|04 \/\/ Playground|05 \/\/ Logs|section 02|Wallet|admin on WeChat|admin WeChat QR)/g
+    const linkCls =
+      'font-bold text-[var(--ef-ink)] underline underline-offset-4 transition-colors hover:text-[var(--ef-signal)]'
+    return text.split(tokenRe).filter(Boolean).map((part, idx) => {
+      if (part === '《用户服务协议》' || part === 'Terms of Service') {
+        return (
+          <button key={idx} type='button' onClick={() => onNavigate('/terms')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '《隐私政策》' || part === 'Privacy Policy') {
+        return (
+          <button key={idx} type='button' onClick={() => onNavigate('/privacy')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '《服务免责声明》') {
+        return (
+          <button key={idx} type='button' onClick={() => onNavigate('/disclaimer')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '「04 // 调试」' || part === '站内调试台' || part === '04 // Playground') {
+        return (
+          <button key={idx} type='button' onClick={() => onNavigate('/playground')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '「02 · 客户端下载」' || part === 'section 02') {
+        return (
+          <button key={idx} type='button' onClick={() => scrollTo('clients')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '「密钥」页') {
+        return (
+          <button key={idx} type='button' onClick={() => onNavigate('/keys')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '「05 // 日志」' || part === '05 // Logs') {
+        return (
+          <button key={idx} type='button' onClick={() => onNavigate('/logs')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '钱包页' || part === 'Wallet') {
+        return (
+          <button key={idx} type='button' onClick={() => onNavigate('/wallet')} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === '站长微信' || part === 'admin on WeChat' || part === 'admin WeChat QR') {
+        return (
+          <button key={idx} type='button' onClick={() => setWechatOpen(true)} className={linkCls}>
+            {part}
+          </button>
+        )
+      }
+      if (part === 'yunyi@silvite.cn') {
+        return (
+          <a key={idx} href='mailto:yunyi@silvite.cn' className={`ef-mono ${linkCls}`}>
+            {part}
+          </a>
+        )
+      }
+      return <span key={idx}>{part}</span>
+    })
   }
 
   return (
@@ -984,7 +1064,7 @@ export function DocsPage({
                     >
                       <div className='overflow-hidden'>
                         <div className='border-t border-[var(--ef-rule)] px-4 py-3 text-xs leading-relaxed text-[var(--ef-ink-2)]'>
-                          {pick(lang, item.aZh, item.aEn)}
+                          {renderFaqAnswer(pick(lang, item.aZh, item.aEn))}
                         </div>
                       </div>
                     </div>
