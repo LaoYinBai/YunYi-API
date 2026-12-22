@@ -728,8 +728,8 @@ export function DocsPage({
                 <p>
                   {pick(
                     lang,
-                    '3. 第三方工具与服务的可用性、安全性、稳定性、隐私策略、资费及后续变更均由对应提供方自行负责，与本站无关；如因使用第三方服务产生任何损失或风险，本站依法承担其应承担的责任。',
-                    '3. Availability, security, stability, privacy policies, pricing, and changes of third-party tools or services are solely the responsibility of their providers. For any loss or risk arising from third-party services, this site assumes only the liability required by applicable law.'
+                    '3. 第三方工具与服务的可用性、安全性、稳定性、隐私策略、资费及后续变更均由对应提供方自行负责，与本站无关；在法律法规允许的最大范围内，本站不对因使用第三方工具或服务产生的任何直接、间接或连带损失承担责任。',
+                    '3. Availability, security, stability, privacy policies, pricing, and changes of third-party tools or services are solely the responsibility of their providers. To the maximum extent permitted by applicable law, this site is not liable for any direct, indirect, or consequential loss arising from third-party tools or services.'
                   )}
                 </p>
                 <p>
