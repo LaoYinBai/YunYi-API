@@ -287,7 +287,7 @@ export function WalletProfilePage({
               <div className='mt-4 flex flex-wrap gap-3'>
                 <input
                   type='text'
-                  className='ef-input ef-mono min-w-[220px] flex-1'
+                  className='ef-input ef-mono w-full min-w-0 sm:min-w-[220px] sm:flex-1'
                   placeholder={pick(lang, '输入兑换码...', 'Enter voucher code...')}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}

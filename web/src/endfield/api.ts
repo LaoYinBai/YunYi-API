@@ -895,14 +895,9 @@ export async function submitTicket(payload: {
   subject: string
   message: string
   contact_email: string
-}): Promise<ApiEnvelope> {
-  const res = await fetch('/api/ticket', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  return (await res.json()) as ApiEnvelope
+}): Promise<{ success: boolean; message?: string }> {
+  const res = await api.post('/api/ticket', payload, { skipErrorHandler: true })
+  return res.data as { success: boolean; message?: string }
 }
 
 export function formatTime(ts: number): string {

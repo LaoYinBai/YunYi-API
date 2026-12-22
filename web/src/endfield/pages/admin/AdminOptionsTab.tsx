@@ -380,7 +380,7 @@ export function AdminOptionsTab({
           <div className='border-t border-[var(--ef-rule)]'>
             <div className='flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-3'>
               <input
-                className='ef-input ef-mono min-w-[220px] flex-1'
+                className='ef-input ef-mono w-full min-w-0 sm:min-w-[220px] sm:flex-1'
                 placeholder={pick(
                   lang,
                   '搜索词条 key 或默认中英文文案...',
@@ -401,7 +401,7 @@ export function AdminOptionsTab({
             </div>
             <div className='flex flex-wrap items-center gap-2 border-b border-[var(--ef-rule)] p-3 text-xs'>
               <input
-                className='ef-input ef-mono min-w-[200px] flex-1'
+                className='ef-input ef-mono w-full min-w-0 sm:min-w-[200px] sm:flex-1'
                 placeholder={pick(
                   lang,
                   '自定义覆盖：输入原中文文案（如：控制台总览）',

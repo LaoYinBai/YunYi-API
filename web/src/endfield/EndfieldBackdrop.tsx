@@ -9,27 +9,23 @@ export function EndfieldBackdrop() {
     const layer = layerRef.current
     if (!layer) return
 
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches
+    if (reducedMotion || coarsePointer) return
+
     let targetX = window.innerWidth * 0.5
     let targetY = window.innerHeight * 0.35
     let curX = targetX
     let curY = targetY
     let raf = 0
 
-    const onMove = (e: PointerEvent) => {
-      targetX = e.clientX
-      targetY = e.clientY
-    }
-
-    const tick = () => {
-      curX += (targetX - curX) * 0.14
-      curY += (targetY - curY) * 0.14
-
+    const paint = () => {
       layer.style.setProperty('--mx', `${curX.toFixed(1)}px`)
       layer.style.setProperty('--my', `${curY.toFixed(1)}px`)
 
       if (contourRef.current) {
-        const dx = ((curX / Math.max(1, window.innerWidth)) - 0.5) * -22
-        const dy = ((curY / Math.max(1, window.innerHeight)) - 0.5) * -16
+        const dx = (curX / Math.max(1, window.innerWidth) - 0.5) * -22
+        const dy = (curY / Math.max(1, window.innerHeight) - 0.5) * -16
         contourRef.current.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`
       }
 
@@ -38,15 +34,37 @@ export function EndfieldBackdrop() {
         const py = String(Math.round(curY)).padStart(4, '0')
         coordRef.current.textContent = `PTR // X:${px} Y:${py}`
       }
+    }
 
+    const tick = () => {
+      curX += (targetX - curX) * 0.14
+      curY += (targetY - curY) * 0.14
+      const dx = Math.abs(targetX - curX)
+      const dy = Math.abs(targetY - curY)
+      if (dx < 0.15 && dy < 0.15) {
+        curX = targetX
+        curY = targetY
+        paint()
+        raf = 0
+        return
+      }
+      paint()
       raf = requestAnimationFrame(tick)
     }
 
+    const onMove = (e: PointerEvent) => {
+      targetX = e.clientX
+      targetY = e.clientY
+      if (!raf) {
+        raf = requestAnimationFrame(tick)
+      }
+    }
+
+    paint()
     window.addEventListener('pointermove', onMove, { passive: true })
-    raf = requestAnimationFrame(tick)
     return () => {
       window.removeEventListener('pointermove', onMove)
-      cancelAnimationFrame(raf)
+      if (raf) cancelAnimationFrame(raf)
     }
   }, [])
 
@@ -91,7 +109,7 @@ export function EndfieldBackdrop() {
       {/* Parallax topographic contour lines */}
       <svg
         ref={contourRef}
-        className='absolute -inset-8 h-[calc(100%+4rem)] w-[calc(100%+4rem)] opacity-[0.08] transition-transform duration-75 will-change-transform'
+        className='absolute -inset-8 h-[calc(100%+4rem)] w-[calc(100%+4rem)] opacity-[0.08] will-change-transform'
         viewBox='0 0 1440 900'
         fill='none'
         preserveAspectRatio='xMidYMid slice'

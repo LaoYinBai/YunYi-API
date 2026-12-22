@@ -54,8 +54,8 @@ export function ContextMenu({
 
   useEffect(() => {
     const onContextMenu = (e: MouseEvent) => {
-      // Shift + right-click falls through to the browser's native menu.
-      if (e.shiftKey) return
+      // Shift + right-click or touch devices fall through to native menu.
+      if (e.shiftKey || window.matchMedia?.('(pointer: coarse)').matches) return
       e.preventDefault()
 
       const target = e.target as HTMLElement | null

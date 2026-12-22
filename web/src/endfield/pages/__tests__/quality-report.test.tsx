@@ -21,7 +21,7 @@ function makeSnapshot(overrides: Partial<ReportSnapshot> = {}): ReportSnapshot {
     models: [
       {
         model: 'gpt-6.3-astra',
-        group: '企业分组',
+        group: 'GPT企业分组',
         overall: 'HEALTHY',
         availability: 'up',
         capability: 'ok',
@@ -135,7 +135,7 @@ describe('QualityReportPage', () => {
     expect(screen.getByText('100.0%')).toBeTruthy()
     expect(screen.getByText('98.6%')).toBeTruthy()
     expect(screen.getByText('一致')).toBeTruthy()
-    expect(screen.getByText('企业分组 · 最近检测于 2026-12-22 02:49:00')).toBeTruthy()
+    expect(screen.getByText('GPT企业分组 · 最近检测于 2026-12-22 02:49:00')).toBeTruthy()
     // History bar: exactly the 2 actual days, never padded to 30.
     const bar = screen.getByRole('list', { name: '过去 30 日检测记录' })
     expect(bar.children).toHaveLength(2)

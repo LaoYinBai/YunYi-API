@@ -201,6 +201,9 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches
+    if (reducedMotion || coarsePointer) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 

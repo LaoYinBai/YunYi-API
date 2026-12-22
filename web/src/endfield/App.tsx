@@ -233,7 +233,7 @@ export function App() {
         ]
 
   return (
-    <div className='relative min-h-screen bg-[var(--ef-paper)] text-[var(--ef-ink)]'>
+    <div className='relative min-h-dvh bg-[var(--ef-paper)] text-[var(--ef-ink)]'>
       <EndfieldBackdrop />
       {/* Constant Dark Endfield Command Bar */}
       <header className='sticky top-0 z-50 border-b border-white/10 bg-[var(--ef-cmd)] text-[var(--ef-cmd-text)]'>
@@ -431,7 +431,7 @@ export function App() {
           onNavigate={navigate}
         />
       ) : (
-        <main key={effectivePath} className='ef-wipe-in relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6'>
+        <main key={effectivePath} className='ef-wipe-in relative z-10 mx-auto max-w-7xl px-4 py-8 pb-28 sm:px-6'>
           {effectivePath === '/pricing' && <PricingPage lang={lang} onNavigate={navigate} />}
           {effectivePath === '/quality' && (
             <QualityReportPage lang={lang} onNavigate={navigate} />
@@ -468,24 +468,24 @@ export function App() {
           )}
         </main>
       )}
-      <div className='fixed right-4 bottom-14 z-40 flex flex-col items-end gap-2'>
+      <div className='fixed right-4 bottom-12 z-40 flex flex-col items-end gap-2 sm:bottom-14'>
         <button
           type='button'
           onClick={() => setTicketOpen(true)}
           aria-label={pick(lang, '发送工单', 'Submit ticket')}
-          className='ef-cut-btn flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl hover:border-[var(--ef-signal)]'
+          className='ef-cut-btn flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3 py-2 text-xs font-bold text-[var(--ef-ink)] shadow-xl hover:border-[var(--ef-signal)]'
         >
           <LifeBuoy className='size-4 text-[var(--ef-signal)]' />
-          {pick(lang, '发送工单', 'Ticket')}
+          <span>{pick(lang, '发送工单', 'Ticket')}</span>
         </button>
         <button
           type='button'
           onClick={openAnnouncements}
           aria-label={pick(lang, '最近通知', 'Recent notices')}
-          className='ef-cut-btn relative flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3.5 py-2.5 text-xs font-bold text-[var(--ef-ink)] shadow-2xl hover:border-[var(--ef-signal)]'
+          className='ef-cut-btn relative flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3 py-2 text-xs font-bold text-[var(--ef-ink)] shadow-xl hover:border-[var(--ef-signal)]'
         >
           <Megaphone className='size-4 text-[var(--ef-signal)]' />
-          {pick(lang, '最近通知', 'Notices')}
+          <span>{pick(lang, '最近通知', 'Notices')}</span>
           {hasUnseenAnnouncements && !announcementsOpen && (
             <span className='absolute -top-1 -right-1 size-2.5 rounded-full bg-red-500' />
           )}

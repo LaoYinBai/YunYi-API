@@ -181,7 +181,7 @@ export function TwoFASection({ lang, onMessage, onError }: TwoFASectionProps) {
           <div className='flex flex-wrap gap-2'>
             <input
               type='text'
-              className='ef-input ef-mono min-w-[200px] flex-1'
+              className='ef-input ef-mono w-full min-w-0 sm:min-w-[200px] sm:flex-1'
               placeholder={pick(lang, '输入 6 位动态码或备用码关闭 2FA', '6-digit code or backup code')}
               value={disableCode}
               onChange={(e) => setDisableCode(e.target.value)}
@@ -202,7 +202,7 @@ export function TwoFASection({ lang, onMessage, onError }: TwoFASectionProps) {
             <div className='shrink-0 border border-[var(--ef-rule)] bg-white p-2.5'>
               <QRCodeSVG value={setupData.qr_code_data} size={156} />
             </div>
-            <div className='min-w-[220px] flex-1 space-y-3 text-xs'>
+            <div className='w-full min-w-0 space-y-3 text-xs sm:min-w-[220px] sm:flex-1'>
               <p className='text-[var(--ef-ink-2)]'>
                 {pick(
                   lang,
@@ -259,7 +259,7 @@ export function TwoFASection({ lang, onMessage, onError }: TwoFASectionProps) {
             <input
               type='text'
               inputMode='numeric'
-              className='ef-input ef-mono min-w-[200px] flex-1'
+              className='ef-input ef-mono w-full min-w-0 sm:min-w-[200px] sm:flex-1'
               placeholder={pick(lang, '输入验证器上的 6 位动态码确认启用', 'Enter 6-digit TOTP code')}
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value)}
@@ -295,7 +295,7 @@ export function TwoFASection({ lang, onMessage, onError }: TwoFASectionProps) {
           <div className='flex flex-wrap gap-2'>
             <input
               type='password'
-              className='ef-input ef-mono min-w-[200px] flex-1'
+              className='ef-input ef-mono w-full min-w-0 sm:min-w-[200px] sm:flex-1'
               placeholder={pick(lang, '输入当前登录密码以开始绑定', 'Current password to begin setup')}
               value={passwordInput}
               onChange={(e) => setPasswordInput(e.target.value)}

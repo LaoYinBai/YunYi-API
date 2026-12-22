@@ -71,21 +71,6 @@ const MODEL_META_MAP: Record<string, ModelMeta> = {
     en: 'Ultra-low-cost fast model for routing, extraction, and classification.',
     tags: ['高速', '低价'],
   },
-  'gpt-5.6-sol': {
-    zh: 'GPT-5.6 主力档位，适合既有工作流与兼容性项目调用。',
-    en: 'GPT-5.6 flagship tier retained for established workflows.',
-    tags: ['经典', '编程'],
-  },
-  'gpt-5.6-terra': {
-    zh: 'GPT-5.6 均衡档位，适合常规文本处理与代码辅助。',
-    en: 'GPT-5.6 balanced tier for general text and coding tasks.',
-    tags: ['经典', '均衡'],
-  },
-  'gpt-5.6-luna': {
-    zh: 'GPT-5.6 轻量高速档位，低成本完成简单问答与批处理。',
-    en: 'GPT-5.6 lightweight fast tier for simple QA and batch jobs.',
-    tags: ['经典', '高速'],
-  },
   'deepseek-v4-pro': {
     zh: 'DeepSeek 旗舰推理模型，长上下文强悍，按官方高峰价 3 折全天一口价。',
     en: 'DeepSeek flagship reasoning model with strong context caching.',
@@ -389,7 +374,7 @@ export function PricingPage({
 
       {/* Filter Toolbar */}
       <div className='flex flex-wrap items-center gap-3'>
-        <div className='relative min-w-[240px] flex-1'>
+        <div className='relative w-full min-w-0 sm:min-w-[240px] sm:flex-1'>
           <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--ef-ink-2)]' />
           <input
             type='text'
