@@ -255,7 +255,7 @@ export function App() {
           </button>
 
           {/* Center Numbered Module Nav */}
-          <nav className='ml-4 mr-auto hidden items-center gap-0.5 lg:flex'>
+          <nav className='ml-3 mr-auto hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden'>
             {navItems.map((item) => {
               const active = effectivePath === item.to
               return (
@@ -263,7 +263,7 @@ export function App() {
                   key={item.to}
                   type='button'
                   onClick={() => navigate(item.to)}
-                  className={`ef-mono group relative flex h-[52px] shrink-0 items-center gap-1 px-2.5 text-xs font-bold tracking-wider uppercase transition-colors duration-150 xl:px-3 ${
+                  className={`ef-mono group relative flex h-[52px] shrink-0 items-center gap-1 whitespace-nowrap px-2 text-xs font-bold tracking-wider uppercase transition-colors duration-150 xl:px-2.5 ${
                     active
                       ? 'bg-white/10 text-[var(--ef-signal)]'
                       : 'text-[#a3a3a3] hover:bg-white/10 hover:text-[var(--ef-signal)]'
@@ -287,7 +287,7 @@ export function App() {
             {user && (
               <div
                 onMouseEnter={() => scrambleElement(balRef.current, 320)}
-                className='ef-mono hidden w-[136px] shrink-0 items-center justify-between overflow-hidden border border-white/15 bg-white/5 px-2.5 py-1 text-xs sm:flex lg:hidden xl:flex'
+                className='ef-mono hidden w-[120px] shrink-0 items-center justify-between overflow-hidden border border-white/15 bg-white/5 px-2 py-1 text-xs sm:flex lg:hidden xl:flex xl:w-[132px] xl:px-2.5'
               >
                 <span className='shrink-0 text-[#a3a3a3]'>BAL</span>
                 <span
@@ -338,8 +338,9 @@ export function App() {
               <div className='flex items-center gap-1.5'>
                 <button
                   type='button'
+                  title={user.username}
                   onClick={() => navigate('/wallet')}
-                  className='ef-mono border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold hover:border-white/40'
+                  className='ef-mono max-w-[120px] truncate border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold hover:border-white/40 xl:max-w-[148px]'
                 >
                   {user.username}
                 </button>

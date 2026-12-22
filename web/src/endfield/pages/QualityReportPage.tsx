@@ -360,7 +360,7 @@ export function QualityReportPage({
                     : 'border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
                 }`}
               >
-                <ProviderIcon name={grp} className='size-3.5 shrink-0' />
+                <ProviderIcon hints={[grp]} size={14} className='shrink-0' />
                 <span>{grp}</span>
               </button>
             )
