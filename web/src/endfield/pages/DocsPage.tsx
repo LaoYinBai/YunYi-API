@@ -693,8 +693,8 @@ export function DocsPage({
                   <p className='text-[11px] text-[var(--ef-ink-2)]'>
                     {pick(
                       lang,
-                      '站内不提供任何代理节点服务或第三方机场链接；如有下载环境问题，可添加站长微信私聊咨询。',
-                      'This site does not provide proxy nodes or link to third-party node services. Contact the admin on WeChat for personal help.'
+                      '站内不提供任何代理节点服务或第三方机场链接；如遇客户端下载或安装问题，可联系本站咨询。',
+                      'This site does not provide proxy nodes or link to third-party node services. Contact us if you encounter client download or installation issues.'
                     )}
                   </p>
                 </div>
@@ -728,8 +728,8 @@ export function DocsPage({
                 <p>
                   {pick(
                     lang,
-                    '3. 第三方工具与服务的可用性、安全性、稳定性、隐私策略、资费及后续变更均由对应提供方自行负责，与本站无关；如因使用第三方服务产生任何损失或风险，本站不承担任何直接或连带责任。',
-                    '3. Availability, security, stability, privacy policies, pricing, and changes of third-party tools or services are solely the responsibility of their providers. This site assumes no liability for any resulting loss or risk.'
+                    '3. 第三方工具与服务的可用性、安全性、稳定性、隐私策略、资费及后续变更均由对应提供方自行负责，与本站无关；如因使用第三方服务产生任何损失或风险，本站依法承担其应承担的责任。',
+                    '3. Availability, security, stability, privacy policies, pricing, and changes of third-party tools or services are solely the responsibility of their providers. For any loss or risk arising from third-party services, this site assumes only the liability required by applicable law.'
                   )}
                 </p>
                 <p>
