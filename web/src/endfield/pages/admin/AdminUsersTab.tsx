@@ -7,7 +7,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import {
   createUser,
@@ -59,6 +59,8 @@ export function AdminUsersTab({
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const pageSize = 20
+  const reqSeqRef = useRef(0)
+  const didMountRef = useRef(false)
 
   // Create form
   const [showCreate, setShowCreate] = useState(false)
@@ -78,14 +80,16 @@ export function AdminUsersTab({
   const [deleting, setDeleting] = useState(false)
 
   const load = async (targetPage = page, kw = keyword) => {
+    const seq = ++reqSeqRef.current
     setLoading(true)
     try {
-      const res = await fetchUsers(targetPage, pageSize, kw)
+      const res = await fetchUsers(targetPage, pageSize, kw.trim())
+      if (seq !== reqSeqRef.current) return
       const list = res?.data?.items ?? res?.data ?? []
       setUsers(Array.isArray(list) ? list : [])
       setTotal(res?.data?.total ?? (Array.isArray(list) ? list.length : 0))
     } finally {
-      setLoading(false)
+      if (seq === reqSeqRef.current) setLoading(false)
     }
   }
 
@@ -94,6 +98,19 @@ export function AdminUsersTab({
     void fetchAdminGroups().then((g) => setGroups(g.length ? g : ['default']))
     void fetch2FAStatus().then((st) => setAdminHas2FA(Boolean(st?.enabled)))
   }, [])
+
+  // Real-time debounced search by partial username, display name, email, or remark
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setPage(1)
+      void load(1, keyword)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [keyword])
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -276,7 +293,11 @@ export function AdminUsersTab({
             <Search className='pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[var(--ef-ink-2)]' />
             <input
               className='ef-input pl-9'
-              placeholder={pick(lang, '搜索用户名 / 昵称 / 邮箱...', 'Search username / email...')}
+              placeholder={pick(
+                lang,
+                '搜索用户名 / 昵称 / 邮箱 / 备注...',
+                'Search username / nickname / email / remark...'
+              )}
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
             />

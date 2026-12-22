@@ -455,12 +455,15 @@ func SearchUsers(keyword string, group string, role *int, status *int, startIdx 
 	// 构建基础查询
 	query := tx.Unscoped().Model(&User{})
 
-	// 构建搜索条件
-	likeCondition := "username LIKE ? OR email LIKE ? OR display_name LIKE ?"
-	likeArgs := []any{"%" + keyword + "%", "%" + keyword + "%", "%" + keyword + "%"}
+	// 构建搜索条件（支持部分用户名、邮箱、昵称与管理员备注，大小写不敏感）
+	kw := strings.TrimSpace(keyword)
+	escaped := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(kw))
+	pattern := "%" + escaped + "%"
+	likeCondition := "LOWER(username) LIKE ? ESCAPE '!' OR LOWER(email) LIKE ? ESCAPE '!' OR LOWER(display_name) LIKE ? ESCAPE '!' OR LOWER(remark) LIKE ? ESCAPE '!'"
+	likeArgs := []any{pattern, pattern, pattern, pattern}
 
 	// 尝试将关键字转换为整数ID
-	keywordInt, err := strconv.Atoi(keyword)
+	keywordInt, err := strconv.Atoi(kw)
 	if err == nil {
 		// 如果是数字，同时搜索ID和其他字段
 		likeCondition = "id = ? OR " + likeCondition
