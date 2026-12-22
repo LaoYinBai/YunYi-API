@@ -22,6 +22,13 @@ import {
 import { ContactAdminCard, ContactAdminQrModal } from '../ContactAdminCard'
 import { scrambleElement } from '../fx'
 import { pick, tr, type Lang } from '../i18n'
+import {
+  buildHeatmapCells,
+  buildModelDistribution,
+  buildPlatformSplit,
+  buildTelemetrySummary,
+  type HeatmapMode,
+} from './overviewTelemetry'
 
 interface OverviewPageProps {
   user: UserInfo
@@ -31,30 +38,6 @@ interface OverviewPageProps {
   onRefreshUser: () => Promise<void>
   onOpenNotice: () => void
 }
-
-type HeatmapMode = 'hour' | 'day' | 'week'
-
-function detectPlatform(modelName: string): { name: string; color: string } {
-  const m = (modelName || '').toLowerCase()
-  if (m.includes('claude') || m.includes('anthropic')) {
-    return { name: 'Claude', color: '#00ffa2' }
-  }
-  if (m.includes('gpt') || m.includes('o1') || m.includes('o3') || m.includes('o4') || m.includes('openai')) {
-    return { name: 'OpenAI', color: '#38bdf8' }
-  }
-  if (m.includes('gemini') || m.includes('google')) {
-    return { name: 'Gemini', color: '#fb923c' }
-  }
-  if (m.includes('deepseek')) {
-    return { name: 'DeepSeek', color: '#a78bfa' }
-  }
-  if (m.includes('qwen') || m.includes('glm') || m.includes('llama') || m.includes('grok')) {
-    return { name: m.split('-')[0].toUpperCase(), color: '#fffa00' }
-  }
-  return { name: 'Other', color: '#94a3b8' }
-}
-
-const DONUT_COLORS = ['#38bdf8', '#00ffa2', '#fffa00', '#fb923c', '#a78bfa', '#94a3b8']
 
 export function OverviewPage({
   user,
@@ -141,143 +124,16 @@ export function OverviewPage({
     window.setTimeout(() => setCopiedBase(false), 1500)
   }
 
-  // Full aggregated telemetry from /api/data (with recent logs fallback for avg latency)
-  const telemetry = useMemo(() => {
-    let totalTokens = 0
-    let totalCalls = 0
-    let totalQuotaAgg = 0
-    let cacheRead = 0
-    for (const q of quotaRows) {
-      totalTokens += q.token_used || 0
-      totalCalls += q.count || 0
-      totalQuotaAgg += q.quota || 0
-      cacheRead += q.cache_read_tokens || 0
-    }
-    let totalTime = 0
-    for (const l of logs) {
-      totalTime += l.use_time || 0
-    }
-    const avgLatency = logs.length > 0 ? (totalTime / logs.length).toFixed(2) : '0.00'
-    return { totalTokens, totalCalls, totalQuotaAgg, cacheRead, avgLatency }
-  }, [quotaRows, logs])
+  const telemetry = useMemo(() => buildTelemetrySummary(quotaRows, logs), [quotaRows, logs])
 
-  // Platform Split from full /api/data
-  const platformSplit = useMemo(() => {
-    const map = new Map<string, { name: string; color: string; calls: number; tokens: number; quota: number }>()
-    for (const q of quotaRows) {
-      const p = detectPlatform(q.model_name)
-      const prev = map.get(p.name) || { name: p.name, color: p.color, calls: 0, tokens: 0, quota: 0 }
-      prev.calls += q.count || 0
-      prev.tokens += q.token_used || 0
-      prev.quota += q.quota || 0
-      map.set(p.name, prev)
-    }
-    return Array.from(map.values()).sort((a, b) => b.quota - a.quota || b.tokens - a.tokens)
-  }, [quotaRows])
+  const platformSplit = useMemo(() => buildPlatformSplit(quotaRows), [quotaRows])
 
-  // Model Distribution Donut + Table from full /api/data
-  const modelDist = useMemo(() => {
-    const map = new Map<string, { model: string; calls: number; tokens: number; quota: number }>()
-    let sumCalls = 0
-    for (const q of quotaRows) {
-      const name = q.model_name || 'unknown'
-      const prev = map.get(name) || { model: name, calls: 0, tokens: 0, quota: 0 }
-      prev.calls += q.count || 0
-      prev.tokens += q.token_used || 0
-      prev.quota += q.quota || 0
-      map.set(name, prev)
-      sumCalls += q.count || 0
-    }
-    const sorted = Array.from(map.values())
-      .sort((a, b) => b.tokens - a.tokens || b.calls - a.calls)
-      .slice(0, 5)
-      .map((item, idx) => ({
-        ...item,
-        color: DONUT_COLORS[idx % DONUT_COLORS.length],
-        pct: sumCalls > 0 ? Math.round((item.calls / sumCalls) * 100) : 0,
-      }))
-    return { items: sorted, sumCalls }
-  }, [quotaRows])
+  const modelDist = useMemo(() => buildModelDistribution(quotaRows), [quotaRows])
 
-  // Constant-width 24-col Token Heatmap backed by full /api/data
-  const heatmapCells = useMemo(() => {
-    const now = new Date()
-    const cells: Array<{ label: string; count: number }> = []
-
-    if (heatmapMode === 'hour') {
-      const counts = new Map<string, number>()
-      for (const q of quotaRows) {
-        if (!q.created_at) continue
-        const d = new Date(q.created_at * 1000)
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:00`
-        counts.set(key, (counts.get(key) || 0) + (q.token_used || 0))
-      }
-      const curHour = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours())
-      const startMs = curHour.getTime() - (24 * 7 - 1) * 3600 * 1000
-      for (let r = 0; r < 7; r++) {
-        for (let c = 0; c < 24; c++) {
-          const idx = c * 7 + r
-          const d = new Date(startMs + idx * 3600 * 1000)
-          const label = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:00`
-          cells.push({ label, count: counts.get(label) || 0 })
-        }
-      }
-      return cells
-    }
-
-    if (heatmapMode === 'week') {
-      const getWeekStart = (d: Date) => {
-        const day = d.getDay()
-        const diff = day === 0 ? -6 : 1 - day
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff)
-      }
-      const fmt = (d: Date) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
-      const countsByWeek = new Map<string, number>()
-      for (const q of quotaRows) {
-        if (!q.created_at) continue
-        const ws = getWeekStart(new Date(q.created_at * 1000))
-        const key = fmt(ws)
-        countsByWeek.set(key, (countsByWeek.get(key) || 0) + (q.token_used || 0))
-      }
-      const curWeekStart = getWeekStart(now)
-      const totalWeeks = 24 * 5
-      for (let r = 0; r < 5; r++) {
-        for (let c = 0; c < 24; c++) {
-          const idx = c * 5 + r
-          const offsetWeeks = totalWeeks - 1 - idx
-          const ws = new Date(curWeekStart)
-          ws.setDate(curWeekStart.getDate() - offsetWeeks * 7)
-          const key = fmt(ws)
-          cells.push({
-            label: `${key} (${pick(lang, '周', 'W')})`,
-            count: countsByWeek.get(key) || 0,
-          })
-        }
-      }
-      return cells
-    }
-
-    const countsByDate = new Map<string, number>()
-    for (const q of quotaRows) {
-      if (!q.created_at) continue
-      const d = new Date(q.created_at * 1000)
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      countsByDate.set(key, (countsByDate.get(key) || 0) + (q.token_used || 0))
-    }
-    const start = new Date(now)
-    start.setDate(now.getDate() - 24 * 7 + 1)
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < 24; c++) {
-        const cur = new Date(start)
-        cur.setDate(start.getDate() + c * 7 + r)
-        const key = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`
-        cells.push({ label: key, count: countsByDate.get(key) || 0 })
-      }
-    }
-    return cells
-  }, [quotaRows, heatmapMode, lang])
+  const heatmapCells = useMemo(
+    () => buildHeatmapCells(quotaRows, heatmapMode, lang),
+    [quotaRows, heatmapMode, lang]
+  )
 
   const cellColor = (tok: number) => {
     if (tok === 0) return 'bg-[var(--ef-chip)]'

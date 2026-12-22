@@ -11,9 +11,9 @@ import {
   Zap,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { EndfieldModal } from '../EndfieldModal'
 import { EndfieldSelect } from '../EndfieldSelect'
 import { ProviderIcon } from '../ProviderIcon'
+import { TokenIssuedModal } from './TokenIssuedModal'
 
 import {
   createToken,
@@ -96,7 +96,6 @@ export function KeysPage({ status, lang }: KeysPageProps) {
     token: TokenItem
     fullKey: string
   } | null>(null)
-  const [copiedIssuedField, setCopiedIssuedField] = useState<'url' | 'key' | null>(null)
 
   const quotaPerUnit = status.quota_per_unit || 500000
   const baseUrl = `${(status.server_address || window.location.origin).replace(/\/+$/, '')}/v1`
@@ -227,7 +226,6 @@ export function KeysPage({ status, lang }: KeysPageProps) {
           if (fullKey) {
             formattedKey = fullKey.startsWith('sk-') ? fullKey : `sk-${fullKey}`
           }
-          setCopiedIssuedField(null)
           setIssuedModal({ token: newest, fullKey: formattedKey })
         }
       }
@@ -907,126 +905,13 @@ export function KeysPage({ status, lang }: KeysPageProps) {
         }}
       />
 
-      {issuedModal && (
-        <EndfieldModal
-          open
-          onClose={() => setIssuedModal(null)}
-          size='lg'
-          layer='base'
-          eyebrow={'// TOKEN_ISSUED · 00'}
-          title={pick(lang, '密钥签发成功', 'API Key Issued')}
-          bodyClassName='space-y-4 p-6 text-xs'
-          footer={
-            <>
-              <span />
-              <div className='flex flex-wrap items-center justify-end gap-2'>
-                <button
-                  type='button'
-                  onClick={() => setCcSwitchToken(issuedModal.token)}
-                  className='ef-btn-outline ef-cut-sm inline-flex h-9 items-center gap-1.5 px-4 text-xs font-bold'
-                >
-                  <Zap className='size-3.5' />
-                  <span>{pick(lang, '一键导入 CC Switch', 'Import to CC Switch')}</span>
-                </button>
-                <button
-                  type='button'
-                  onClick={() => setIssuedModal(null)}
-                  className='ef-btn-signal ef-cut-btn inline-flex h-9 items-center gap-1.5 px-5 text-xs font-bold uppercase'
-                >
-                  <Check className='size-3.5' />
-                  <span>{pick(lang, '我已导入', 'I Have Imported')}</span>
-                </button>
-              </div>
-            </>
-          }
-        >
-                <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                  <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/50 px-3.5 py-2.5'>
-                    <div className='ef-eyebrow text-[10px]'>
-                      {pick(lang, '名称', 'NAME')}
-                    </div>
-                    <div className='mt-1 truncate text-sm font-bold'>
-                      {issuedModal.token.name}
-                    </div>
-                  </div>
-                  <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/50 px-3.5 py-2.5'>
-                    <div className='ef-eyebrow text-[10px]'>
-                      {pick(lang, '分组', 'GROUP')}
-                    </div>
-                    <div className='ef-mono mt-1 text-sm font-bold'>
-                      {issuedModal.token.group || 'default'}
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className='ef-eyebrow mb-1'>
-                    {pick(lang, '请求地址 (BASE URL)', 'REQUEST URL')}
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <input
-                      readOnly
-                      className='ef-input ef-mono flex-1'
-                      value={baseUrl}
-                    />
-                    <button
-                      type='button'
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(baseUrl)
-                        setCopiedIssuedField('url')
-                        window.setTimeout(() => setCopiedIssuedField(null), 1600)
-                      }}
-                      className='ef-btn-outline inline-flex h-10 shrink-0 items-center gap-1.5 px-3.5 text-xs'
-                    >
-                      {copiedIssuedField === 'url' ? (
-                        <Check className='size-3.5 text-[var(--ef-green)]' />
-                      ) : (
-                        <Copy className='size-3.5' />
-                      )}
-                      <span>
-                        {copiedIssuedField === 'url'
-                          ? pick(lang, '已复制', 'Copied')
-                          : pick(lang, '复制', 'Copy')}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <div className='ef-eyebrow mb-1'>
-                    {pick(lang, 'API 密钥', 'API KEY')}
-                  </div>
-                  <div className='flex items-center gap-2'>
-                    <input
-                      readOnly
-                      className='ef-input ef-mono flex-1'
-                      value={issuedModal.fullKey}
-                    />
-                    <button
-                      type='button'
-                      onClick={() => {
-                        if (!issuedModal.fullKey) return
-                        void navigator.clipboard?.writeText(issuedModal.fullKey)
-                        setCopiedIssuedField('key')
-                        window.setTimeout(() => setCopiedIssuedField(null), 1600)
-                      }}
-                      className='ef-btn-outline inline-flex h-10 shrink-0 items-center gap-1.5 px-3.5 text-xs'
-                    >
-                      {copiedIssuedField === 'key' ? (
-                        <Check className='size-3.5 text-[var(--ef-green)]' />
-                      ) : (
-                        <Copy className='size-3.5' />
-                      )}
-                      <span>
-                        {copiedIssuedField === 'key'
-                          ? pick(lang, '已复制', 'Copied')
-                          : pick(lang, '复制', 'Copy')}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-        </EndfieldModal>
-      )}
+      <TokenIssuedModal
+        issued={issuedModal}
+        baseUrl={baseUrl}
+        lang={lang}
+        onClose={() => setIssuedModal(null)}
+        onImportCCSwitch={(tok) => setCcSwitchToken(tok)}
+      />
     </div>
   )
 }

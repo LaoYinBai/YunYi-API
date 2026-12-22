@@ -480,6 +480,52 @@ export function CCSwitchModal({
       eyebrow={'// CC_SWITCH · ONE_CLICK_IMPORT'}
       title={pick(lang, '一键接入 CC Switch', 'Import to CC Switch')}
       bodyClassName='space-y-4 p-6 text-xs'
+      footer={
+        <>
+          <a
+            href='https://ccswitch.io'
+            target='_blank'
+            rel='noreferrer'
+            className='ef-mono inline-flex items-center gap-1 text-[11px] text-[var(--ef-ink-2)] underline underline-offset-4 hover:text-[var(--ef-ink)]'
+          >
+            <span>{pick(lang, '尚未安装 CC Switch？前往下载', 'Need CC Switch?')}</span>
+            <ExternalLink className='size-3' />
+          </a>
+
+          <div className='flex items-center gap-2'>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => void handleCopyLink()}
+              className='ef-btn-outline inline-flex items-center gap-1.5 px-3.5 py-2 text-xs'
+            >
+              {copiedLink ? (
+                <Check className='size-3.5 text-[var(--ef-green)]' />
+              ) : (
+                <Copy className='size-3.5' />
+              )}
+              <span>
+                {copiedLink
+                  ? pick(lang, '已复制链接', 'Copied')
+                  : pick(lang, '复制导入链接', 'Copy Link')}
+              </span>
+            </button>
+            <button
+              type='button'
+              disabled={busy}
+              onClick={() => void handleLaunch()}
+              className='ef-btn-signal ef-cut-btn inline-flex items-center gap-1.5 px-5 py-2 text-xs uppercase'
+            >
+              <ExternalLink className='size-3.5' />
+              <span>
+                {busy
+                  ? 'PREPARING...'
+                  : pick(lang, '一键拉起 CC Switch', 'Open CC Switch')}
+              </span>
+            </button>
+          </div>
+        </>
+      }
     >
           {err && (
             <div className='border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-[var(--ef-red)]'>
@@ -699,51 +745,6 @@ export function CCSwitchModal({
                 )}
               </div>
             )}
-          </div>
-        </div>
-
-        <div className='flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-6 py-3.5'>
-          <a
-            href='https://ccswitch.io'
-            target='_blank'
-            rel='noreferrer'
-            className='ef-mono inline-flex items-center gap-1 text-[11px] text-[var(--ef-ink-2)] underline underline-offset-4 hover:text-[var(--ef-ink)]'
-          >
-            <span>{pick(lang, '尚未安装 CC Switch？前往下载', 'Need CC Switch?')}</span>
-            <ExternalLink className='size-3' />
-          </a>
-
-          <div className='flex items-center gap-2'>
-            <button
-              type='button'
-              disabled={busy}
-              onClick={() => void handleCopyLink()}
-              className='ef-btn-outline inline-flex items-center gap-1.5 px-3.5 py-2 text-xs'
-            >
-              {copiedLink ? (
-                <Check className='size-3.5 text-[var(--ef-green)]' />
-              ) : (
-                <Copy className='size-3.5' />
-              )}
-              <span>
-                {copiedLink
-                  ? pick(lang, '已复制链接', 'Copied')
-                  : pick(lang, '复制导入链接', 'Copy Link')}
-              </span>
-            </button>
-            <button
-              type='button'
-              disabled={busy}
-              onClick={() => void handleLaunch()}
-              className='ef-btn-signal ef-cut-btn inline-flex items-center gap-1.5 px-5 py-2 text-xs uppercase'
-            >
-              <ExternalLink className='size-3.5' />
-              <span>
-                {busy
-                  ? 'PREPARING...'
-                  : pick(lang, '一键拉起 CC Switch', 'Open CC Switch')}
-              </span>
-            </button>
           </div>
     </EndfieldModal>
   )

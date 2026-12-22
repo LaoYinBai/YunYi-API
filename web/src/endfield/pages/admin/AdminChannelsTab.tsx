@@ -32,36 +32,14 @@ import {
 import { ConfirmModal } from '../../ConfirmModal'
 import { pick, tr, type Lang } from '../../i18n'
 
+import { DEFAULT_CHANNEL_FORM, type ChannelFormState } from './channelFormState'
+
 interface AdminChannelsTabProps {
   lang: Lang
   onNotify: (msg: string) => void
 }
 
-interface ChannelFormState {
-  id: number | null
-  name: string
-  type: number
-  key: string
-  models: string
-  group: string
-  baseUrl: string
-  priority: string
-  weight: string
-  modelMapping: string
-}
-
-const DEFAULT_FORM: ChannelFormState = {
-  id: null,
-  name: '',
-  type: 1,
-  key: '',
-  models: 'gpt-4o,gpt-4o-mini',
-  group: 'default',
-  baseUrl: '',
-  priority: '0',
-  weight: '0',
-  modelMapping: '',
-}
+const DEFAULT_FORM = DEFAULT_CHANNEL_FORM
 
 export function AdminChannelsTab({ lang, onNotify }: AdminChannelsTabProps) {
   const [channels, setChannels] = useState<ChannelItem[]>([])
