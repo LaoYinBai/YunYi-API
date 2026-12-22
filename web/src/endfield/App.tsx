@@ -26,6 +26,7 @@ import { ContextMenu } from './ContextMenu'
 import { EndfieldBackdrop } from './EndfieldBackdrop'
 import { scrambleElement, toggleThemeWithReveal } from './fx'
 import { pick, setSiteTextOverrides, tr, type Lang } from './i18n'
+import { LegalConsentModal } from './LegalConsentModal'
 import { LegalFooter } from './LegalFooter'
 import { NoticeModal } from './NoticeModal'
 import { TicketModal } from './TicketModal'
@@ -90,7 +91,6 @@ export function App() {
   const [ticketOpen, setTicketOpen] = useState(false)
   const [legalMeta, setLegalMeta] = useState<LegalDocumentsMeta | null>(null)
   const [needsLegalReconsent, setNeedsLegalReconsent] = useState(false)
-  const [reconsentDismissed, setReconsentDismissed] = useState(false)
 
   useEffect(() => {
     void fetchLegalDocuments().then((meta) => setLegalMeta(meta))
@@ -426,37 +426,6 @@ export function App() {
         </div>
       </header>
 
-      {/* Major Legal Change / Pending Consent Banner */}
-      {user && needsLegalReconsent && !reconsentDismissed && !legalDocKey && (
-        <div className='relative z-40 border-b border-[var(--ef-orange)]/50 bg-[var(--ef-orange)]/10'>
-          <div className='mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-[var(--ef-ink)] sm:px-6'>
-            <span>
-              {pick(
-                lang,
-                `法律协议已更新至 ${legalMeta?.version || 'V1.0'}，请查阅并确认《用户服务协议》与《隐私政策》。`,
-                `Legal documents updated to ${legalMeta?.version || 'V1.0'}. Please review and confirm Terms & Privacy Policy.`
-              )}
-            </span>
-            <div className='flex items-center gap-2'>
-              <button
-                type='button'
-                onClick={() => navigate('/terms')}
-                className='ef-btn-signal ef-cut-sm px-2.5 py-1 text-[11px] font-bold'
-              >
-                {pick(lang, '前往查阅确认', 'Review')}
-              </button>
-              <button
-                type='button'
-                onClick={() => setReconsentDismissed(true)}
-                className='ef-mono text-[11px] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-              >
-                {pick(lang, '稍后', 'Later')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Main Content */}
       <div className='flex-1'>
       {booting ? (
@@ -594,6 +563,14 @@ export function App() {
         onClose={() => setAnnouncementsOpen(false)}
       />
       <NoticeModal open={noticeOpen} lang={lang} onClose={handleCloseNotice} />
+      <LegalConsentModal
+        open={Boolean(user && needsLegalReconsent && !legalDocKey)}
+        lang={lang}
+        version={legalMeta?.version || 'V1.0'}
+        onAccepted={refreshLegalConsents}
+        onLogout={handleLogout}
+        onOpenTicket={() => setTicketOpen(true)}
+      />
       <ContextMenu
         lang={lang}
         dark={dark}

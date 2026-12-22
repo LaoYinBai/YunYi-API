@@ -35,12 +35,17 @@ export async function submitSetup(payload: {
 export async function loginUser(
   username: string,
   password: string,
-  turnstile = ''
+  turnstile = '',
+  legalConsents?: RegisterLegalConsents
 ) {
   const url = turnstile
     ? `/api/user/login?turnstile=${encodeURIComponent(turnstile)}`
     : '/api/user/login'
-  const res = await api.post(url, { username, password })
+  const res = await api.post(url, {
+    username,
+    password,
+    legal_consents: legalConsents,
+  })
   if (res.data?.success && res.data?.data && !res.data?.data?.require_verification) {
     applyAuthBundle(res.data.data)
   }

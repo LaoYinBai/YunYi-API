@@ -92,4 +92,20 @@ func TestLegalCenterEndpointsAndSeparateConsent(t *testing.T) {
 	assert.True(t, latest[common.LegalDocTerms].Agreed)
 	assert.True(t, latest[common.LegalDocPrivacy].Agreed)
 	assert.False(t, latest[common.LegalDocCrossBorder].Agreed)
+
+	accepted, err := model.HasAcceptedCurrentLegalConsents(user.Id)
+	require.NoError(t, err)
+	assert.True(t, accepted)
+
+	// 5. Withdrawing privacy immediately revokes server-side acceptance gate (cache invalidated).
+	w = httptest.NewRecorder()
+	c, _ = gin.CreateTestContext(w)
+	c.Set("id", user.Id)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/legal/consents", strings.NewReader(`{"doc_key":"privacy","agreed":false}`))
+	SubmitLegalConsent(c)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	accepted, err = model.HasAcceptedCurrentLegalConsents(user.Id)
+	require.NoError(t, err)
+	assert.False(t, accepted)
 }

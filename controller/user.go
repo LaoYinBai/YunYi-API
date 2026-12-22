@@ -27,11 +27,69 @@ import (
 	"gorm.io/gorm"
 )
 
+type LoginLegalConsents struct {
+	TermsAgreed       bool   `json:"terms_agreed"`
+	PrivacyAgreed     bool   `json:"privacy_agreed"`
+	AgeConfirmed      bool   `json:"age_confirmed"`
+	CrossBorderAgreed bool   `json:"cross_border_agreed"`
+	TermsVersion      string `json:"terms_version"`
+	PrivacyVersion    string `json:"privacy_version"`
+}
+
+func recordAuthLegalConsents(c *gin.Context, userID int, scene string, lc *LoginLegalConsents) {
+	if userID <= 0 || lc == nil {
+		return
+	}
+	now := common.GetTimestamp()
+	clientIP := c.ClientIP()
+	ua := c.Request.UserAgent()
+	if termsDoc, ok := common.GetLegalDocument(common.LegalDocTerms); ok && lc.TermsAgreed {
+		_ = model.RecordLegalConsent(model.LegalConsent{
+			UserId:      userID,
+			DocKey:      common.LegalDocTerms,
+			DocVersion:  termsDoc.Version,
+			ContentHash: termsDoc.ContentHash,
+			Scene:       scene,
+			Agreed:      true,
+			Ip:          clientIP,
+			UserAgent:   ua,
+			CreatedAt:   now,
+		})
+	}
+	if privacyDoc, ok := common.GetLegalDocument(common.LegalDocPrivacy); ok && lc.PrivacyAgreed {
+		_ = model.RecordLegalConsent(model.LegalConsent{
+			UserId:      userID,
+			DocKey:      common.LegalDocPrivacy,
+			DocVersion:  privacyDoc.Version,
+			ContentHash: privacyDoc.ContentHash,
+			Scene:       scene,
+			Agreed:      true,
+			Ip:          clientIP,
+			UserAgent:   ua,
+			CreatedAt:   now,
+		})
+		if lc.CrossBorderAgreed {
+			_ = model.RecordLegalConsent(model.LegalConsent{
+				UserId:      userID,
+				DocKey:      common.LegalDocCrossBorder,
+				DocVersion:  privacyDoc.Version,
+				ContentHash: privacyDoc.ContentHash,
+				Scene:       "separate_consent",
+				Agreed:      true,
+				Ip:          clientIP,
+				UserAgent:   ua,
+				CreatedAt:   now,
+			})
+		}
+	}
+}
+
 type LoginRequest struct {
-	Username          string `json:"username"`
-	Password          string `json:"password"`
-	PasswordEncrypted string `json:"password_encrypted"`
-	EncryptionKeyID   string `json:"encryption_key_id"`
+	Username          string              `json:"username"`
+	Password          string              `json:"password"`
+	PasswordEncrypted string              `json:"password_encrypted"`
+	EncryptionKeyID   string              `json:"encryption_key_id"`
+	LegalConsents     *LoginLegalConsents `json:"legal_consents"`
 }
 
 func GetPasswordEncryptionKey(c *gin.Context) {
@@ -83,6 +141,17 @@ func Login(c *gin.Context) {
 		Username: username,
 		Password: password,
 	}
+	if loginRequest.LegalConsents != nil {
+		lc := loginRequest.LegalConsents
+		if !lc.AgeConfirmed {
+			common.ApiErrorT(c, "You must confirm that you are at least 18 years old")
+			return
+		}
+		if !lc.TermsAgreed || !lc.PrivacyAgreed {
+			common.ApiErrorT(c, "Please read and agree to the Terms of Service and Privacy Policy")
+			return
+		}
+	}
 	err = user.ValidateAndFill()
 	if err != nil {
 		switch {
@@ -95,6 +164,9 @@ func Login(c *gin.Context) {
 			common.ApiErrorT(c, "Username or password is incorrect, or user has been banned")
 		}
 		return
+	}
+	if loginRequest.LegalConsents != nil {
+		recordAuthLegalConsents(c, user.Id, "login", loginRequest.LegalConsents)
 	}
 
 	setupLogin(&user, nil, c)

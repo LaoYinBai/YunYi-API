@@ -2,6 +2,8 @@ package model
 
 import (
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 )
@@ -22,7 +24,27 @@ type LegalConsent struct {
 	CreatedAt   int64  `json:"created_at" gorm:"bigint;index;not null"`
 }
 
-// RecordLegalConsent appends a single consent or withdrawal event.
+type legalConsentCacheEntry struct {
+	version   string
+	accepted  bool
+	expiresAt time.Time
+}
+
+var (
+	legalConsentCacheMu sync.RWMutex
+	legalConsentCache   = make(map[int]legalConsentCacheEntry)
+)
+
+const legalConsentCacheTTL = 30 * time.Second
+
+func InvalidateLegalConsentCache(userID int) {
+	legalConsentCacheMu.Lock()
+	delete(legalConsentCache, userID)
+	legalConsentCacheMu.Unlock()
+}
+
+// RecordLegalConsent appends a single consent or withdrawal event and
+// immediately invalidates the per-user consent cache.
 func RecordLegalConsent(entry LegalConsent) error {
 	if entry.CreatedAt == 0 {
 		entry.CreatedAt = common.GetTimestamp()
@@ -34,7 +56,11 @@ func RecordLegalConsent(entry LegalConsent) error {
 	if len(entry.UserAgent) > 256 {
 		entry.UserAgent = entry.UserAgent[:256]
 	}
-	return DB.Create(&entry).Error
+	if err := DB.Create(&entry).Error; err != nil {
+		return err
+	}
+	InvalidateLegalConsentCache(entry.UserId)
+	return nil
 }
 
 // GetUserLatestLegalConsents returns the most recent record for each doc_key
@@ -55,4 +81,35 @@ func GetUserLatestLegalConsents(userID int) (map[string]LegalConsent, error) {
 		latest[row.DocKey] = row
 	}
 	return latest, nil
+}
+
+// HasAcceptedCurrentLegalConsents reports whether userID has explicitly agreed
+// to the current published version of both Terms of Service and Privacy Policy.
+func HasAcceptedCurrentLegalConsents(userID int) (bool, error) {
+	if userID <= 0 {
+		return false, nil
+	}
+	now := time.Now()
+	legalConsentCacheMu.RLock()
+	cached, ok := legalConsentCache[userID]
+	legalConsentCacheMu.RUnlock()
+	if ok && cached.version == common.CurrentLegalVersion && now.Before(cached.expiresAt) {
+		return cached.accepted, nil
+	}
+	latest, err := GetUserLatestLegalConsents(userID)
+	if err != nil {
+		return false, err
+	}
+	terms, hasTerms := latest[common.LegalDocTerms]
+	privacy, hasPrivacy := latest[common.LegalDocPrivacy]
+	accepted := hasTerms && terms.Agreed && terms.DocVersion == common.CurrentLegalVersion &&
+		hasPrivacy && privacy.Agreed && privacy.DocVersion == common.CurrentLegalVersion
+	legalConsentCacheMu.Lock()
+	legalConsentCache[userID] = legalConsentCacheEntry{
+		version:   common.CurrentLegalVersion,
+		accepted:  accepted,
+		expiresAt: now.Add(legalConsentCacheTTL),
+	}
+	legalConsentCacheMu.Unlock()
+	return accepted, nil
 }

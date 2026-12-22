@@ -527,7 +527,22 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
         return
       }
 
-      const res = await loginUser(username.trim(), password, turnstileToken)
+      if (!agreedTermsAndAge) {
+        setError(
+          pick(
+            lang,
+            '请先勾选确认年满 18 周岁，并已阅读同意《用户服务协议》《隐私政策》及《服务免责声明》',
+            'Please confirm you are 18+ and agree to the Terms, Privacy Policy, and Disclaimer'
+          )
+        )
+        return
+      }
+      const res = await loginUser(username.trim(), password, turnstileToken, {
+        terms_agreed: true,
+        privacy_agreed: true,
+        age_confirmed: true,
+        cross_border_agreed: agreedCrossBorder,
+      })
       if (!res?.success) {
         const msg = res?.message || pick(lang, '用户名或密码错误', 'Invalid username or password')
         if (isDefiniteBannedMessage(msg)) {
@@ -869,7 +884,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                 </div>
               )}
 
-              {!twoFAFlowToken && mode === 'register' && (
+              {!twoFAFlowToken && (mode === 'register' || mode === 'login') && (
                 <div className='space-y-2.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-3 text-[11px] leading-relaxed text-[var(--ef-ink-2)]'>
                   <label className='flex cursor-pointer items-start gap-2'>
                     <input
