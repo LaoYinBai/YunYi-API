@@ -29,6 +29,15 @@ const PAGER_ITEMS = [
   { code: '03', label: 'CHANNEL_ROUTING', value: 'AUTO_FAILOVER' },
 ] as const
 
+const isDefiniteBannedMessage = (msg: string): boolean => {
+  const trimmed = msg.trim()
+  if (/incorrect|wrong|invalid|用户名或密码/i.test(trimmed)) return false
+  return (
+    /^(user has been banned|account has been (banned|disabled))/i.test(trimmed) ||
+    /已被封禁|已被禁用/.test(trimmed)
+  )
+}
+
 export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPageProps) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -482,7 +491,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
       const res = await loginUser(username.trim(), password, turnstileToken)
       if (!res?.success) {
         const msg = res?.message || pick(lang, '用户名或密码错误', 'Invalid username or password')
-        if (/banned|disabled|封禁|禁用/i.test(msg)) {
+        if (isDefiniteBannedMessage(msg)) {
           setBannedOpen(true)
         }
         setError(msg)
@@ -500,7 +509,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
           ?.response?.data?.message ||
         (err as { message?: string })?.message ||
         pick(lang, '请求失败，请检查网络连接', 'Request failed, check network connection')
-      if (/banned|disabled|封禁|禁用/i.test(msg)) {
+      if (isDefiniteBannedMessage(msg)) {
         setBannedOpen(true)
       }
       setError(msg)
