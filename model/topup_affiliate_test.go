@@ -183,3 +183,43 @@ func TestTransferAffQuotaNoMinimum(t *testing.T) {
 	require.Error(t, user.TransferAffQuotaToQuota(0))
 	require.Error(t, user.TransferAffQuotaToQuota(-1))
 }
+
+func TestTopUpAffiliateRebateBlocksSameRegisterIPAndSelfReferral(t *testing.T) {
+	setupAffiliateRebateTest(t, 0.05, true)
+
+	// 1. Self-referral (inviter_id == user_id) never grants rebate.
+	selfUser := createAffiliateUser(t, "self-ref", "SELF", 0, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", selfUser.Id).Update("inviter_id", selfUser.Id).Error)
+	createPendingEpayTopUp(t, selfUser.Id, "aff-self-1", 10)
+	_, err := RechargeEpay("aff-self-1", "", "203.0.113.10")
+	require.NoError(t, err)
+	affQuota, affHistory := getUserAffQuota(t, selfUser.Id)
+	assert.Zero(t, affQuota)
+	assert.Zero(t, affHistory)
+
+	// 2. Same non-empty register_ip blocks automatic rebate while still crediting top-up.
+	inviterSame := createAffiliateUser(t, "same-ip-inviter", "SIIN", 0, 0)
+	inviteeSame := createAffiliateUser(t, "same-ip-invitee", "SIIE", inviterSame.Id, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id IN ?", []int{inviterSame.Id, inviteeSame.Id}).Update("register_ip", "203.0.113.20").Error)
+	createPendingEpayTopUp(t, inviteeSame.Id, "aff-same-1", 10)
+	_, err = RechargeEpay("aff-same-1", "", "203.0.113.20")
+	require.NoError(t, err)
+	affQuota, affHistory = getUserAffQuota(t, inviterSame.Id)
+	assert.Zero(t, affQuota)
+	assert.Zero(t, affHistory)
+	var gotInvitee User
+	require.NoError(t, DB.First(&gotInvitee, inviteeSame.Id).Error)
+	assert.Equal(t, 5000000, gotInvitee.Quota)
+
+	// 3. Different register_ips grant the normal 5% rebate.
+	inviterDiff := createAffiliateUser(t, "diff-ip-inviter", "DIIN", 0, 0)
+	inviteeDiff := createAffiliateUser(t, "diff-ip-invitee", "DIIE", inviterDiff.Id, 0)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", inviterDiff.Id).Update("register_ip", "203.0.113.30").Error)
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", inviteeDiff.Id).Update("register_ip", "198.51.100.40").Error)
+	createPendingEpayTopUp(t, inviteeDiff.Id, "aff-diff-1", 10)
+	_, err = RechargeEpay("aff-diff-1", "", "198.51.100.40")
+	require.NoError(t, err)
+	affQuota, affHistory = getUserAffQuota(t, inviterDiff.Id)
+	assert.Equal(t, 250000, affQuota)
+	assert.Equal(t, 250000, affHistory)
+}

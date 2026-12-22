@@ -390,11 +390,16 @@ func Register(c *gin.Context) {
 		}
 		inviterId = id
 	}
+	registerIP := strings.TrimSpace(c.ClientIP())
+	if len(registerIP) > 64 {
+		registerIP = registerIP[:64]
+	}
 	cleanUser := model.User{
 		Username:    user.Username,
 		Password:    user.Password,
 		DisplayName: user.Username,
 		InviterId:   inviterId,
+		RegisterIp:  registerIP,
 		Role:        common.RoleCommonUser, // 明确设置角色为普通用户
 	}
 	if common.EmailVerificationEnabled {

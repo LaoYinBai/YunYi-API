@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -140,21 +141,28 @@ func grantTopUpAffiliateRebateTx(tx *gorm.DB, userId int, creditedQuota int) (in
 		return 0, 0, nil
 	}
 	var user User
-	if err := tx.Select("inviter_id").Where("id = ?", userId).First(&user).Error; err != nil {
+	if err := tx.Select("inviter_id", "register_ip").Where("id = ?", userId).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return 0, 0, nil
 		}
 		return 0, 0, err
 	}
-	if user.InviterId == 0 {
+	if user.InviterId == 0 || user.InviterId == userId {
 		return 0, 0, nil
 	}
 	var inviter User
-	if err := tx.Select("id", "aff_ratio").Where("id = ?", user.InviterId).First(&inviter).Error; err != nil {
+	if err := tx.Select("id", "aff_ratio", "register_ip").Where("id = ?", user.InviterId).First(&inviter).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return 0, 0, nil
 		}
 		return 0, 0, err
+	}
+	// Anti-self-referral: skip automatic rebate when both accounts registered from the same IP.
+	inviteeIP := strings.TrimSpace(user.RegisterIp)
+	inviterIP := strings.TrimSpace(inviter.RegisterIp)
+	if inviteeIP != "" && inviterIP != "" && inviteeIP == inviterIP {
+		common.SysLog(common.LogText("skip affiliate rebate for same register IP: invitee=%d inviter=%d", userId, inviter.Id))
+		return 0, 0, nil
 	}
 	ratio := inviter.AffRatio
 	if ratio <= 0 {
