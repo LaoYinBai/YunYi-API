@@ -27,6 +27,7 @@ interface WalletProfilePageProps {
   status: SystemStatus
   lang: Lang
   onRefreshUser: () => Promise<void>
+  requestedTab?: 'wallet' | 'profile' | null
 }
 
 export function WalletProfilePage({
@@ -34,8 +35,19 @@ export function WalletProfilePage({
   status,
   lang,
   onRefreshUser,
+  requestedTab,
 }: WalletProfilePageProps) {
-  const [subTab, setSubTab] = useState<'wallet' | 'profile'>('wallet')
+  const [subTab, setSubTab] = useState<'wallet' | 'profile'>(() => {
+    if (requestedTab) return requestedTab
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'profile') {
+      return 'profile'
+    }
+    return 'wallet'
+  })
+
+  useEffect(() => {
+    if (requestedTab) setSubTab(requestedTab)
+  }, [requestedTab])
   const [code, setCode] = useState('')
   const [displayName, setDisplayName] = useState(user.display_name || user.username)
   const [originalPassword, setOriginalPassword] = useState('')

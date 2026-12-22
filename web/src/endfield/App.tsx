@@ -1,4 +1,4 @@
-import { BookOpen, Languages, LifeBuoy, LogOut, Megaphone, Moon, Sun } from 'lucide-react'
+import { BookOpen, Languages, LifeBuoy, Megaphone, Moon, Sun } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import brandLogo from './brand-logo.png'
@@ -22,6 +22,7 @@ import {
   isContentSeen,
   markContentSeen,
 } from './announcements'
+import { ContactAdminQrModal } from './ContactAdminCard'
 import { ContextMenu } from './ContextMenu'
 import { EndfieldBackdrop } from './EndfieldBackdrop'
 import { scrambleElement, toggleThemeWithReveal } from './fx'
@@ -30,6 +31,7 @@ import { LegalConsentModal } from './LegalConsentModal'
 import { LegalFooter } from './LegalFooter'
 import { NoticeModal } from './NoticeModal'
 import { TicketModal } from './TicketModal'
+import { UserMenuDropdown } from './UserMenuDropdown'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { DocsPage } from './pages/DocsPage'
@@ -89,6 +91,8 @@ export function App() {
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [announcementsOpen, setAnnouncementsOpen] = useState(false)
   const [ticketOpen, setTicketOpen] = useState(false)
+  const [wechatOpen, setWechatOpen] = useState(false)
+  const [walletTab, setWalletTab] = useState<'wallet' | 'profile' | null>(null)
   const [legalMeta, setLegalMeta] = useState<LegalDocumentsMeta | null>(null)
   const [needsLegalReconsent, setNeedsLegalReconsent] = useState(false)
 
@@ -164,6 +168,10 @@ export function App() {
     const qIdx = next.indexOf('?')
     const query = qIdx >= 0 ? next.slice(qIdx) : ''
     const target = normalizePath(next)
+    if (target === '/wallet') {
+      const tabParam = new URLSearchParams(query).get('tab')
+      setWalletTab(tabParam === 'profile' ? 'profile' : 'wallet')
+    }
     const fullUrl = `${target}${query}`
     if (
       typeof window !== 'undefined' &&
@@ -376,24 +384,16 @@ export function App() {
             </button>
 
             {user ? (
-              <div className='flex items-center gap-1.5'>
-                <button
-                  type='button'
-                  title={user.username}
-                  onClick={() => navigate('/wallet')}
-                  className='ef-mono max-w-[120px] truncate border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold hover:border-white/40 xl:max-w-[148px]'
-                >
-                  {user.username}
-                </button>
-                <button
-                  type='button'
-                  title={tr(lang, 'signOut')}
-                  onClick={() => void handleLogout()}
-                  className='flex size-8 items-center justify-center border border-white/15 bg-white/5 text-[#a3a3a3] hover:text-[#ff6b6b]'
-                >
-                  <LogOut className='size-4' />
-                </button>
-              </div>
+              <UserMenuDropdown
+                user={user}
+                lang={lang}
+                hasUnseenAnnouncements={hasUnseenAnnouncements}
+                onNavigate={navigate}
+                onOpenTicket={() => setTicketOpen(true)}
+                onOpenWechat={() => setWechatOpen(true)}
+                onOpenAnnouncements={openAnnouncements}
+                onLogout={handleLogout}
+              />
             ) : (
               <button
                 type='button'
@@ -506,7 +506,13 @@ export function App() {
           )}
           {effectivePath === '/logs' && user && <LogsPage user={user} status={status} lang={lang} />}
           {effectivePath === '/wallet' && user && (
-            <WalletProfilePage user={user} status={status} lang={lang} onRefreshUser={refreshUser} />
+            <WalletProfilePage
+              user={user}
+              status={status}
+              lang={lang}
+              onRefreshUser={refreshUser}
+              requestedTab={walletTab}
+            />
           )}
           {effectivePath === '/admin' && user && isAdmin && (
             <AdminPage
@@ -563,6 +569,11 @@ export function App() {
         onClose={() => setAnnouncementsOpen(false)}
       />
       <NoticeModal open={noticeOpen} lang={lang} onClose={handleCloseNotice} />
+      <ContactAdminQrModal
+        open={wechatOpen}
+        lang={lang}
+        onClose={() => setWechatOpen(false)}
+      />
       <LegalConsentModal
         open={Boolean(user && needsLegalReconsent && !legalDocKey)}
         lang={lang}
