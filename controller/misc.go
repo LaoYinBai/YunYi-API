@@ -230,7 +230,7 @@ func SendEmailVerification(c *gin.Context) {
 		common.ApiErrorT(c, "Email address is already in use")
 		return
 	}
-	code := common.GenerateVerificationCode(6)
+	code := common.GenerateNumericVerificationCode(6)
 	common.RegisterVerificationCodeWithKey(email, code, common.EmailVerificationPurpose)
 	// The address may not belong to an account yet, so the mail follows the
 	// request language.
@@ -265,22 +265,24 @@ func SendPasswordResetEmail(c *gin.Context) {
 		if storedEmail != "" && storedEmail == email {
 			code := common.GenerateVerificationCode(0)
 			common.RegisterVerificationCodeWithKey(storedEmail, code, common.PasswordResetPurpose)
-			link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", system_setting.ServerAddress, url.QueryEscape(storedEmail), url.QueryEscape(code))
+			baseAddr := strings.TrimRight(system_setting.ServerAddress, "/")
+			link := fmt.Sprintf("%s/user/reset?email=%s&token=%s", baseAddr, url.QueryEscape(storedEmail), url.QueryEscape(code))
 			lang := user.GetSetting().Language
 			if lang == "" {
 				lang = i18n.StatedLang(c)
 			}
 			systemName := map[string]any{"SystemName": common.SystemName}
-			linkParams := map[string]any{"Link": link}
 			subject := i18n.Translate(lang, i18n.MsgEmailPasswordResetSubject, systemName)
-			content := fmt.Sprintf("<p>%s</p>"+
-				"<p>%s</p>"+
-				"<p>%s </p>"+
-				"<p>%s</p>",
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetGreeting, systemName),
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetLink, linkParams),
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetLinkFallback, linkParams),
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
+			intro := "请点击下方按钮打开密码重置页面："
+			buttonText := "重置密码"
+			fallbackLabel := "若按钮无法点击，请复制以下链接到浏览器打开："
+			if strings.HasPrefix(strings.ToLower(lang), "en") {
+				intro = "Click the button below to open the password reset page:"
+				buttonText = "Reset Password"
+				fallbackLabel = "If the button does not work, open this link in your browser:"
+			}
+			validity := i18n.Translate(lang, i18n.MsgEmailPasswordResetValidity, map[string]any{"Minutes": common.VerificationValidMinutes})
+			content := common.FormatPasswordResetEmailHTML(common.SystemName, link, intro, buttonText, fallbackLabel, validity)
 			// Keep the mailbox spelling on file for delivery, including legacy mixed-case local parts.
 			err := common.SendEmail(subject, strings.TrimSpace(user.Email), content)
 			if err != nil {
@@ -299,8 +301,10 @@ func SendPasswordResetEmail(c *gin.Context) {
 }
 
 type PasswordResetRequest struct {
-	Email string `json:"email"`
-	Token string `json:"token"`
+	Email           string `json:"email"`
+	Token           string `json:"token"`
+	Password        string `json:"password"`
+	ConfirmPassword string `json:"confirm_password"`
 }
 
 func ResetPassword(c *gin.Context) {
@@ -315,11 +319,25 @@ func ResetPassword(c *gin.Context) {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
+	customPassword := req.Password != "" || req.ConfirmPassword != ""
+	if customPassword {
+		if err := common.ValidateNewAccountPassword(req.Password); err != nil {
+			common.ApiErrorT(c, "Password must contain between 8 and 128 characters.")
+			return
+		}
+		if req.Password != req.ConfirmPassword {
+			common.ApiErrorT(c, "Passwords do not match")
+			return
+		}
+	}
 	if !common.ConsumeCodeWithKey(req.Email, req.Token, common.PasswordResetPurpose) {
 		common.ApiErrorT(c, "Password reset link is invalid or has expired")
 		return
 	}
-	password := common.GenerateVerificationCode(12)
+	password := req.Password
+	if !customPassword {
+		password = common.GenerateVerificationCode(12)
+	}
 	err = model.ResetUserPasswordByEmail(req.Email, password)
 	if err != nil {
 		if errors.Is(err, model.ErrEmailNotFound) || errors.Is(err, model.ErrEmailAmbiguous) {
@@ -327,6 +345,13 @@ func ResetPassword(c *gin.Context) {
 			return
 		}
 		common.ApiError(c, err)
+		return
+	}
+	if customPassword {
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"message": "",
+		})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{

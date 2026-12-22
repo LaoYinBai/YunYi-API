@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import {
@@ -61,8 +61,9 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
       ? new URLSearchParams(window.location.search).get('token') || ''
       : ''
   )
-  const [resetPasswordResult, setResetPasswordResult] = useState('')
-  const [copiedResetPwd, setCopiedResetPwd] = useState(false)
+  const [resetNewPassword, setResetNewPassword] = useState('')
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('')
+  const [resetDone, setResetDone] = useState(false)
   const [twoFAFlowToken, setTwoFAFlowToken] = useState('')
   const [twoFACode, setTwoFACode] = useState('')
   const [turnstileToken, setTurnstileToken] = useState('')
@@ -374,15 +375,32 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
 
     if (mode === 'reset') {
       if (resetToken && resetEmail.trim()) {
+        if (resetNewPassword.length < 8 || resetNewPassword.length > 128) {
+          setError(pick(lang, '新密码长度需在 8 到 128 位之间', 'Password must be 8–128 characters'))
+          return
+        }
+        if (resetNewPassword !== resetConfirmPassword) {
+          setError(pick(lang, '两次输入的新密码不一致', 'Passwords do not match'))
+          return
+        }
         setLoading(true)
         try {
-          const res = await resetPasswordWithToken(resetEmail.trim(), resetToken)
-          if (!res?.success || !res?.data) {
+          const res = await resetPasswordWithToken(
+            resetEmail.trim(),
+            resetToken,
+            resetNewPassword,
+            resetConfirmPassword
+          )
+          if (!res?.success) {
             setError(res?.message || pick(lang, '重置链接无效或已过期', 'Reset link invalid or expired'))
             return
           }
-          setResetPasswordResult(String(res.data))
-          setNotice(pick(lang, '密码已重置！请复制临时密码并尽快登录后修改。', 'Password reset! Copy your temporary password and sign in.'))
+          setResetDone(true)
+          setResetNewPassword('')
+          setResetConfirmPassword('')
+          setNotice(
+            pick(lang, '密码已重置成功！请返回登录并使用新密码登录。', 'Password updated! Sign in with your new password.')
+          )
         } catch {
           setError(pick(lang, '重置失败，请重新申请重置邮件', 'Reset failed, request a new link'))
         } finally {
@@ -699,28 +717,39 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                       disabled={Boolean(resetToken)}
                     />
                   </div>
-                  {resetPasswordResult && (
-                    <div className='border border-[var(--ef-signal)] bg-[var(--ef-signal)]/10 p-3'>
-                      <div className='ef-eyebrow mb-1.5 text-[var(--ef-ink)]'>
-                        {pick(lang, '临时新密码', 'TEMPORARY PASSWORD')}
+                  {resetToken && !resetDone && (
+                    <>
+                      <div>
+                        <label className='ef-eyebrow mb-1.5 block'>
+                          {pick(lang, '新密码', 'NEW PASSWORD')}
+                        </label>
+                        <input
+                          type='password'
+                          className='ef-input ef-mono'
+                          value={resetNewPassword}
+                          onChange={(e) => setResetNewPassword(e.target.value)}
+                          placeholder={pick(lang, '请输入新密码（至少 8 位）', 'At least 8 characters')}
+                          autoComplete='new-password'
+                          minLength={8}
+                          maxLength={128}
+                        />
                       </div>
-                      <div className='flex items-center gap-2'>
-                        <code className='ef-mono flex-1 text-sm font-bold break-all select-all'>
-                          {resetPasswordResult}
-                        </code>
-                        <button
-                          type='button'
-                          onClick={() => {
-                            void navigator.clipboard?.writeText(resetPasswordResult)
-                            setCopiedResetPwd(true)
-                            window.setTimeout(() => setCopiedResetPwd(false), 1500)
-                          }}
-                          className='ef-btn-outline p-2'
-                        >
-                          {copiedResetPwd ? <Check className='size-3.5 text-[var(--ef-green)]' /> : <Copy className='size-3.5' />}
-                        </button>
+                      <div>
+                        <label className='ef-eyebrow mb-1.5 block'>
+                          {pick(lang, '确认新密码', 'CONFIRM NEW PASSWORD')}
+                        </label>
+                        <input
+                          type='password'
+                          className='ef-input ef-mono'
+                          value={resetConfirmPassword}
+                          onChange={(e) => setResetConfirmPassword(e.target.value)}
+                          placeholder={pick(lang, '请再次输入新密码', 'Re-enter your new password')}
+                          autoComplete='new-password'
+                          minLength={8}
+                          maxLength={128}
+                        />
                       </div>
-                    </div>
+                    </>
                   )}
                 </>
               ) : mode !== 'register' && (
@@ -759,6 +788,8 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                   <div className='flex gap-2'>
                     <input
                       type='text'
+                      inputMode='numeric'
+                      maxLength={6}
                       className='ef-input ef-mono min-w-0 flex-1'
                       value={verificationCode}
                       onChange={(e) => setVerificationCode(e.target.value)}
@@ -828,7 +859,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
 
               <button
                 type='submit'
-                disabled={loading || (mode === 'reset' && Boolean(resetPasswordResult))}
+                disabled={loading || (mode === 'reset' && resetDone)}
                 className='ef-btn-signal ef-cut-btn mt-2 h-11 w-full text-sm tracking-wider uppercase'
               >
                 {loading
@@ -836,9 +867,11 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                   : twoFAFlowToken
                     ? pick(lang, '验证并登录', 'Verify & Sign In')
                     : mode === 'reset'
-                      ? resetToken
-                        ? pick(lang, '确认重置密码', 'Confirm Reset')
-                        : pick(lang, '发送重置邮件', 'Send Reset Link')
+                      ? resetDone
+                        ? pick(lang, '密码已重置', 'Password Updated')
+                        : resetToken
+                          ? pick(lang, '确认重置密码', 'Confirm Reset')
+                          : pick(lang, '发送重置邮件', 'Send Reset Link')
                       : mode === 'setup'
                         ? tr(lang, 'setupBtn')
                         : mode === 'register'
@@ -877,7 +910,12 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                     </span>
                     <button
                       type='button'
-                      onClick={() => onNavigate('/user/reset')}
+                      onClick={() => {
+                        const prefill = username.trim().includes('@')
+                          ? `?email=${encodeURIComponent(username.trim())}`
+                          : ''
+                        onNavigate(`/user/reset${prefill}`)
+                      }}
                       className='font-semibold text-[var(--ef-ink-2)] underline underline-offset-4 hover:text-[var(--ef-ink)]'
                     >
                       {pick(lang, '忘记密码？', 'Forgot password?')}

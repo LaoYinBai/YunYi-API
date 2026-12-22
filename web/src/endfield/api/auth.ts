@@ -67,10 +67,20 @@ export async function sendPasswordResetEmail(email: string, turnstile = '') {
   return res.data
 }
 
-export async function resetPasswordWithToken(email: string, token: string) {
+export async function resetPasswordWithToken(
+  email: string,
+  token: string,
+  password?: string,
+  confirmPassword?: string
+) {
   const res = await api.post(
     '/api/user/reset',
-    { email: email.trim(), token: token.trim() },
+    {
+      email: email.trim(),
+      token: token.trim(),
+      password: password || undefined,
+      confirm_password: confirmPassword || undefined,
+    },
     { skipErrorHandler: true }
   )
   return res.data

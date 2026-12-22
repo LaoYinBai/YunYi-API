@@ -318,7 +318,7 @@ func TestPasswordResetUsesStoredEmailAndSingleUseToken(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"id":"email-1"}`)), Header: make(http.Header)}, nil
 	})
 
-	tokenRe := regexp.MustCompile(`https://gateway\.example/user/reset\?email=([^&'"<\s]+)&token=([0-9a-f]+)`)
+	tokenRe := regexp.MustCompile(`https://gateway\.example/user/reset\?email=([^&'"<\s]+)(?:&amp;|&)token=([0-9a-f]+)`)
 
 	// 1. Accent look-alike address does not match victim and sends no mail.
 	resp := httptest.NewRecorder()
@@ -402,6 +402,45 @@ func TestPasswordResetUsesStoredEmailAndSingleUseToken(t *testing.T) {
 	resp = httptest.NewRecorder()
 	ctx, _ = gin.CreateTestContext(resp)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(`{"email":"victim+tag@example.com","token":"expired-token-value"}`))
+	ResetPassword(ctx)
+	assert.Contains(t, resp.Body.String(), `"success":false`)
+
+	// 8. Custom password validation rejects short/mismatched passwords without consuming the token, then updates without echoing the password.
+	common.VerificationValidMinutes = 10
+	customToken := common.GenerateVerificationCode(0)
+	common.RegisterVerificationCodeWithKey("victim+tag@example.com", customToken, common.PasswordResetPurpose)
+
+	resp = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(`{"email":"victim+tag@example.com","token":"`+customToken+`","password":"short","confirm_password":"short"}`))
+	ResetPassword(ctx)
+	assert.Contains(t, resp.Body.String(), `"success":false`)
+	assert.Contains(t, resp.Body.String(), `"Password must contain between 8 and 128 characters."`)
+
+	resp = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(`{"email":"victim+tag@example.com","token":"`+customToken+`","password":"NewStrongPass!9","confirm_password":"DifferentPass!9"}`))
+	ResetPassword(ctx)
+	assert.Contains(t, resp.Body.String(), `"success":false`)
+	assert.Contains(t, resp.Body.String(), `"Passwords do not match"`)
+
+	resp = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(`{"email":"victim+tag@example.com","token":"`+customToken+`","password":"NewStrongPass!9","confirm_password":"NewStrongPass!9"}`))
+	ResetPassword(ctx)
+	require.Equal(t, http.StatusOK, resp.Code)
+	assert.Contains(t, resp.Body.String(), `"success":true`)
+	assert.NotContains(t, resp.Body.String(), "NewStrongPass!9")
+	assert.NotContains(t, resp.Body.String(), `"data"`)
+
+	var customUpdated model.User
+	require.NoError(t, db.First(&customUpdated, victim.Id).Error)
+	assert.True(t, common.ValidatePasswordAndHash("NewStrongPass!9", customUpdated.Password))
+	assert.Equal(t, int64(3), customUpdated.AuthVersion)
+
+	resp = httptest.NewRecorder()
+	ctx, _ = gin.CreateTestContext(resp)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/user/reset", strings.NewReader(`{"email":"victim+tag@example.com","token":"`+customToken+`","password":"AnotherPass!99","confirm_password":"AnotherPass!99"}`))
 	ResetPassword(ctx)
 	assert.Contains(t, resp.Body.String(), `"success":false`)
 }

@@ -561,3 +561,21 @@ func TestSendEmailExplicitStartTLSRejectsUntrustedCertificateByDefault(t *testin
 	require.Error(t, err)
 	require.Contains(t, fmt.Sprint(err), "certificate")
 }
+
+func TestGenerateNumericVerificationCodeAndEmailTemplates(t *testing.T) {
+	code := GenerateNumericVerificationCode(6)
+	require.Len(t, code, 6)
+	for _, ch := range code {
+		require.True(t, ch >= '0' && ch <= '9', "expected ASCII digit, got %q", ch)
+	}
+	require.Empty(t, GenerateNumericVerificationCode(0))
+
+	otpHTML := FormatVerificationEmailHTML("YunYi", code, "您的验证码：", "10 分钟内有效")
+	require.Contains(t, otpHTML, code)
+	require.Contains(t, otpHTML, "display:none;max-height:0")
+
+	resetLink := "https://yunyi.silvite.cn/user/reset?email=a@b.com&token=tok123"
+	resetHTML := FormatPasswordResetEmailHTML("YunYi", resetLink, "点击重置", "重置密码", "备用链接", "10 分钟内有效")
+	require.Contains(t, resetHTML, "https://yunyi.silvite.cn/user/reset?email=a@b.com&amp;token=tok123")
+	require.Contains(t, resetHTML, "重置密码")
+}

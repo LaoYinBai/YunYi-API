@@ -1,7 +1,9 @@
 package common
 
 import (
+	"crypto/rand"
 	"crypto/subtle"
+	"math/big"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +33,25 @@ func GenerateVerificationCode(length int) string {
 		return code
 	}
 	return code[:length]
+}
+
+// GenerateNumericVerificationCode generates a fixed-length base-10 digit code
+// using crypto/rand without modulo bias (e.g. 6-digit email OTP).
+func GenerateNumericVerificationCode(length int) string {
+	if length <= 0 {
+		return ""
+	}
+	ten := big.NewInt(10)
+	var b strings.Builder
+	b.Grow(length)
+	for range length {
+		n, err := rand.Int(rand.Reader, ten)
+		if err != nil {
+			panic("crypto/rand failed while generating verification code: " + err.Error())
+		}
+		b.WriteByte(byte('0' + n.Int64()))
+	}
+	return b.String()
 }
 
 func RegisterVerificationCodeWithKey(key string, code string, purpose string) {
