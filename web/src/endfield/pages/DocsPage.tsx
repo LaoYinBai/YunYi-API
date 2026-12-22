@@ -8,6 +8,7 @@ import { ProviderIcon } from '../ProviderIcon'
 import {
   DOC_CLIENT_DOWNLOADS,
   DOC_ERROR_CODES,
+  DOC_FAQS,
   DOC_NETWORK_TOOLS,
   DOC_VENDOR_GUIDES,
   type DocVendorGuide,
@@ -341,6 +342,7 @@ export function DocsPage({
               { id: 'clients', zh: '02 · 客户端下载', en: '02 · Clients' },
               { id: 'reference', zh: '03 · 接口参考', en: '03 · API Reference' },
               { id: 'errors', zh: '04 · 错误码排查', en: '04 · Error Codes' },
+              { id: 'faq', zh: '05 · 常见问答', en: '05 · FAQ' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -930,6 +932,40 @@ export function DocsPage({
                   ))}
                 </tbody>
               </table>
+            </div>
+          </section>
+
+          {/* 05 FAQ */}
+          <section id='doc-faq' className='ef-panel scroll-mt-20 space-y-4 p-6'>
+            <div className='border-b border-[var(--ef-rule)] pb-3'>
+              <div className='ef-eyebrow'>{'// 05 · FREQUENTLY_ASKED_QUESTIONS'}</div>
+              <h2 className='mt-0.5 text-lg font-extrabold'>
+                {pick(lang, '新手常见问答（FAQ）', 'Frequently Asked Questions')}
+              </h2>
+            </div>
+
+            <div className='space-y-2'>
+              {DOC_FAQS.map((item) => (
+                <details
+                  key={item.id}
+                  className='group border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'
+                >
+                  <summary className='flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[var(--ef-ink)] hover:text-[var(--ef-signal)] [&::-webkit-details-marker]:hidden'>
+                    <span className='flex min-w-0 flex-wrap items-center gap-2'>
+                      <span className='ef-mono shrink-0 bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-ink-2)]'>
+                        {pick(lang, item.categoryZh, item.categoryEn)}
+                      </span>
+                      <span>{pick(lang, item.qZh, item.qEn)}</span>
+                    </span>
+                    <span className='ef-mono shrink-0 text-[11px] opacity-60 group-open:rotate-45 transition-transform'>
+                      {'+'}
+                    </span>
+                  </summary>
+                  <div className='border-t border-[var(--ef-rule)] px-4 py-3 text-xs leading-relaxed text-[var(--ef-ink-2)]'>
+                    {pick(lang, item.aZh, item.aEn)}
+                  </div>
+                </details>
+              ))}
             </div>
           </section>
         </div>

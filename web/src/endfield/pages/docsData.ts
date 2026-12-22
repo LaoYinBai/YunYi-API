@@ -389,6 +389,127 @@ export const DOC_NETWORK_TOOLS: DocNetworkTool[] = [
   },
 ]
 
+export interface DocFaqItem {
+  id: string
+  categoryZh: string
+  categoryEn: string
+  qZh: string
+  qEn: string
+  aZh: string
+  aEn: string
+}
+
+export const DOC_FAQS: DocFaqItem[] = [
+  {
+    id: 'cc-switch-purpose',
+    categoryZh: '入门',
+    categoryEn: 'Start',
+    qZh: '导入 CC Switch 有什么用？',
+    qEn: 'What does importing to CC Switch do?',
+    aZh: '本站提供的是接口地址（Base URL）和 API Key，不是独立聊天软件。CC Switch 负责把这俩配置一键写进 DeepSeek Harness (dsh)、Claude Desktop、Codex 等客户端里，省得你手动修改配置文件。',
+    aEn: 'This site provides an API Base URL and API Key, not a standalone chat app. CC Switch writes them into clients like dsh, Claude Desktop, or Codex in one click so you do not have to edit config files manually.',
+  },
+  {
+    id: 'first-hello',
+    categoryZh: '入门',
+    categoryEn: 'Start',
+    qZh: '不想装软件，最快怎么问出第一句「你好」？',
+    qEn: 'How can I send my first message without installing anything?',
+    aZh: '直接点击顶部导航「04 // 调试」，选一个分组和模型就能直接发消息——零安装、国内直连免代理，10 秒即可测通。',
+    aEn: 'Open 04 // Playground in the top bar, pick a model, and send a message directly—no installation or proxy needed.',
+  },
+  {
+    id: 'budget-choice',
+    categoryZh: '入门',
+    categoryEn: 'Start',
+    qZh: '日常聊天 / 写作业选哪个客户端和分组最省钱？',
+    qEn: 'Which client and group are best for daily chat on a budget?',
+    aZh: '优先推荐 DeepSeek Harness (dsh) 桌面版搭配 DeepSeek ×0.3 分组（国内直连免代理），或选择 GPT Plus ×0.2；重度写代码或预算充足再考虑 ccmax / 旗舰Claude。',
+    aEn: 'Start with DeepSeek Harness (dsh) desktop + DeepSeek ×0.3 (direct in China) or GPT Plus ×0.2. Use ccmax or flagship Claude only when you need heavy coding or have budget.',
+  },
+  {
+    id: 'no-proxy',
+    categoryZh: '网络',
+    categoryEn: 'Network',
+    qZh: '电脑没开代理，能用云驿吗？',
+    qEn: 'Can I use YunYi without a proxy?',
+    aZh: '能！「下载海外客户端需要代理」不等于「调用本站 API 需要代理」。本站接口本身在国内直连可用；没有代理时，可以直接用站内调试台或官网直连的 DeepSeek Harness (dsh) 桌面版。',
+    aEn: 'Yes. Downloading overseas installers may require a proxy, but calling this API gateway works directly from mainland China without a proxy.',
+  },
+  {
+    id: 'cc-switch-no-response',
+    categoryZh: '网络',
+    categoryEn: 'Network',
+    qZh: '点了「一键导入 CC Switch」没反应怎么办？',
+    qEn: 'Nothing happens when I click Import to CC Switch?',
+    aZh: '请先确认电脑已经安装并启动了 CC Switch；浏览器弹窗询问「是否允许打开 CC Switch」时点允许。导入完成后记得在 CC Switch 里点击启用，再打开对应客户端。',
+    aEn: 'Make sure CC Switch is installed and running, allow the browser deep-link prompt, then enable the imported profile inside CC Switch before opening your client.',
+  },
+  {
+    id: 'avoid-malware',
+    categoryZh: '网络',
+    categoryEn: 'Network',
+    qZh: '怎么避免下到盗版或带毒安装包？',
+    qEn: 'How do I avoid counterfeit or malicious installers?',
+    aZh: '请仅通过本站「02 · 客户端下载」列出的官网地址或官方 GitHub Releases 下载，尤其是 DeepSeek Harness 曾出现仿冒安装包夹带「银狐」病毒的情况。',
+    aEn: 'Only download from the official websites or GitHub Releases linked in section 02. Counterfeit installers (such as fake DeepSeek Harness downloads carrying Silver Fox malware) exist on search engines.',
+  },
+  {
+    id: 'consent-403',
+    categoryZh: '密钥',
+    categoryEn: 'Keys',
+    qZh: '为什么签发密钥点不动 / 报 403 / 提示 legal_consent_required？',
+    qEn: 'Why does creating a key fail with 403 legal_consent_required?',
+    aZh: '说明你的账号尚未确认最新版的《用户服务协议》与《隐私政策》。刷新页面后在弹出的协议确认框里勾选同意，即可恢复密钥管理与 API 调用。',
+    aEn: 'Your account has not confirmed the latest Terms of Service and Privacy Policy yet. Refresh the page and confirm the modal to unlock key management and API calls.',
+  },
+  {
+    id: 'group-404',
+    categoryZh: '密钥',
+    categoryEn: 'Keys',
+    qZh: '为什么调某些模型会报 404 或无权限？',
+    qEn: 'Why do I get 404 or permission denied for a model?',
+    aZh: '一把 Key 绑定一个分组，不能跨分组混调（例如 GPT Plus 的 Key 不能调 claude-*）。请去「密钥」页新建或切换对应分组，并注意模型名区分大小写（如 MiniMax-M4）。',
+    aEn: 'Each key is bound to one group and cannot call models from another group. Also verify exact model ID casing (for example, MiniMax-M4).',
+  },
+  {
+    id: 'currency-billing',
+    categoryZh: '计费',
+    categoryEn: 'Billing',
+    qZh: '余额显示的 $ 是美元吗？为什么有时扣得比预期快？',
+    qEn: 'Is $ in my balance real USD, and why does usage spike sometimes?',
+    aZh: '不是外币资产：外模按 ¥1 = $1 站内单位计价，国模按 ¥1 = ¥1 人民币计价。使用 Agent、自动重试、长上下文或思考 Token 都会累计计费，可在「05 // 日志」查看每笔明细。',
+    aEn: 'No—site credits are internal units (¥1 = $1 for global models, ¥1 = ¥1 for CN models). Agents, retries, long contexts, and reasoning tokens accumulate charges; inspect details in 05 // Logs.',
+  },
+  {
+    id: 'topup-refund',
+    categoryZh: '计费',
+    categoryEn: 'Billing',
+    qZh: '怎么充值？用不完的付费余额能退吗？',
+    qEn: 'How do I top up, and can unused paid balance be refunded?',
+    aZh: '目前通过兑换码充值（在钱包页输入兑换，或联系站长微信）。未消费的付费余额可凭订单凭证提交工单或发送邮件至 yunyi@silvite.cn 申请人工核查退款（赠送额度不折现）。',
+    aEn: 'Top up via redemption codes in Wallet (or contact the admin on WeChat). Unused paid balance may be requested for manual refund via ticket or yunyi@silvite.cn (bonus credits are non-refundable).',
+  },
+  {
+    id: 'privacy-logs',
+    categoryZh: '隐私',
+    categoryEn: 'Privacy',
+    qZh: '本站会保存我的聊天正文吗？',
+    qEn: 'Does this site store my chat prompts or responses?',
+    aZh: '本站主库 logs 表仅记录调用元数据、Token 用量和耗时，不默认保存正常请求的提示词与响应正文；推理请求仍会传输至对应上游服务商。详情请阅读页脚《隐私政策》。',
+    aEn: 'The primary logs table stores metadata, token counts, and latency—not normal prompt/response bodies by default. Requests are still transmitted to upstream providers for inference; see the Privacy Policy.',
+  },
+  {
+    id: 'reset-and-ban',
+    categoryZh: '账号',
+    categoryEn: 'Account',
+    qZh: '忘记密码或提示账号被封禁怎么办？',
+    qEn: 'What if I forgot my password or my account is banned?',
+    aZh: '登录页点击「忘记密码？」接收邮件重置链接即可直接设置新密码；如因安全拒绝风控被封禁或有异议，请按弹窗二维码联系站长微信或发邮件至 yunyi@silvite.cn 申诉。',
+    aEn: 'Use Forgot Password on the sign-in page to receive an email reset link and set a new password. If disabled by safety guard, appeal via the admin WeChat QR or yunyi@silvite.cn.',
+  },
+]
+
 export interface DocErrorCode {
   code: string
   zh: string
