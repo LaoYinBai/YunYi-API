@@ -4,7 +4,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchPricing, type SystemStatus } from '../api'
 import { pick, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
-import { DOC_CLIENT_DOWNLOADS, DOC_ERROR_CODES, DOC_VENDOR_GUIDES, type DocVendorGuide } from './docsData'
+import {
+  DOC_CLIENT_DOWNLOADS,
+  DOC_ERROR_CODES,
+  DOC_NETWORK_TOOLS,
+  DOC_PROXY_REFERENCE,
+  DOC_VENDOR_GUIDES,
+  type DocVendorGuide,
+} from './docsData'
 
 interface PricingItem {
   model_name: string
@@ -628,6 +635,108 @@ export function DocsPage({
                 'Note: All links point to third-party official sites or repositories. Verify domains before downloading. Other CC Switch-supported clients can also be imported from the Keys page.'
               )}
             </p>
+
+            {/* Optional Network Tools & Disclaimer */}
+            <div className='space-y-3 border-t border-[var(--ef-rule)] pt-4'>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='ef-eyebrow text-[11px]'>
+                  {pick(
+                    lang,
+                    '// NETWORK_TOOLS · 下载海外客户端辅助工具（调用本站 API 本身无需代理）',
+                    '// NETWORK_TOOLS · Optional tools for overseas downloads (site API works direct)'
+                  )}
+                </div>
+              </div>
+
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                {DOC_NETWORK_TOOLS.map((tool) => (
+                  <div
+                    key={tool.id}
+                    className='flex flex-col justify-between gap-2.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-3.5'
+                  >
+                    <div className='space-y-1'>
+                      <div className='flex flex-wrap items-center justify-between gap-2'>
+                        <span className='text-sm font-bold'>{tool.name}</span>
+                        <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
+                          {tool.platformTag}
+                        </span>
+                      </div>
+                      <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
+                        {pick(lang, tool.descZh, tool.descEn)}
+                      </p>
+                    </div>
+                    <div className='flex justify-end'>
+                      <a
+                        href={tool.url}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='ef-mono inline-flex items-center gap-1 text-[11px] font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                      >
+                        <span>{pick(lang, tool.labelZh, tool.labelEn)}</span>
+                        <ExternalLink className='size-3' />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className='flex flex-wrap items-center justify-between gap-3 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3.5 py-2.5 text-xs'>
+                <div className='min-w-0 flex-1 space-y-0.5'>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <span className='font-bold'>{DOC_PROXY_REFERENCE.name}</span>
+                    <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
+                      {pick(lang, DOC_PROXY_REFERENCE.tagZh, DOC_PROXY_REFERENCE.tagEn)}
+                    </span>
+                  </div>
+                  <p className='text-[11px] text-[var(--ef-ink-2)]'>
+                    {pick(lang, DOC_PROXY_REFERENCE.descZh, DOC_PROXY_REFERENCE.descEn)}
+                  </p>
+                </div>
+                <a
+                  href={DOC_PROXY_REFERENCE.url}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='ef-mono inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                >
+                  <span>{DOC_PROXY_REFERENCE.url}</span>
+                  <ExternalLink className='size-3' />
+                </a>
+              </div>
+
+              <div className='space-y-1 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3 text-[11px] leading-relaxed text-[var(--ef-ink-2)]'>
+                <div className='ef-mono font-bold text-[var(--ef-ink)]'>
+                  {pick(lang, '免责声明', 'DISCLAIMER')}
+                </div>
+                <p>
+                  {pick(
+                    lang,
+                    '1. 本板块所列开源工具及第三方链接仅作非盈利性信息参考，本站与上述任何项目或服务商均无隶属、合作、代理、分销、佣金或返利关系。',
+                    '1. All open-source tools and third-party links above are provided strictly for non-commercial informational reference. This site has no affiliation, partnership, agency, referral, or revenue-sharing relationship with them.'
+                  )}
+                </p>
+                <p>
+                  {pick(
+                    lang,
+                    '2. 本站仅提供 AI 模型 API 中转服务，不开发、不托管、不出售、不维护任何代理客户端或网络节点；调用本站 API 本身在国内网络环境下可直接访问。',
+                    '2. This site only provides AI API relay services and does not develop, host, sell, or maintain any proxy client or node service. Direct access to this API gateway does not require a proxy.'
+                  )}
+                </p>
+                <p>
+                  {pick(
+                    lang,
+                    '3. 第三方工具与服务的可用性、安全性、稳定性、隐私策略、资费及后续变更均由对应提供方自行负责，与本站无关；如因使用第三方服务产生任何损失或风险，本站不承担任何直接或连带责任。',
+                    '3. Availability, security, stability, privacy policies, pricing, and changes of third-party tools or services are solely the responsibility of their providers. This site assumes no liability for any resulting loss or risk.'
+                  )}
+                </p>
+                <p>
+                  {pick(
+                    lang,
+                    '4. 请自行核对域名与安装包来源谨防仿冒或恶意程序，并严格遵守所在国家或地区的相关法律法规；若上述任一链接失效或涉及风险，请及时通过工单通知本站移除。',
+                    '4. Always verify domains and installer sources to avoid counterfeit software, and comply with all applicable local laws and regulations. Report broken or unsafe links via ticket for removal.'
+                  )}
+                </p>
+              </div>
+            </div>
           </section>
 
           {/* 03 API Reference */}

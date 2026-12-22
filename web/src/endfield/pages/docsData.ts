@@ -355,6 +355,49 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
   },
 ]
 
+export interface DocNetworkTool {
+  id: string
+  name: string
+  platformTag: string
+  descZh: string
+  descEn: string
+  url: string
+  labelZh: string
+  labelEn: string
+}
+
+export const DOC_NETWORK_TOOLS: DocNetworkTool[] = [
+  {
+    id: 'clash-verge-rev',
+    name: 'Clash Verge Rev',
+    platformTag: 'Windows / macOS / Linux',
+    descZh: '开源跨平台桌面代理客户端（Tauri），下载海外客户端时可用。',
+    descEn: 'Open-source cross-platform proxy client (Tauri) for downloading overseas apps.',
+    url: 'https://github.com/clash-verge-rev/clash-verge-rev/releases',
+    labelZh: 'GitHub Releases',
+    labelEn: 'GitHub Releases',
+  },
+  {
+    id: 'flclash',
+    name: 'FlClash',
+    platformTag: 'Android / Windows / macOS / Linux',
+    descZh: '开源多平台代理客户端（基于 Clash.Meta / Mihomo）。',
+    descEn: 'Open-source multi-platform proxy client based on Clash.Meta / Mihomo.',
+    url: 'https://github.com/chen08209/FlClash/releases',
+    labelZh: 'GitHub Releases',
+    labelEn: 'GitHub Releases',
+  },
+]
+
+export const DOC_PROXY_REFERENCE = {
+  name: '赔钱机场',
+  url: 'https://dash.pqjc.site',
+  tagZh: '第三方 · 非盈利性参考',
+  tagEn: 'Third-party · Non-commercial reference',
+  descZh: '站长个人顺手收录的第三方低价节点站，供无代理用户下载海外客户端时自行参考。',
+  descEn: 'Third-party node provider listed purely as a personal non-commercial reference for downloading overseas installers.',
+}
+
 export interface DocErrorCode {
   code: string
   zh: string
