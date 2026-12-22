@@ -64,7 +64,7 @@ func SetRelayRouter(router *gin.Engine) {
 	playgroundRouter := router.Group("/pg")
 	playgroundRouter.Use(middleware.RouteTag("relay"))
 	playgroundRouter.Use(middleware.SystemPerformanceCheck())
-	playgroundRouter.Use(middleware.UserAuth(), middleware.RequireLegalConsent(true), middleware.Distribute())
+	playgroundRouter.Use(middleware.UserAuth(), middleware.RequireLegalConsent(true), middleware.UserConcurrencyLimit(), middleware.Distribute())
 	{
 		playgroundRouter.POST("/chat/completions", controller.Playground)
 	}
@@ -73,6 +73,7 @@ func SetRelayRouter(router *gin.Engine) {
 	relayV1Router.Use(middleware.SystemPerformanceCheck())
 	relayV1Router.Use(middleware.TokenAuth())
 	relayV1Router.Use(middleware.RequireLegalConsent(true))
+	relayV1Router.Use(middleware.UserConcurrencyLimit())
 	relayV1Router.Use(middleware.SafetyGuard())
 	{
 		// Responses WebSocket route. Channel selection happens after the first
