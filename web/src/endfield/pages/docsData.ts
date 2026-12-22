@@ -464,6 +464,15 @@ export const DOC_FAQS: DocFaqItem[] = [
     aEn: 'Your account has not confirmed the latest Terms of Service and Privacy Policy yet. Refresh the page and confirm the modal to unlock key management and API calls.',
   },
   {
+    id: 'invalid-token-401',
+    categoryZh: '密钥',
+    categoryEn: 'Keys',
+    qZh: '客户端报 401 Unauthorized: Invalid token 怎么办？',
+    qEn: 'Why does my client get 401 Unauthorized: Invalid token?',
+    aZh: '常见原因是你在「密钥」页把当前正在用的 Key 误禁用、删除或替换掉了，导致客户端还拿着旧 Key 调用。去「密钥」页把对应 Key 重新启用（或新建后重新导入 CC Switch）即可恢复。',
+    aEn: 'Usually the key currently configured in your client was disabled, deleted, or replaced. Re-enable it in Keys (or create a new key and re-import it to CC Switch).',
+  },
+  {
     id: 'group-404',
     categoryZh: '密钥',
     categoryEn: 'Keys',
@@ -530,8 +539,8 @@ export const DOC_ERROR_CODES: DocErrorCode[] = [
     code: '401',
     zh: 'API Key 缺失、无效或已被禁用',
     en: 'Missing, invalid, or disabled API key',
-    fixZh: '确认请求头为 `Authorization: Bearer sk-...`（或 `/v1/messages` 使用 `x-api-key`）。',
-    fixEn: 'Check `Authorization: Bearer sk-...` (or `x-api-key` for `/v1/messages`).',
+    fixZh: '确认请求头为 `Authorization: Bearer sk-...`（或 `/v1/messages` 使用 `x-api-key`），并在「密钥」页检查该 Key 是否处于启用状态（未被误禁用或删除）。',
+    fixEn: 'Check `Authorization: Bearer sk-...` (or `x-api-key` for `/v1/messages`), and confirm the key is enabled (not disabled or deleted) in Keys.',
   },
   {
     code: '403',
