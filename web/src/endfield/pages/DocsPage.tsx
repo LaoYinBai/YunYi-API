@@ -502,7 +502,13 @@ export function DocsPage({
                     rel='noopener noreferrer'
                     className='ef-btn-signal ef-cut-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold'
                   >
-                    <span>GitHub Releases</span>
+                    <span>
+                      {pick(
+                        lang,
+                        featuredClient.urlLabelZh || '官网',
+                        featuredClient.urlLabelEn || 'Website'
+                      )}
+                    </span>
                     <ExternalLink className='size-3' />
                   </a>
                   {featuredClient.secondaryUrl && (
@@ -530,13 +536,22 @@ export function DocsPage({
               {regularClients.map((client) => (
                 <div
                   key={client.id}
-                  className='flex flex-col justify-between gap-3 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-3.5'
+                  className={`flex flex-col justify-between gap-3 border p-3.5 ${
+                    client.warningZh
+                      ? 'border-[var(--ef-red)]/60 bg-[var(--ef-red)]/5 sm:col-span-2'
+                      : 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'
+                  }`}
                 >
                   <div className='space-y-1.5'>
                     <div className='flex flex-wrap items-center justify-between gap-2'>
                       <span className='inline-flex items-center gap-2 text-sm font-bold'>
                         <ProviderIcon hints={[client.iconHint, client.name]} size={15} />
                         <span>{client.name}</span>
+                        {client.warningZh && (
+                          <span className='ef-mono bg-[var(--ef-red)] px-1.5 py-0.5 text-[10px] font-extrabold text-white uppercase'>
+                            {pick(lang, '防仿冒提醒', 'SECURITY WARNING')}
+                          </span>
+                        )}
                       </span>
                       <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
                         {client.protocolTag}
@@ -545,17 +560,33 @@ export function DocsPage({
                     <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
                       {pick(lang, client.descZh, client.descEn)}
                     </p>
+                    {client.warningZh && (
+                      <p className='text-[11px] leading-relaxed font-semibold text-[var(--ef-red)]'>
+                        {pick(lang, client.warningZh, client.warningEn || client.warningZh)}
+                      </p>
+                    )}
                   </div>
-                  <div className='flex justify-end'>
+                  <div className='flex flex-wrap items-center justify-end gap-3'>
                     <a
                       href={client.url}
                       target='_blank'
                       rel='noopener noreferrer'
                       className='ef-mono inline-flex items-center gap-1 text-[11px] font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
                     >
-                      <span>{pick(lang, '官方入口', 'Official Site')}</span>
+                      <span>{pick(lang, client.urlLabelZh || '官网', client.urlLabelEn || 'Official Site')}</span>
                       <ExternalLink className='size-3' />
                     </a>
+                    {client.secondaryUrl && (
+                      <a
+                        href={client.secondaryUrl}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='ef-mono inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ef-ink-2)] underline underline-offset-4 hover:text-[var(--ef-ink)]'
+                      >
+                        <span>{pick(lang, client.secondaryLabelZh || 'GitHub', client.secondaryLabelEn || 'GitHub')}</span>
+                        <ExternalLink className='size-3' />
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}

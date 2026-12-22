@@ -235,9 +235,13 @@ export interface DocClientDownload {
   descZh: string
   descEn: string
   url: string
+  urlLabelZh?: string
+  urlLabelEn?: string
   secondaryUrl?: string
   secondaryLabelZh?: string
   secondaryLabelEn?: string
+  warningZh?: string
+  warningEn?: string
   featured?: boolean
 }
 
@@ -249,10 +253,12 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: '全协议管理',
     descZh: '跨平台桌面配置助手：统一管理多家 API、MCP 与提示词。在本站「密钥」页点击「CC Switch」即可一键导入，免手改配置。',
     descEn: 'Cross-platform desktop manager for providers, MCP servers, and prompts. Use one-click import on any key row in Keys.',
-    url: 'https://github.com/farion1231/cc-switch/releases',
-    secondaryUrl: 'https://www.ccswitch.io',
-    secondaryLabelZh: '官网',
-    secondaryLabelEn: 'Website',
+    url: 'https://www.ccswitch.io',
+    urlLabelZh: '官网',
+    urlLabelEn: 'Website',
+    secondaryUrl: 'https://github.com/farion1231/cc-switch/releases',
+    secondaryLabelZh: 'GitHub Releases',
+    secondaryLabelEn: 'GitHub Releases',
     featured: true,
   },
   {
@@ -263,6 +269,8 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     descZh: 'Anthropic 官方桌面客户端，通过 CC Switch 接入本站 ccmax / 旗舰Claude。',
     descEn: 'Official Anthropic desktop app; connect to ccmax / flagship Claude via CC Switch.',
     url: 'https://claude.ai/download',
+    urlLabelZh: '官网下载',
+    urlLabelEn: 'Official Site',
   },
   {
     id: 'claude-code',
@@ -271,7 +279,12 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: 'Anthropic /v1/messages',
     descZh: 'Anthropic 官方终端编程 Agent，推荐配合 ccmax 分组走原生协议。',
     descEn: 'Official Anthropic terminal coding agent; recommended with ccmax native routing.',
-    url: 'https://github.com/anthropics/claude-code',
+    url: 'https://code.claude.com/docs/en/overview',
+    urlLabelZh: '官网文档',
+    urlLabelEn: 'Docs',
+    secondaryUrl: 'https://github.com/anthropics/claude-code',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
   },
   {
     id: 'codex',
@@ -280,7 +293,12 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: 'OpenAI /v1/responses',
     descZh: 'OpenAI 官方终端编程 Agent，接入本站 GPT Plus / GPT Pro / GPT企业分组。',
     descEn: 'Official OpenAI terminal coding agent for GPT Plus / Pro / Enterprise pools.',
-    url: 'https://github.com/openai/codex',
+    url: 'https://openai.com/codex',
+    urlLabelZh: '官网',
+    urlLabelEn: 'Official Site',
+    secondaryUrl: 'https://github.com/openai/codex',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
   },
   {
     id: 'gemini-cli',
@@ -289,7 +307,28 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: 'Gemini 原生',
     descZh: 'Google 官方终端 AI 助手，支持 CC Switch 一键切换端点。',
     descEn: 'Official Google terminal assistant with CC Switch endpoint switching.',
-    url: 'https://github.com/google-gemini/gemini-cli',
+    url: 'https://geminicli.com',
+    urlLabelZh: '官网',
+    urlLabelEn: 'Official Site',
+    secondaryUrl: 'https://github.com/google-gemini/gemini-cli',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
+  },
+  {
+    id: 'deepseek-harness',
+    name: 'DeepSeek Harness (dsh)',
+    iconHint: 'deepseek-v4-pro',
+    protocolTag: 'OpenAI /v1',
+    descZh: 'DeepSeek 官方开源 Agent 框架，推荐使用 npx @deepseek-ai/dsh web 启动。',
+    descEn: 'Official open-source DeepSeek agent harness; launch via npx @deepseek-ai/dsh web.',
+    url: 'https://deepseek-harness.github.io/deepseek-harness/',
+    urlLabelZh: '官方文档',
+    urlLabelEn: 'Docs',
+    secondaryUrl: 'https://github.com/deepseek-ai/deepseek-harness',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
+    warningZh: '安全警示：网络上曾出现仿冒安装包夹带「银狐」病毒，切勿从搜索引擎第三方站下载，仅认准上方官方地址或 npm 官方包。',
+    warningEn: 'Security warning: Counterfeit installers carrying Silver Fox malware have circulated online. Use only the official links above or the official npm package.',
   },
   {
     id: 'opencode',
@@ -298,7 +337,12 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: 'OpenAI /v1',
     descZh: '开源终端编程 Agent（原 sst/opencode），生态活跃、兼容多模型。',
     descEn: 'Open-source terminal coding agent (formerly sst/opencode).',
-    url: 'https://github.com/anomalyco/opencode',
+    url: 'https://opencode.ai',
+    urlLabelZh: '官网',
+    urlLabelEn: 'Official Site',
+    secondaryUrl: 'https://github.com/anomalyco/opencode',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
   },
   {
     id: 'grok-build',
@@ -307,7 +351,12 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: 'OpenAI /v1/responses',
     descZh: 'xAI 官方 Rust 全屏 TUI 终端编程 Agent。',
     descEn: 'Official xAI fullscreen TUI coding agent built in Rust.',
-    url: 'https://github.com/xai-org/grok-build',
+    url: 'https://docs.x.ai/build/overview',
+    urlLabelZh: '官方文档',
+    urlLabelEn: 'Docs',
+    secondaryUrl: 'https://github.com/xai-org/grok-build',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
   },
   {
     id: 'copilot-cli',
@@ -317,6 +366,8 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     descZh: 'GitHub 官方终端编程助手，支持通过 CC Switch 配置自定义端点。',
     descEn: 'Official GitHub terminal assistant configurable via CC Switch.',
     url: 'https://docs.github.com/en/copilot/how-tos/copilot-cli',
+    urlLabelZh: '官方文档',
+    urlLabelEn: 'Docs',
   },
   {
     id: 'antigravity-cli',
@@ -326,6 +377,8 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     descZh: 'Google Antigravity 官方命令行工具。',
     descEn: 'Official Google Antigravity command-line interface.',
     url: 'https://antigravity.google',
+    urlLabelZh: '官网',
+    urlLabelEn: 'Official Site',
   },
   {
     id: 'openclaw',
@@ -334,7 +387,12 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: 'OpenAI /v1',
     descZh: '开源 AI Agent 框架与自动化工具。',
     descEn: 'Open-source AI agent framework and automation tool.',
-    url: 'https://github.com/openclaw/openclaw',
+    url: 'https://openclaw.ai',
+    urlLabelZh: '官网',
+    urlLabelEn: 'Official Site',
+    secondaryUrl: 'https://github.com/openclaw/openclaw',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
   },
   {
     id: 'hermes-agent',
@@ -344,6 +402,8 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     descZh: 'Nous Research 开源 Agent，兼容 OpenAI 对话协议。',
     descEn: 'Open-source agent from Nous Research with OpenAI-compatible API.',
     url: 'https://github.com/NousResearch/hermes-agent',
+    urlLabelZh: 'GitHub',
+    urlLabelEn: 'GitHub',
   },
   {
     id: 'pi',
@@ -352,7 +412,12 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     protocolTag: 'OpenAI /v1',
     descZh: '轻量、可扩展的终端编程 Agent CLI 工具链。',
     descEn: 'Minimal, extensible terminal coding agent toolkit.',
-    url: 'https://github.com/earendil-works/pi',
+    url: 'https://pi.dev',
+    urlLabelZh: '官网',
+    urlLabelEn: 'Official Site',
+    secondaryUrl: 'https://github.com/earendil-works/pi',
+    secondaryLabelZh: 'GitHub',
+    secondaryLabelEn: 'GitHub',
   },
 ]
 
