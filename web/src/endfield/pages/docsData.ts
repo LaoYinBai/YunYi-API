@@ -271,7 +271,7 @@ export const DOC_CLIENT_DOWNLOADS: DocClientDownload[] = [
     url: 'https://claude.ai/download',
     urlLabelZh: '官网下载',
     urlLabelEn: 'Official Download',
-    secondaryUrl: 'https://github.com/good9527/Claude-Desktop-Chinese',
+    secondaryUrl: 'https://github.com/javaht/claude-desktop-zh-cn',
     secondaryLabelZh: '汉化仓库',
     secondaryLabelEn: 'Chinese Patch',
   },
