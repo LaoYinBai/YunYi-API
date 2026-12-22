@@ -1,10 +1,12 @@
-import { ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { pick, type Lang } from '../i18n'
+import { ProviderIcon } from '../ProviderIcon'
 import {
   fetchQualityReport,
   formatRate,
+  isModelExpired,
   isSnapshotExpired,
   REPORT_POLL_MS,
   statusLabel,
@@ -52,6 +54,21 @@ function historyBarClass(overall: ReportOverall): string {
   }
 }
 
+function statusIconClass(overall: ReportOverall): string {
+  switch (overall) {
+    case 'HEALTHY':
+      return 'text-[var(--ef-green)]'
+    case 'SUSPECTED':
+      return 'text-[var(--ef-orange)]'
+    case 'DEGRADED':
+    case 'IDENTITY_MISMATCH':
+    case 'UNAVAILABLE':
+      return 'text-[var(--ef-red)]'
+    default:
+      return 'text-[var(--ef-ink-3)]'
+  }
+}
+
 function itemStatusText(item: ReportItem, lang: Lang): string {
   if (item.status === 'ok') return pick(lang, '正常', 'OK')
   if (item.status === 'bad') return pick(lang, '异常', 'Issue')
@@ -65,13 +82,28 @@ function itemStatusClass(status: ReportItem['status']): string {
 }
 
 function ModelCard({ model, lang, expired }: { model: ReportModel; lang: Lang; expired: boolean }) {
-  const overall: ReportOverall = expired ? 'UNKNOWN' : model.overall
-  const identity = model.items.dubias_identity
+  const isExpired = expired || isModelExpired(model)
+  const overall: ReportOverall = isExpired ? 'UNKNOWN' : model.overall
+  const identityStatus: ReportItem['status'] = isExpired ? 'unknown' : model.items.dubias_identity.status
+  const identityLabel =
+    identityStatus === 'ok'
+      ? pick(lang, '一致', 'Match')
+      : identityStatus === 'bad'
+        ? pick(lang, '不符', 'Mismatch')
+        : pick(lang, '未知', 'Unknown')
+  const identityColor =
+    identityStatus === 'ok'
+      ? 'text-[var(--ef-green)]'
+      : identityStatus === 'bad'
+        ? 'text-[var(--ef-red)]'
+        : ''
+  const toDisplayItem = (item: ReportItem): ReportItem =>
+    isExpired ? { status: 'unknown', detail: '' } : item
   return (
     <div className='ef-panel ef-corner-box relative flex flex-col gap-4 overflow-hidden p-5'>
       <div className='flex items-start justify-between gap-3'>
         <div className='flex min-w-0 items-center gap-2.5'>
-          <ShieldCheck className='size-5 shrink-0 text-[var(--ef-green)]' />
+          <ShieldCheck className={`size-5 shrink-0 ${statusIconClass(overall)}`} />
           <h3 className='ef-mono truncate text-base font-extrabold'>{model.model}</h3>
         </div>
         <span
@@ -92,19 +124,19 @@ function ModelCard({ model, lang, expired }: { model: ReportModel; lang: Lang; e
         <div>
           <div className='ef-eyebrow text-[10px]'>{pick(lang, '30日可用率', '30D UPTIME')}</div>
           <div className='ef-mono mt-1 text-base font-extrabold'>
-            {formatRate(model.availability_30d, lang)}
+            {isExpired ? pick(lang, '未知', 'Unknown') : formatRate(model.availability_30d, lang)}
           </div>
         </div>
         <div>
           <div className='ef-eyebrow text-[10px]'>{pick(lang, '能力通过率', 'CAPABILITY')}</div>
           <div className='ef-mono mt-1 text-base font-extrabold'>
-            {formatRate(model.capability_30d, lang)}
+            {isExpired ? pick(lang, '未知', 'Unknown') : formatRate(model.capability_30d, lang)}
           </div>
         </div>
         <div>
           <div className='ef-eyebrow text-[10px]'>{pick(lang, '身份指纹', 'IDENTITY')}</div>
-          <div className='ef-mono mt-1 truncate text-base font-extrabold'>
-            {identity.status === 'ok' ? pick(lang, '一致', 'Match') : pick(lang, '未知', 'Unknown')}
+          <div className={`ef-mono mt-1 truncate text-base font-extrabold ${identityColor}`}>
+            {identityLabel}
           </div>
         </div>
       </div>
@@ -123,19 +155,21 @@ function ModelCard({ model, lang, expired }: { model: ReportModel; lang: Lang; e
             {pick(lang, '暂无检测记录', 'No detection records yet')}
           </p>
         ) : (
-          <div
-            className='flex h-2 gap-px overflow-hidden'
-            role='list'
-            aria-label={pick(lang, '过去 30 日检测记录', 'Last 30 days')}
-          >
-            {model.history.map((d) => (
-              <div
-                key={d.date}
-                role='listitem'
-                title={`${d.date} · ${statusLabel(d.overall, lang)}`}
-                className={`h-full flex-1 ${historyBarClass(d.overall)}`}
-              />
-            ))}
+          <div className='overflow-hidden bg-[var(--ef-chip)]/40 p-px'>
+            <div
+              className='flex h-2 gap-0.5'
+              role='list'
+              aria-label={pick(lang, '过去 30 日检测记录', 'Last 30 days')}
+            >
+              {model.history.map((d) => (
+                <div
+                  key={d.date}
+                  role='listitem'
+                  title={`${d.date} · ${statusLabel(isExpired ? 'UNKNOWN' : d.overall, lang)}`}
+                  className={`h-full w-2.5 max-w-[10px] shrink-0 ${historyBarClass(isExpired ? 'UNKNOWN' : d.overall)}`}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -143,10 +177,10 @@ function ModelCard({ model, lang, expired }: { model: ReportModel; lang: Lang; e
       <ul className='space-y-1.5 border-t border-[var(--ef-rule)] pt-3 text-xs'>
         {(
           [
-            [pick(lang, 'API 连通性', 'API connectivity'), model.items.api_connectivity],
-            [pick(lang, '知识时效检测', 'Knowledge timeliness'), model.items.knowledge_timeliness],
-            [pick(lang, '随机能力检测', 'Random capability'), model.items.capability_random],
-            [pick(lang, 'Dubias 身份指纹', 'Dubias identity'), model.items.dubias_identity],
+            [pick(lang, 'API 连通性', 'API connectivity'), toDisplayItem(model.items.api_connectivity)],
+            [pick(lang, '知识时效检测', 'Knowledge timeliness'), toDisplayItem(model.items.knowledge_timeliness)],
+            [pick(lang, '随机能力检测', 'Random capability'), toDisplayItem(model.items.capability_random)],
+            [pick(lang, 'Dubias 身份指纹', 'Dubias identity'), toDisplayItem(model.items.dubias_identity)],
           ] as Array<[string, ReportItem]>
         ).map(([label, item]) => (
           <li key={label} className='flex items-center gap-2'>
@@ -170,10 +204,17 @@ function ModelCard({ model, lang, expired }: { model: ReportModel; lang: Lang; e
   )
 }
 
-export function QualityReportPage({ lang }: { lang: Lang }) {
+export function QualityReportPage({
+  lang,
+  onNavigate,
+}: {
+  lang: Lang
+  onNavigate?: (path: string) => void
+}) {
   const [snap, setSnap] = useState<ReportSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedGroup, setSelectedGroup] = useState<string>('ALL')
 
   useEffect(() => {
     let alive = true
@@ -200,6 +241,12 @@ export function QualityReportPage({ lang }: { lang: Lang }) {
 
   const expired = isSnapshotExpired(snap)
   const models = snap?.models ?? []
+  const groups = useMemo(
+    () => Array.from(new Set(models.map((m) => m.group).filter(Boolean))),
+    [models]
+  )
+  const visibleModels =
+    selectedGroup === 'ALL' ? models : models.filter((m) => m.group === selectedGroup)
 
   let body: React.ReactNode
   if (loading) {
@@ -240,7 +287,7 @@ export function QualityReportPage({ lang }: { lang: Lang }) {
   } else {
     body = (
       <div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
-        {models.map((m) => (
+        {visibleModels.map((m) => (
           <ModelCard key={`${m.group}:${m.model}`} model={m} lang={lang} expired={expired} />
         ))}
       </div>
@@ -270,12 +317,56 @@ export function QualityReportPage({ lang }: { lang: Lang }) {
           )}
         </div>
         <div className='flex items-center gap-2'>
+          {onNavigate && (
+            <button
+              type='button'
+              onClick={() => onNavigate('/pricing')}
+              className='ef-btn-outline ef-cut-sm inline-flex h-10 items-center gap-1.5 px-3 text-xs'
+            >
+              <ArrowLeft className='size-3.5' />
+              <span>{pick(lang, '返回模型广场', 'Model Catalog')}</span>
+            </button>
+          )}
           <div className='ef-cut-sm border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-4 py-2'>
             <span className='ef-eyebrow mr-2'>GPT_MODELS</span>
-            <span className='ef-mono text-lg font-extrabold'>{models.length}</span>
+            <span className='ef-mono text-lg font-extrabold'>{visibleModels.length}</span>
           </div>
         </div>
       </div>
+
+      {groups.length > 1 && (
+        <div className='flex flex-wrap items-center gap-2'>
+          <button
+            type='button'
+            onClick={() => setSelectedGroup('ALL')}
+            className={`ef-mono border px-3 py-1.5 text-[11px] font-bold uppercase transition-colors ${
+              selectedGroup === 'ALL'
+                ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                : 'border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+            }`}
+          >
+            {pick(lang, '全部', 'ALL')}
+          </button>
+          {groups.map((grp) => {
+            const active = selectedGroup === grp
+            return (
+              <button
+                key={grp}
+                type='button'
+                onClick={() => setSelectedGroup(grp)}
+                className={`ef-mono inline-flex items-center gap-1.5 border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                  active
+                    ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                    : 'border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                }`}
+              >
+                <ProviderIcon name={grp} className='size-3.5 shrink-0' />
+                <span>{grp}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {expired && (
         <div className='border border-[var(--ef-orange)] bg-[var(--ef-orange)]/10 px-4 py-3 text-xs text-[var(--ef-ink)]'>

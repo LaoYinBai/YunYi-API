@@ -432,7 +432,9 @@ export function App() {
       ) : (
         <main key={effectivePath} className='ef-wipe-in relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6'>
           {effectivePath === '/pricing' && <PricingPage lang={lang} onNavigate={navigate} />}
-          {effectivePath === '/quality' && <QualityReportPage lang={lang} />}
+          {effectivePath === '/quality' && (
+            <QualityReportPage lang={lang} onNavigate={navigate} />
+          )}
           {effectivePath === '/docs' && (
             <DocsPage status={status} lang={lang} onNavigate={navigate} />
           )}

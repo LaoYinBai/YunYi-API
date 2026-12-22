@@ -104,6 +104,15 @@ export function isSnapshotExpired(
   return until !== null && nowMs > until
 }
 
+export function isModelExpired(
+  model: ReportModel | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (!model) return false
+  const until = parseSnapshotTime(model.valid_until)
+  return until !== null && nowMs > until
+}
+
 export async function fetchQualityReport(): Promise<ReportSnapshot> {
   const res = await fetch(REPORT_URL, { cache: 'no-store' })
   if (!res.ok) {
