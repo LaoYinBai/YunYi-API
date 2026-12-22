@@ -3,5 +3,6 @@
 export * from './api/admin'
 export * from './api/auth'
 export * from './api/format'
+export * from './api/legal'
 export * from './api/relay'
 export * from './api/types'

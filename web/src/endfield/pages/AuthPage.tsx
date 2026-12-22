@@ -44,6 +44,8 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
   const [confirmPassword, setConfirmPassword] = useState('')
   const [email, setEmail] = useState('')
   const [verificationCode, setVerificationCode] = useState('')
+  const [agreedTermsAndAge, setAgreedTermsAndAge] = useState(false)
+  const [agreedCrossBorder, setAgreedCrossBorder] = useState(false)
   const [isSendingCode, setIsSendingCode] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [affCode, setAffCode] = useState(() =>
@@ -484,6 +486,16 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
       }
 
       if (mode === 'register') {
+        if (!agreedTermsAndAge) {
+          setError(
+            pick(
+              lang,
+              '请先勾选确认年满 18 周岁，并已阅读同意《用户服务协议》《隐私政策》及《服务免责声明》',
+              'Please confirm you are 18+ and agree to the Terms, Privacy Policy, and Disclaimer'
+            )
+          )
+          return
+        }
         // No username is collected: the server derives it from the email
         // local part. Login after registration uses the email, which the
         // server accepts as a login identifier.
@@ -493,7 +505,13 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
           email.trim(),
           affCode.trim(),
           turnstileToken,
-          verificationCode.trim()
+          verificationCode.trim(),
+          {
+            terms_agreed: true,
+            privacy_agreed: true,
+            age_confirmed: true,
+            cross_border_agreed: agreedCrossBorder,
+          }
         )
         if (!res?.success) {
           setError(res?.message || pick(lang, '注册失败', 'Registration failed'))
@@ -848,6 +866,71 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
                     onChange={(e) => setAffCode(e.target.value)}
                     placeholder={pick(lang, '如有邀请码可填写', 'Optional referral code')}
                   />
+                </div>
+              )}
+
+              {!twoFAFlowToken && mode === 'register' && (
+                <div className='space-y-2.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-3 text-[11px] leading-relaxed text-[var(--ef-ink-2)]'>
+                  <label className='flex cursor-pointer items-start gap-2'>
+                    <input
+                      type='checkbox'
+                      checked={agreedTermsAndAge}
+                      onChange={(e) => setAgreedTermsAndAge(e.target.checked)}
+                      className='mt-0.5 size-3.5 shrink-0 accent-[var(--ef-signal)]'
+                    />
+                    <span>
+                      {pick(lang, '我已年满 18 周岁，并已阅读且同意 ', 'I confirm I am 18+ and agree to the ')}
+                      <a
+                        href='/terms'
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                      >
+                        {pick(lang, '《用户服务协议》', 'Terms')}
+                      </a>
+                      {'、'}
+                      <a
+                        href='/privacy'
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                      >
+                        {pick(lang, '《隐私政策》', 'Privacy Policy')}
+                      </a>
+                      {pick(lang, ' 与 ', ' and ')}
+                      <a
+                        href='/disclaimer'
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                      >
+                        {pick(lang, '《服务免责声明》', 'Disclaimer')}
+                      </a>
+                      {pick(
+                        lang,
+                        '（请重点关注免责、限责、计费及退款条款）。',
+                        ' (please note liability, billing, and refund clauses).'
+                      )}
+                    </span>
+                  </label>
+                  <label className='flex cursor-pointer items-start gap-2 border-t border-[var(--ef-rule)] pt-2'>
+                    <input
+                      type='checkbox'
+                      checked={agreedCrossBorder}
+                      onChange={(e) => setAgreedCrossBorder(e.target.checked)}
+                      className='mt-0.5 size-3.5 shrink-0 accent-[var(--ef-signal)]'
+                    />
+                    <span>
+                      <span className='ef-mono mr-1 border border-[var(--ef-orange)]/50 bg-[var(--ef-orange)]/10 px-1 py-0.5 text-[10px] font-bold text-[var(--ef-orange)]'>
+                        {pick(lang, '单独同意', 'SEPARATE')}
+                      </span>
+                      {pick(
+                        lang,
+                        '（可选，独立授权）我已知悉并同意：为完成模型推理，请求内容可能跨境传输至中国香港及境外上游服务商（详见《隐私政策》第六、七节）。',
+                        '(Optional separate consent) I consent to cross-border transfer of request payloads to Hong Kong and overseas upstream providers.'
+                      )}
+                    </span>
+                  </label>
                 </div>
               )}
 

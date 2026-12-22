@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -223,11 +224,37 @@ func Register(c *gin.Context) {
 		common.ApiErrorT(c, "Password registration has been disabled by administrator, please use third-party account verification")
 		return
 	}
-	var user model.User
-	err := common.DecodeJson(c.Request.Body, &user)
+	rawBody, err := io.ReadAll(c.Request.Body)
 	if err != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
+	}
+	var user model.User
+	if err := common.Unmarshal(rawBody, &user); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	var consentEnvelope struct {
+		LegalConsents *struct {
+			TermsAgreed       bool   `json:"terms_agreed"`
+			PrivacyAgreed     bool   `json:"privacy_agreed"`
+			AgeConfirmed      bool   `json:"age_confirmed"`
+			CrossBorderAgreed bool   `json:"cross_border_agreed"`
+			TermsVersion      string `json:"terms_version"`
+			PrivacyVersion    string `json:"privacy_version"`
+		} `json:"legal_consents"`
+	}
+	_ = common.Unmarshal(rawBody, &consentEnvelope)
+	if consentEnvelope.LegalConsents != nil {
+		lc := consentEnvelope.LegalConsents
+		if !lc.AgeConfirmed {
+			common.ApiErrorT(c, "You must confirm that you are at least 18 years old")
+			return
+		}
+		if !lc.TermsAgreed || !lc.PrivacyAgreed {
+			common.ApiErrorT(c, "Please read and agree to the Terms of Service and Privacy Policy")
+			return
+		}
 	}
 	user.Username = strings.TrimSpace(user.Username)
 	user.Email = model.NormalizeEmail(user.Email)
@@ -315,6 +342,51 @@ func Register(c *gin.Context) {
 	if err := model.DB.Where("username = ?", cleanUser.Username).First(&insertedUser).Error; err != nil {
 		common.ApiErrorT(c, "User registration failed or user ID retrieval failed")
 		return
+	}
+	if consentEnvelope.LegalConsents != nil {
+		lc := consentEnvelope.LegalConsents
+		now := common.GetTimestamp()
+		clientIP := c.ClientIP()
+		ua := c.Request.UserAgent()
+		if termsDoc, ok := common.GetLegalDocument(common.LegalDocTerms); ok {
+			_ = model.RecordLegalConsent(model.LegalConsent{
+				UserId:      insertedUser.Id,
+				DocKey:      common.LegalDocTerms,
+				DocVersion:  termsDoc.Version,
+				ContentHash: termsDoc.ContentHash,
+				Scene:       "register",
+				Agreed:      true,
+				Ip:          clientIP,
+				UserAgent:   ua,
+				CreatedAt:   now,
+			})
+		}
+		if privacyDoc, ok := common.GetLegalDocument(common.LegalDocPrivacy); ok {
+			_ = model.RecordLegalConsent(model.LegalConsent{
+				UserId:      insertedUser.Id,
+				DocKey:      common.LegalDocPrivacy,
+				DocVersion:  privacyDoc.Version,
+				ContentHash: privacyDoc.ContentHash,
+				Scene:       "register",
+				Agreed:      true,
+				Ip:          clientIP,
+				UserAgent:   ua,
+				CreatedAt:   now,
+			})
+			if lc.CrossBorderAgreed {
+				_ = model.RecordLegalConsent(model.LegalConsent{
+					UserId:      insertedUser.Id,
+					DocKey:      common.LegalDocCrossBorder,
+					DocVersion:  privacyDoc.Version,
+					ContentHash: privacyDoc.ContentHash,
+					Scene:       "separate_consent",
+					Agreed:      true,
+					Ip:          clientIP,
+					UserAgent:   ua,
+					CreatedAt:   now,
+				})
+			}
+		}
 	}
 	// 生成默认令牌
 	if constant.GenerateDefaultToken {

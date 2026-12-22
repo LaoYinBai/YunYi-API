@@ -156,13 +156,23 @@ export async function sendEmailVerificationCode(email: string, turnstile = '') {
   return res.data
 }
 
+export interface RegisterLegalConsents {
+  terms_agreed: boolean
+  privacy_agreed: boolean
+  age_confirmed: boolean
+  cross_border_agreed: boolean
+  terms_version?: string
+  privacy_version?: string
+}
+
 export async function registerUser(
   username: string,
   password: string,
   email = '',
   affCode = '',
   turnstile = '',
-  verificationCode = ''
+  verificationCode = '',
+  legalConsents?: RegisterLegalConsents
 ) {
   const url = turnstile
     ? `/api/user/register?turnstile=${encodeURIComponent(turnstile)}`
@@ -173,6 +183,7 @@ export async function registerUser(
     email,
     aff_code: affCode,
     verification_code: verificationCode || undefined,
+    legal_consents: legalConsents,
   })
   return res.data
 }

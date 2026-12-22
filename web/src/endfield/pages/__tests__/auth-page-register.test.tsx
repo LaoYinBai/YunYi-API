@@ -135,6 +135,15 @@ describe('AuthPage register form', () => {
       target: { value: 'password123' },
     })
     fireEvent.click(screen.getByRole('button', { name: '注册' }))
+    expect(await screen.findByText(/请先勾选确认年满 18 周岁/)).toBeTruthy()
+    expect(mockedRegisterUser).not.toHaveBeenCalled()
+
+    const checkboxes = screen.getAllByRole('checkbox')
+    expect(checkboxes).toHaveLength(2)
+    expect((checkboxes[0] as HTMLInputElement).checked).toBe(false)
+    expect((checkboxes[1] as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(checkboxes[0])
+    fireEvent.click(screen.getByRole('button', { name: '注册' }))
 
     expect(mockedRegisterUser).toHaveBeenCalledWith(
       '',
@@ -142,7 +151,13 @@ describe('AuthPage register form', () => {
       'a@qq.com',
       '',
       '',
-      '123456'
+      '123456',
+      {
+        terms_agreed: true,
+        privacy_agreed: true,
+        age_confirmed: true,
+        cross_border_agreed: false,
+      }
     )
     expect(await screen.findByText('注册成功，正在自动登录...')).toBeTruthy()
     expect(mockedLoginUser).toHaveBeenCalledWith('a@qq.com', 'password123', '')
