@@ -1,9 +1,9 @@
-import { CheckCircle2, Mail, Send, X } from 'lucide-react'
+import { CheckCircle2, Mail, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { submitTicket, type TicketCategory, type UserInfo } from './api'
 import brandLogo from './brand-logo.png'
+import { EndfieldModal } from './EndfieldModal'
 import { pick, type Lang } from './i18n'
 
 interface TicketModalProps {
@@ -80,37 +80,17 @@ export function TicketModal({ open, lang, user, contactEmail, onClose }: TicketM
     }
   }
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className='fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs'
+  return (
+    <EndfieldModal
+      open={open}
+      onClose={onClose}
+      size='lg'
+      layer='confirm'
+      closeOnBackdrop
+      leading={<img src={brandLogo} alt='' className='size-8 shrink-0 object-contain' />}
+      eyebrow={'// SUPPORT_TICKET'}
+      title={pick(lang, '发送工单', 'Submit Ticket')}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className='ef-cut-panel ef-panel ef-assemble max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[var(--ef-rule)] shadow-2xl'
-      >
-        <div className='h-1 w-full bg-[var(--ef-signal)]' />
-
-        {/* Header */}
-        <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-6 py-3.5'>
-          <div className='flex items-center gap-3'>
-            <img src={brandLogo} alt='' className='size-8 shrink-0 object-contain' />
-            <div>
-              <div className='ef-eyebrow'>{'// SUPPORT_TICKET'}</div>
-              <h2 className='mt-0.5 text-lg font-extrabold tracking-tight'>
-                {pick(lang, '发送工单', 'Submit Ticket')}
-              </h2>
-            </div>
-          </div>
-          <button
-            type='button'
-            aria-label='Close'
-            onClick={onClose}
-            className='flex size-8 items-center justify-center border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-          >
-            <X className='size-4' />
-          </button>
-        </div>
 
         {sent ? (
           <div className='flex flex-col items-center px-6 py-10 text-center'>
@@ -248,8 +228,6 @@ export function TicketModal({ open, lang, user, contactEmail, onClose }: TicketM
             </div>
           </form>
         )}
-      </div>
-    </div>,
-    document.body
+    </EndfieldModal>
   )
 }

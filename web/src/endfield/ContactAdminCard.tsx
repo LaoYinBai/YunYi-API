@@ -1,7 +1,7 @@
-import { Check, Copy, Mail, QrCode, ShieldAlert, X } from 'lucide-react'
+import { Check, Copy, Mail, QrCode, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 
+import { EndfieldModal } from './EndfieldModal'
 import { pick, type Lang } from './i18n'
 import wechatQr from './wechat-qr.jpg'
 
@@ -27,31 +27,22 @@ export function BannedAccountModal({
     window.setTimeout(() => setCopiedEmail(false), 1600)
   }
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className='fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs'
+  return (
+    <EndfieldModal
+      open={open}
+      onClose={onClose}
+      size='sm'
+      layer='alert'
+      accent='danger'
+      closeOnBackdrop
+      eyebrow={
+        <span className='inline-flex items-center gap-1.5'>
+          <ShieldAlert className='size-3.5' />
+          {'// ACCOUNT_BANNED'}
+        </span>
+      }
+      bodyClassName='flex flex-col items-center p-6 text-center'
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className='ef-cut-panel ef-panel ef-assemble w-full max-w-sm border border-[var(--ef-red)]/50 shadow-2xl'
-      >
-        <div className='h-1 w-full bg-[var(--ef-red)]' />
-        <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-5 py-3'>
-          <span className='ef-eyebrow inline-flex items-center gap-1.5 text-[var(--ef-red)]'>
-            <ShieldAlert className='size-3.5' />
-            {'// ACCOUNT_BANNED'}
-          </span>
-          <button
-            type='button'
-            aria-label='Close'
-            onClick={onClose}
-            className='flex size-7 items-center justify-center border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-          >
-            <X className='size-3.5' />
-          </button>
-        </div>
-        <div className='flex flex-col items-center p-6 text-center'>
           <h3 className='text-base font-extrabold'>
             {pick(lang, '你的账号已被封禁', 'Your Account Has Been Banned')}
           </h3>
@@ -106,10 +97,7 @@ export function BannedAccountModal({
           >
             {pick(lang, '我知道了', 'Close')}
           </button>
-        </div>
-      </div>
-    </div>,
-    document.body
+    </EndfieldModal>
   )
 }
 
@@ -120,30 +108,16 @@ interface ContactAdminQrModalProps {
 }
 
 export function ContactAdminQrModal({ open, lang, onClose }: ContactAdminQrModalProps) {
-  if (!open || typeof document === 'undefined') return null
-
-  return createPortal(
-    <div
-      onClick={onClose}
-      className='fixed inset-0 z-[105] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs'
+  return (
+    <EndfieldModal
+      open={open}
+      onClose={onClose}
+      size='xs'
+      layer='nested'
+      closeOnBackdrop
+      eyebrow={<span className='text-[var(--ef-ink)]'>{'// CONTACT_ADMIN'}</span>}
+      bodyClassName='flex flex-col items-center p-6 text-center'
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className='ef-cut-panel ef-panel ef-assemble w-full max-w-xs border border-[var(--ef-rule)] shadow-2xl'
-      >
-        <div className='h-1 w-full bg-[var(--ef-signal)]' />
-        <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-5 py-3'>
-          <span className='ef-eyebrow text-[var(--ef-ink)]'>{'// CONTACT_ADMIN'}</span>
-          <button
-            type='button'
-            aria-label='Close'
-            onClick={onClose}
-            className='flex size-7 items-center justify-center border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-          >
-            <X className='size-3.5' />
-          </button>
-        </div>
-        <div className='flex flex-col items-center p-6 text-center'>
           <div className='border border-[var(--ef-rule)] bg-white p-2.5'>
             <img
               src={wechatQr}
@@ -177,10 +151,7 @@ export function ContactAdminQrModal({ open, lang, onClose }: ContactAdminQrModal
               'Top-up, onboarding & technical support'
             )}
           </div>
-        </div>
-      </div>
-    </div>,
-    document.body
+    </EndfieldModal>
   )
 }
 

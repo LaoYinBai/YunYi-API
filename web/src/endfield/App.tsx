@@ -70,8 +70,13 @@ export function App() {
     return localStorage.getItem('ef-lang') === 'en' ? 'en' : 'zh'
   })
   const [status, setStatus] = useState<SystemStatus>({})
-  setSiteTextOverrides(status.site_texts)
+  const [, setSiteTextsRev] = useState(0)
   const [user, setUser] = useState<UserInfo | null>(null)
+
+  useEffect(() => {
+    setSiteTextOverrides(status.site_texts)
+    setSiteTextsRev((r) => r + 1)
+  }, [status.site_texts])
   const [booting, setBooting] = useState(true)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [announcementsOpen, setAnnouncementsOpen] = useState(false)

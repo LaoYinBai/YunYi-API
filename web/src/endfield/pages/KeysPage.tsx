@@ -11,7 +11,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { EndfieldModal } from '../EndfieldModal'
 import { EndfieldSelect } from '../EndfieldSelect'
 import { ProviderIcon } from '../ProviderIcon'
 
@@ -907,31 +907,39 @@ export function KeysPage({ status, lang }: KeysPageProps) {
         }}
       />
 
-      {issuedModal &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs'>
-            <div className='ef-cut-panel ef-panel ef-assemble w-full max-w-lg border border-[var(--ef-rule)] shadow-2xl'>
-              <div className='h-1 w-full bg-[var(--ef-signal)]' />
-
-              <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-6 py-3.5'>
-                <div>
-                  <div className='ef-eyebrow'>{'// TOKEN_ISSUED · 00'}</div>
-                  <h2 className='mt-0.5 text-lg font-extrabold tracking-tight'>
-                    {pick(lang, '密钥签发成功', 'API Key Issued')}
-                  </h2>
-                </div>
+      {issuedModal && (
+        <EndfieldModal
+          open
+          onClose={() => setIssuedModal(null)}
+          size='lg'
+          layer='base'
+          eyebrow={'// TOKEN_ISSUED · 00'}
+          title={pick(lang, '密钥签发成功', 'API Key Issued')}
+          bodyClassName='space-y-4 p-6 text-xs'
+          footer={
+            <>
+              <span />
+              <div className='flex flex-wrap items-center justify-end gap-2'>
                 <button
                   type='button'
-                  aria-label='Close'
-                  onClick={() => setIssuedModal(null)}
-                  className='flex size-8 items-center justify-center border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                  onClick={() => setCcSwitchToken(issuedModal.token)}
+                  className='ef-btn-outline ef-cut-sm inline-flex h-9 items-center gap-1.5 px-4 text-xs font-bold'
                 >
-                  <X className='size-4' />
+                  <Zap className='size-3.5' />
+                  <span>{pick(lang, '一键导入 CC Switch', 'Import to CC Switch')}</span>
+                </button>
+                <button
+                  type='button'
+                  onClick={() => setIssuedModal(null)}
+                  className='ef-btn-signal ef-cut-btn inline-flex h-9 items-center gap-1.5 px-5 text-xs font-bold uppercase'
+                >
+                  <Check className='size-3.5' />
+                  <span>{pick(lang, '我已导入', 'I Have Imported')}</span>
                 </button>
               </div>
-
-              <div className='space-y-4 p-6 text-xs'>
+            </>
+          }
+        >
                 <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
                   <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/50 px-3.5 py-2.5'>
                     <div className='ef-eyebrow text-[10px]'>
@@ -1017,30 +1025,8 @@ export function KeysPage({ status, lang }: KeysPageProps) {
                     </button>
                   </div>
                 </div>
-              </div>
-
-              <div className='flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-6 py-3.5'>
-                <button
-                  type='button'
-                  onClick={() => setCcSwitchToken(issuedModal.token)}
-                  className='ef-btn-outline ef-cut-sm inline-flex h-9 items-center gap-1.5 px-4 text-xs font-bold'
-                >
-                  <Zap className='size-3.5' />
-                  <span>{pick(lang, '一键导入 CC Switch', 'Import to CC Switch')}</span>
-                </button>
-                <button
-                  type='button'
-                  onClick={() => setIssuedModal(null)}
-                  className='ef-btn-signal ef-cut-btn inline-flex h-9 items-center gap-1.5 px-5 text-xs font-bold uppercase'
-                >
-                  <Check className='size-3.5' />
-                  <span>{pick(lang, '我已导入', 'I Have Imported')}</span>
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+        </EndfieldModal>
+      )}
     </div>
   )
 }

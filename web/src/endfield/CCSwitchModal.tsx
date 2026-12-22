@@ -1,6 +1,5 @@
-import { Check, Copy, ExternalLink, X } from 'lucide-react'
+import { Check, Copy, ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import {
   fetchUserModelsByGroup,
@@ -9,6 +8,7 @@ import {
   type SystemStatus,
   type TokenItem,
 } from './api'
+import { EndfieldModal } from './EndfieldModal'
 import { EndfieldSelect } from './EndfieldSelect'
 import { pick, type Lang } from './i18n'
 import { ProviderIcon } from './ProviderIcon'
@@ -471,29 +471,16 @@ export function CCSwitchModal({
     }
   }
 
-  return createPortal(
-    <div className='fixed inset-0 z-[105] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs'>
-      <div className='ef-cut-panel ef-panel ef-assemble max-h-[90vh] w-full max-w-xl overflow-y-auto border border-[var(--ef-rule)] shadow-2xl'>
-        <div className='h-1 w-full bg-[var(--ef-signal)]' />
-
-        <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-6 py-3.5'>
-          <div>
-            <div className='ef-eyebrow'>{'// CC_SWITCH · ONE_CLICK_IMPORT'}</div>
-            <h2 className='mt-0.5 text-lg font-extrabold tracking-tight'>
-              {pick(lang, '一键接入 CC Switch', 'Import to CC Switch')}
-            </h2>
-          </div>
-          <button
-            type='button'
-            aria-label='Close'
-            onClick={onClose}
-            className='flex size-8 items-center justify-center border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-          >
-            <X className='size-4' />
-          </button>
-        </div>
-
-        <div className='space-y-4 p-6 text-xs'>
+  return (
+    <EndfieldModal
+      open={Boolean(token)}
+      onClose={onClose}
+      size='xl'
+      layer='nested'
+      eyebrow={'// CC_SWITCH · ONE_CLICK_IMPORT'}
+      title={pick(lang, '一键接入 CC Switch', 'Import to CC Switch')}
+      bodyClassName='space-y-4 p-6 text-xs'
+    >
           {err && (
             <div className='border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-[var(--ef-red)]'>
               {err}
@@ -758,9 +745,6 @@ export function CCSwitchModal({
               </span>
             </button>
           </div>
-        </div>
-      </div>
-    </div>,
-    document.body
+    </EndfieldModal>
   )
 }
