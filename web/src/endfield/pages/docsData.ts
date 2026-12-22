@@ -28,12 +28,12 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = $1 站内计费', 'Responses API / WS', '兼容 Chat Completions'],
     highlightsEn: ['¥1 = $1 site billing', 'Responses API / WS', 'Chat Completions compatible'],
     notesZh: [
-      'GPT Plus（×0.2）与 GPT Pro（×0.3）为独立号池，调用时请在「密钥」页选择对应分组的 API Key。',
+      'GPT Plus（{{ratio:GPT Plus}}）与 GPT Pro（{{ratio:GPT Pro}}）为独立号池，调用时请在「密钥」页选择对应分组的 API Key。',
       'Codex / Agent 场景推荐走 `POST /v1/responses`（支持 WebSocket `GET /v1/responses` 与上下文压缩 `POST /v1/responses/compact`）。',
       '传统客户端也可直接继续调用 `POST /v1/chat/completions`，网关自动适配。',
     ],
     notesEn: [
-      'GPT Plus (×0.2) and GPT Pro (×0.3) are separate pools; issue a key bound to the matching group.',
+      'GPT Plus ({{ratio:GPT Plus}}) and GPT Pro ({{ratio:GPT Pro}}) are separate pools; issue a key bound to the matching group.',
       'For Codex / agent workflows, `POST /v1/responses` is recommended (with WebSocket `GET /v1/responses` and `POST /v1/responses/compact`).',
       'Legacy clients can continue calling `POST /v1/chat/completions`.',
     ],
@@ -51,13 +51,13 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = $1 站内计费', 'ccmax 原生 Anthropic 直连', '支持 5 分钟缓存写入/读取计费'],
     highlightsEn: ['¥1 = $1 site billing', 'ccmax native Anthropic route', 'Prompt cache read/write billing'],
     notesZh: [
-      '`ccmax`（×1.2）走原生 Anthropic 协议，延迟低，推荐用于 Claude Code / Cline 等长上下文编程工具。',
-      '`旗舰Claude`（×1.5）覆盖 fable-5 / opus-5 / sonnet-5 全系列；两条分组各自独立，互不混用。',
+      '`ccmax`（{{ratio:ccmax}}）走原生 Anthropic 协议，延迟低，推荐用于 Claude Code / Cline 等长上下文编程工具。',
+      '`旗舰Claude`（{{ratio:旗舰Claude}}）覆盖 fable-5 / opus-5 / sonnet-5 全系列；两条分组各自独立，互不混用。',
       '使用 `/v1/messages` 时鉴权头可使用 `x-api-key: <KEY>`，同时必须带 `anthropic-version: 2023-06-01`。',
     ],
     notesEn: [
-      '`ccmax` (×1.2) uses native Anthropic routing with low latency—recommended for Claude Code and agentic coding.',
-      '`旗舰Claude` (×1.5) covers fable-5, opus-5, and sonnet-5 models separately.',
+      '`ccmax` ({{ratio:ccmax}}) uses native Anthropic routing with low latency—recommended for Claude Code and agentic coding.',
+      '`旗舰Claude` ({{ratio:旗舰Claude}}) covers fable-5, opus-5, and sonnet-5 models separately.',
       'For `/v1/messages`, pass `x-api-key: <KEY>` and `anthropic-version: 2023-06-01`.',
     ],
     defaultModel: 'claude-sonnet-5-5',
@@ -74,11 +74,11 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '全天统一低价无峰谷波动', '支持思考内容 reasoning_content'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Flat all-day pricing', 'Supports reasoning_content'],
     notesZh: [
-      'DeepSeek 分两路：`DeepSeek` 分组（×0.3）；官key DeepSeek（`deepseek-v4.1-flash-1214`、`deepseek-v4-pro`）位于 `国模分组（含官key DeepSeek）`（×0.55）。',
+      'DeepSeek 分两路：`DeepSeek` 分组（{{ratio:DeepSeek}}）；官key DeepSeek（`deepseek-v4.1-flash-1214`、`deepseek-v4-pro`）位于 `国模分组（含官key DeepSeek）`（{{ratio:国模分组}}）。',
       '推理模型在响应 `choices[0].message.reasoning_content` 中返回思考过程；测试短回复时建议 `max_tokens` 给够（≥ 64），避免全被思考耗尽。',
     ],
     notesEn: [
-      'DeepSeek comes in two routes: the `DeepSeek` group (×0.3), and official-key DeepSeek (`deepseek-v4.1-flash-1214`, `deepseek-v4-pro`) in `国模分组（含官key DeepSeek）` (×0.55).',
+      'DeepSeek comes in two routes: the `DeepSeek` group ({{ratio:DeepSeek}}), and official-key DeepSeek (`deepseek-v4.1-flash-1214`, `deepseek-v4-pro`) in `国模分组（含官key DeepSeek）` ({{ratio:国模分组}}).',
       'Reasoning output appears in `choices[0].message.reasoning_content`; keep `max_tokens` >= 64 when testing short answers.',
     ],
     defaultModel: 'deepseek-v4-pro',
@@ -95,11 +95,11 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '低延迟 Flash / FlashX 档位', '兼容 OpenAI 标准 SDK'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Low-latency Flash / FlashX tiers', 'Standard OpenAI SDK'],
     notesZh: [
-      '主力稳定池位于 `国模分组（含官key DeepSeek）`（×0.55）；`glm-5.2` / `glm-5.4` 等试验模型见 `福利分组`（不保稳定）。',
+      '主力稳定池位于 `国模分组（含官key DeepSeek）`（{{ratio:国模分组}}）；`glm-5.2` / `glm-5.4` 等试验模型见 `福利分组`（不保稳定）。',
       'Flash 系列可能返回 `reasoning_content`，接入业务时请同时处理 `content` 与 `reasoning_content`。',
     ],
     notesEn: [
-      'Production pool is in `国模分组（含官key DeepSeek）` (×0.55); experimental variants may appear in the welfare group.',
+      'Production pool is in `国模分组（含官key DeepSeek）` ({{ratio:国模分组}}); experimental variants may appear in the welfare group.',
       'Flash variants may emit `reasoning_content`; handle both `content` and `reasoning_content` in your parser.',
     ],
     defaultModel: 'glm-5.3-flash',
@@ -159,10 +159,10 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '极低缓存读取单价', '兼容 OpenAI 标准接口'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Very low cache-read cost', 'Standard OpenAI API'],
     notesZh: [
-      '均位于 `国模分组（含官key DeepSeek）`（×0.55），直接用 `mimo-v2.6-flash` 或 `mimo-v2.6-pro` 调用即可。',
+      '均位于 `国模分组（含官key DeepSeek）`（{{ratio:国模分组}}），直接用 `mimo-v2.6-flash` 或 `mimo-v2.6-pro` 调用即可。',
     ],
     notesEn: [
-      'Available under `国模分组（含官key DeepSeek）` (×0.55) using `mimo-v2.6-flash` or `mimo-v2.6-pro`.',
+      'Available under `国模分组（含官key DeepSeek）` ({{ratio:国模分组}}) using `mimo-v2.6-flash` or `mimo-v2.6-pro`.',
     ],
     defaultModel: 'mimo-v2.6-flash',
   },
@@ -178,10 +178,10 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     highlightsZh: ['¥1 = ¥1 人民币结算', '支持缓存读取与写入计费', '适合 JSON 结构化输出'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Cache read/write supported', 'Strong structured output'],
     notesZh: [
-      '位于 `国模分组（含官key DeepSeek）`（×0.55），兼容 OpenAI SDK 与主流客户端。',
+      '位于 `国模分组（含官key DeepSeek）`（{{ratio:国模分组}}），兼容 OpenAI SDK 与主流客户端。',
     ],
     notesEn: [
-      'Served under `国模分组（含官key DeepSeek）` (×0.55) via standard OpenAI SDK.',
+      'Served under `国模分组（含官key DeepSeek）` ({{ratio:国模分组}}) via standard OpenAI SDK.',
     ],
     defaultModel: 'qwen3.8-max',
   },
@@ -192,8 +192,8 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     iconHint: 'hy4std',
     protocol: 'image',
     matchPattern: /^hy\d|^hunyuan/i,
-    summaryZh: '覆盖混元文本模型（福利分组）与图像生成/编辑模型（`Image` 分组 ×0.4）。',
-    summaryEn: 'Covers Hunyuan text models (welfare group) and image generation/edit models (`Image` group ×0.4).',
+    summaryZh: '覆盖混元文本模型（福利分组）与图像生成/编辑模型（`Image` 分组 {{ratio:Image}}）。',
+    summaryEn: 'Covers Hunyuan text models (welfare group) and image generation/edit models (`Image` group {{ratio:Image}}).',
     highlightsZh: ['按次/按量透明计费', '支持文生图与图像编辑', '兼容 OpenAI Images API'],
     highlightsEn: ['Transparent per-call/token billing', 'Text-to-image & editing', 'OpenAI Images API'],
     notesZh: [
@@ -213,8 +213,8 @@ export const DOC_VENDOR_GUIDES: DocVendorGuide[] = [
     iconHint: 'step-5',
     protocol: 'openai',
     matchPattern: /^step-/i,
-    summaryZh: '阶跃星辰 `step-5`，当前位于福利分组（×0.1，不保稳定），适合低成本测试与实验。',
-    summaryEn: 'StepFun `step-5`, currently in the welfare group (×0.1, best-effort stability) for low-cost experiments.',
+    summaryZh: '阶跃星辰 `step-5`，当前位于福利分组（{{ratio:福利分组}}，不保稳定），适合低成本测试与实验。',
+    summaryEn: 'StepFun `step-5`, currently in the welfare group ({{ratio:福利分组}}, best-effort stability) for low-cost experiments.',
     highlightsZh: ['¥1 = ¥1 人民币结算', '超低福利倍率', '兼容 OpenAI 标准接口'],
     highlightsEn: ['¥1 = ¥1 CNY billing', 'Ultra-low welfare ratio', 'Standard OpenAI API'],
     notesZh: [
@@ -424,8 +424,8 @@ export const DOC_FAQS: DocFaqItem[] = [
     categoryEn: 'Start',
     qZh: '日常聊天 / 写作业选哪个客户端和分组最省钱？',
     qEn: 'Which client and group are best for daily chat on a budget?',
-    aZh: '优先推荐 DeepSeek Harness (dsh) 桌面版搭配 DeepSeek ×0.3 分组（国内直连免代理），或选择 GPT Plus ×0.2；重度写代码或预算充足再考虑 ccmax / 旗舰Claude。',
-    aEn: 'Start with DeepSeek Harness (dsh) desktop + DeepSeek ×0.3 (direct in China) or GPT Plus ×0.2. Use ccmax or flagship Claude only when you need heavy coding or have budget.',
+    aZh: '优先推荐 DeepSeek Harness (dsh) 桌面版搭配 DeepSeek {{ratio:DeepSeek}} 分组（国内直连免代理），或选择 GPT Plus {{ratio:GPT Plus}}；重度写代码或预算充足再考虑 ccmax / 旗舰Claude。',
+    aEn: 'Start with DeepSeek Harness (dsh) desktop + DeepSeek {{ratio:DeepSeek}} (direct in China) or GPT Plus {{ratio:GPT Plus}}. Use ccmax or flagship Claude only when you need heavy coding or have budget.',
   },
   {
     id: 'no-proxy',

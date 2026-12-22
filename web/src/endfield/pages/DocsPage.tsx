@@ -235,6 +235,7 @@ export function DocsPage({
   onNavigate: (path: string) => void
 }) {
   const [models, setModels] = useState<PricingItem[]>([])
+  const [groupRatioMap, setGroupRatioMap] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [codeLang, setCodeLang] = useState<CodeLang>('curl')
@@ -256,6 +257,7 @@ export function DocsPage({
         const res = await fetchPricing()
         const list = res?.data ?? []
         setModels(Array.isArray(list) ? list : [])
+        setGroupRatioMap((res?.group_ratio ?? {}) as Record<string, number>)
       } finally {
         setLoading(false)
       }
@@ -286,6 +288,57 @@ export function DocsPage({
   const scrollTo = (id: string) => {
     setActiveSection(id)
     document.getElementById(`doc-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  // Scroll-spy: keep left TOC highlight synced with actual viewport position
+  useEffect(() => {
+    let rafId = 0
+    const updateActive = () => {
+      rafId = 0
+      const sections = Array.from(
+        document.querySelectorAll<HTMLElement>('section[id^="doc-"]')
+      )
+      if (sections.length === 0) return
+      const offset = 128
+      let current = sections[0].id.replace(/^doc-/, '')
+      for (const el of sections) {
+        if (el.getBoundingClientRect().top <= offset) {
+          current = el.id.replace(/^doc-/, '')
+        } else {
+          break
+        }
+      }
+      // Snap to last section when scrolled to the bottom of the page
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24) {
+        current = sections[sections.length - 1].id.replace(/^doc-/, '')
+      }
+      setActiveSection((prev) => (prev === current ? prev : current))
+    }
+    const onScroll = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(updateActive)
+    }
+    updateActive()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [vendorSections.length])
+
+  const formatDynamicRatios = (text: string): string => {
+    return text.replace(/\{\{ratio:([^}]+)\}\}/g, (_match, groupKey: string) => {
+      const target = groupKey.trim()
+      const exact = groupRatioMap[target]
+      if (typeof exact === 'number') return `×${exact}`
+      const matchedKey = Object.keys(groupRatioMap).find((k) => k.includes(target))
+      if (matchedKey && typeof groupRatioMap[matchedKey] === 'number') {
+        return `×${groupRatioMap[matchedKey]}`
+      }
+      return pick(lang, '实时倍率见模型广场', 'live ratio')
+    })
   }
 
   const renderFaqAnswer = (text: string): ReactNode[] => {
@@ -487,6 +540,39 @@ export function DocsPage({
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Zero-install Playground fast-path banner */}
+            <div className='flex flex-wrap items-center justify-between gap-3 border border-[var(--ef-signal)]/70 bg-[var(--ef-signal)]/10 px-4 py-3'>
+              <div className='min-w-0 flex-1 space-y-0.5'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <span className='ef-mono bg-[var(--ef-signal)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--ef-on-signal)] uppercase'>
+                    {pick(lang, '新手首通', 'FAST PATH')}
+                  </span>
+                  <span className='text-xs font-extrabold text-[var(--ef-ink)]'>
+                    {pick(
+                      lang,
+                      '零安装、免代理，10 秒问出第一句「你好」',
+                      'Zero install, no proxy — send your first message in 10s'
+                    )}
+                  </span>
+                </div>
+                <p className='text-[11px] text-[var(--ef-ink-2)]'>
+                  {pick(
+                    lang,
+                    '不用先下客户端或配环境：直接打开站内「04 // 调试」，选好模型就能立刻对话验证通不通。',
+                    'Skip installers for now: open 04 // Playground, pick a model, and test live.'
+                  )}
+                </p>
+              </div>
+              <button
+                type='button'
+                onClick={() => onNavigate('/playground')}
+                className='ef-btn-signal ef-cut-sm inline-flex shrink-0 items-center gap-1.5 px-3.5 py-2 text-xs font-bold'
+              >
+                <span>{pick(lang, '去 04 // 调试', 'Open Playground')}</span>
+                <ExternalLink className='size-3' />
+              </button>
             </div>
 
             <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
@@ -927,7 +1013,7 @@ export function DocsPage({
                     <div>
                       <h2 className='text-lg font-extrabold'>{pick(lang, guide.nameZh, guide.nameEn)}</h2>
                       <p className='mt-0.5 text-xs text-[var(--ef-ink-2)]'>
-                        {pick(lang, guide.summaryZh, guide.summaryEn)}
+                        {formatDynamicRatios(pick(lang, guide.summaryZh, guide.summaryEn))}
                       </p>
                     </div>
                   </div>
@@ -965,7 +1051,7 @@ export function DocsPage({
                 {/* Notes */}
                 <ul className='list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--ef-ink-2)]'>
                   {(lang === 'zh' ? guide.notesZh : guide.notesEn).map((n, idx) => (
-                    <li key={idx}>{n}</li>
+                    <li key={idx}>{formatDynamicRatios(n)}</li>
                   ))}
                 </ul>
 
@@ -1064,7 +1150,7 @@ export function DocsPage({
                     >
                       <div className='overflow-hidden'>
                         <div className='border-t border-[var(--ef-rule)] px-4 py-3 text-xs leading-relaxed text-[var(--ef-ink-2)]'>
-                          {renderFaqAnswer(pick(lang, item.aZh, item.aEn))}
+                          {renderFaqAnswer(formatDynamicRatios(pick(lang, item.aZh, item.aEn)))}
                         </div>
                       </div>
                     </div>
