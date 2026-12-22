@@ -389,15 +389,6 @@ export const DOC_NETWORK_TOOLS: DocNetworkTool[] = [
   },
 ]
 
-export const DOC_PROXY_REFERENCE = {
-  name: '赔钱机场',
-  url: 'https://dash.pqjc.site',
-  tagZh: '第三方 · 非盈利性参考',
-  tagEn: 'Third-party · Non-commercial reference',
-  descZh: '站长个人顺手收录的第三方低价节点站，供无代理用户下载海外客户端时自行参考。',
-  descEn: 'Third-party node provider listed purely as a personal non-commercial reference for downloading overseas installers.',
-}
-
 export interface DocErrorCode {
   code: string
   zh: string

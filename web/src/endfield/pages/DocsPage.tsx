@@ -2,13 +2,13 @@ import { Check, Copy, ExternalLink, Terminal } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { fetchPricing, type SystemStatus } from '../api'
+import { ContactAdminQrModal } from '../ContactAdminCard'
 import { pick, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
 import {
   DOC_CLIENT_DOWNLOADS,
   DOC_ERROR_CODES,
   DOC_NETWORK_TOOLS,
-  DOC_PROXY_REFERENCE,
   DOC_VENDOR_GUIDES,
   type DocVendorGuide,
 } from './docsData'
@@ -238,6 +238,7 @@ export function DocsPage({
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [codeLang, setCodeLang] = useState<CodeLang>('curl')
   const [activeSection, setActiveSection] = useState('quickstart')
+  const [wechatOpen, setWechatOpen] = useState(false)
 
   const origin = useMemo(() => {
     const raw = (status.server_address || (typeof window !== 'undefined' ? window.location.origin : '')).trim().replace(/\/+$/, '')
@@ -682,25 +683,28 @@ export function DocsPage({
 
               <div className='flex flex-wrap items-center justify-between gap-3 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3.5 py-2.5 text-xs'>
                 <div className='min-w-0 flex-1 space-y-0.5'>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <span className='font-bold'>{DOC_PROXY_REFERENCE.name}</span>
-                    <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px]'>
-                      {pick(lang, DOC_PROXY_REFERENCE.tagZh, DOC_PROXY_REFERENCE.tagEn)}
-                    </span>
+                  <div className='font-bold'>
+                    {pick(
+                      lang,
+                      '遇到海外客户端或 GitHub 无法下载？',
+                      'Having trouble downloading overseas clients or GitHub assets?'
+                    )}
                   </div>
                   <p className='text-[11px] text-[var(--ef-ink-2)]'>
-                    {pick(lang, DOC_PROXY_REFERENCE.descZh, DOC_PROXY_REFERENCE.descEn)}
+                    {pick(
+                      lang,
+                      '站内不提供任何代理节点服务或第三方机场链接；如有下载环境问题，可添加站长微信私聊咨询。',
+                      'This site does not provide proxy nodes or link to third-party node services. Contact the admin on WeChat for personal help.'
+                    )}
                   </p>
                 </div>
-                <a
-                  href={DOC_PROXY_REFERENCE.url}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className='ef-mono inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-[var(--ef-ink)] underline underline-offset-4 hover:text-[var(--ef-signal)]'
+                <button
+                  type='button'
+                  onClick={() => setWechatOpen(true)}
+                  className='ef-btn-outline inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-bold'
                 >
-                  <span>{DOC_PROXY_REFERENCE.url}</span>
-                  <ExternalLink className='size-3' />
-                </a>
+                  <span>{pick(lang, '联系站长微信', 'Admin WeChat')}</span>
+                </button>
               </div>
 
               <div className='space-y-1 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3 text-[11px] leading-relaxed text-[var(--ef-ink-2)]'>
@@ -930,6 +934,11 @@ export function DocsPage({
           </section>
         </div>
       </div>
+      <ContactAdminQrModal
+        open={wechatOpen}
+        lang={lang}
+        onClose={() => setWechatOpen(false)}
+      />
     </div>
   )
 }
