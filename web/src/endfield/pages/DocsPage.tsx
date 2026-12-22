@@ -240,6 +240,7 @@ export function DocsPage({
   const [codeLang, setCodeLang] = useState<CodeLang>('curl')
   const [activeSection, setActiveSection] = useState('quickstart')
   const [wechatOpen, setWechatOpen] = useState(false)
+  const [openFaqs, setOpenFaqs] = useState<Record<string, boolean>>({})
 
   const origin = useMemo(() => {
     const raw = (status.server_address || (typeof window !== 'undefined' ? window.location.origin : '')).trim().replace(/\/+$/, '')
@@ -945,27 +946,51 @@ export function DocsPage({
             </div>
 
             <div className='space-y-2'>
-              {DOC_FAQS.map((item) => (
-                <details
-                  key={item.id}
-                  className='group border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'
-                >
-                  <summary className='flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-bold text-[var(--ef-ink)] hover:text-[var(--ef-signal)] [&::-webkit-details-marker]:hidden'>
-                    <span className='flex min-w-0 flex-wrap items-center gap-2'>
-                      <span className='ef-mono shrink-0 bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-ink-2)]'>
-                        {pick(lang, item.categoryZh, item.categoryEn)}
+              {DOC_FAQS.map((item) => {
+                const isOpen = Boolean(openFaqs[item.id])
+                return (
+                  <div
+                    key={item.id}
+                    className={`border bg-[var(--ef-panel-muted)] transition-colors duration-200 ${
+                      isOpen ? 'border-[var(--ef-signal)]/50' : 'border-[var(--ef-rule)]'
+                    }`}
+                  >
+                    <button
+                      type='button'
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenFaqs((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                      }
+                      className='flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-xs font-bold text-[var(--ef-ink)] transition-colors duration-150 hover:text-[var(--ef-signal)]'
+                    >
+                      <span className='flex min-w-0 flex-wrap items-center gap-2'>
+                        <span className='ef-mono shrink-0 bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-ink-2)]'>
+                          {pick(lang, item.categoryZh, item.categoryEn)}
+                        </span>
+                        <span>{pick(lang, item.qZh, item.qEn)}</span>
                       </span>
-                      <span>{pick(lang, item.qZh, item.qEn)}</span>
-                    </span>
-                    <span className='ef-mono shrink-0 text-[11px] opacity-60 group-open:rotate-45 transition-transform'>
-                      {'+'}
-                    </span>
-                  </summary>
-                  <div className='border-t border-[var(--ef-rule)] px-4 py-3 text-xs leading-relaxed text-[var(--ef-ink-2)]'>
-                    {pick(lang, item.aZh, item.aEn)}
+                      <span
+                        className={`ef-mono inline-block shrink-0 text-sm leading-none transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                          isOpen ? 'rotate-45 text-[var(--ef-signal)]' : 'opacity-60'
+                        }`}
+                      >
+                        {'+'}
+                      </span>
+                    </button>
+                    <div
+                      className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
+                        isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      }`}
+                    >
+                      <div className='overflow-hidden'>
+                        <div className='border-t border-[var(--ef-rule)] px-4 py-3 text-xs leading-relaxed text-[var(--ef-ink-2)]'>
+                          {pick(lang, item.aZh, item.aEn)}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </details>
-              ))}
+                )
+              })}
             </div>
           </section>
         </div>
