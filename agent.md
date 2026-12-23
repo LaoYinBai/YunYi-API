@@ -149,6 +149,7 @@ flowchart TD
 2. 先 `cd web && bun run build`，再执行静态 Linux amd64 交叉编译：
    `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o <out> .`
 3. 线上涉及数据库、配置或二进制变更前**先留备份**，再原子替换并重启服务（`relay-station`）。
+   - **避免无谓重启**：仅涉及公告、模型简介、倍率、渠道等数据库配置变更时，**优先通过后台管理 API 热更新内存缓存**，不要直接 `systemctl restart relay-station`（进程优雅关机排水期间会关闭新连接入口，造成数十秒 `502`）；仅更换二进制或环境变量时才重启服务。
 4. 发布后至少验证服务状态为 `active`，以及关键端点（`/api/status`、变更涉及的页面与 API）返回符合预期。
 5. **严禁**把 API Key、SMTP 密码、Cookie、会话令牌或私有备份提交进仓库或直接输出到聊天记录。
 
