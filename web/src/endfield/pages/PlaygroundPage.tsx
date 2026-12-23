@@ -215,6 +215,66 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     })
   }
 
+  const updateSessionTitle = (sessionId: string, title: string) => {
+    setSessions((prev) => {
+      const idx = prev.findIndex((s) => s.id === sessionId)
+      if (idx < 0) return prev
+      const updated = [...prev]
+      updated[idx] = { ...updated[idx], title }
+      saveChatSessions(updated)
+      return updated
+    })
+  }
+
+  const generateAutoTitle = async (
+    sessionId: string,
+    apiKey: string,
+    activeModel: string,
+    userText: string,
+    assistantText: string
+  ) => {
+    try {
+      const snippet = assistantText.slice(0, 300)
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: activeModel,
+          stream: false,
+          max_tokens: 24,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Summarize the conversation into a concise title (4 to 12 Chinese characters or 3 to 6 English words). Return only the title text without quotes, markdown, or trailing punctuation.',
+            },
+            {
+              role: 'user',
+              content: `User: ${userText.slice(0, 200)}\nAssistant: ${snippet}`,
+            },
+          ],
+        }),
+      })
+      if (!res.ok) return
+      const json = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>
+      }
+      const raw = (json.choices?.[0]?.message?.content ?? '')
+        .replace(/<think>[\s\S]*?<\/think>/g, '')
+        .replace(/["'“”‘’`#*\n\r]/g, '')
+        .replace(/[。！!？?.,，；;:：]+$/g, '')
+        .trim()
+      if (raw && raw.length >= 2) {
+        updateSessionTitle(sessionId, raw.length > 20 ? `${raw.slice(0, 20)}…` : raw)
+      }
+    } catch {
+      // Silently keep the truncated first-message title
+    }
+  }
+
   const handleNewChat = () => {
     abortRef.current?.abort()
     abortRef.current = null
@@ -463,6 +523,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           commitMessagesToSession(sessionId, finalMsgs, text)
           return finalMsgs
         })
+        if (nextMessages.length === 1 && finalParsed.content.trim()) {
+          void generateAutoTitle(sessionId, apiKey, activeModel, text, finalParsed.content)
+        }
       } else {
         const json = (await resp.json()) as {
           choices?: Array<{
@@ -497,6 +560,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           commitMessagesToSession(sessionId, finalMsgs, text)
           return finalMsgs
         })
+        if (nextMessages.length === 1 && finalParsed.content.trim()) {
+          void generateAutoTitle(sessionId, apiKey, activeModel, text, finalParsed.content)
+        }
       }
     } catch (err: unknown) {
       if ((err as { name?: string })?.name === 'AbortError') return
