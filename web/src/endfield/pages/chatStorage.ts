@@ -15,6 +15,7 @@ export interface ChatSession {
   title: string
   createdAt: number
   updatedAt: number
+  pinned?: boolean
   messages: ChatMsg[]
 }
 
@@ -57,13 +58,20 @@ export function loadChatSessions(): ChatSession[] {
   }
 }
 
+export function sortChatSessions(sessions: ChatSession[]): ChatSession[] {
+  return [...sessions].sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
+    return b.updatedAt - a.updatedAt
+  })
+}
+
 export function saveChatSessions(sessions: ChatSession[]): void {
   if (typeof window === 'undefined') return
   try {
-    const trimmed = sessions
-      .filter((s) => s.messages.length > 0)
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, MAX_SESSIONS)
+    const trimmed = sortChatSessions(sessions.filter((s) => s.messages.length > 0)).slice(
+      0,
+      MAX_SESSIONS
+    )
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed))
   } catch {
     // Ignore storage quota errors silently

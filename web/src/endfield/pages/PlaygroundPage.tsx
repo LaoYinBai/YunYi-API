@@ -2,10 +2,14 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowUp,
   ChevronDown,
+  Clock,
   Globe,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
+  Pin,
+  PinOff,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -34,6 +38,7 @@ import {
   deriveSessionTitle,
   loadChatSessions,
   saveChatSessions,
+  sortChatSessions,
   type ChatMsg,
   type ChatSession,
 } from './chatStorage'
@@ -83,8 +88,17 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [stream, setStream] = useState(true)
   const [webSearch, setWebSearch] = useState(false)
 
-  const [sessions, setSessions] = useState<ChatSession[]>(() => loadChatSessions())
+  const [sessions, setSessions] = useState<ChatSession[]>(() =>
+    sortChatSessions(loadChatSessions())
+  )
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  const [chatMenu, setChatMenu] = useState<{
+    session: ChatSession
+    x: number
+    y: number
+  } | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({})
   const [input, setInput] = useState('')
@@ -96,6 +110,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const keyCacheRef = useRef<Record<number, string>>({})
   const modeMenuRef = useRef<HTMLDivElement | null>(null)
   const paramsRef = useRef<HTMLDivElement | null>(null)
+  const chatMenuRef = useRef<HTMLDivElement | null>(null)
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -138,9 +153,22 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       ) {
         setParamsOpen(false)
       }
+      if (chatMenuRef.current && !chatMenuRef.current.contains(target)) {
+        setChatMenu(null)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setChatMenu(null)
+        setModeMenuOpen(false)
+      }
     }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [])
 
   // Auto-scroll on new messages / stream chunks
@@ -209,10 +237,30 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
         }
         updated = [created, ...prev]
       }
-      updated.sort((a, b) => b.updatedAt - a.updatedAt)
+      const sorted = sortChatSessions(updated)
+      saveChatSessions(sorted)
+      return sorted
+    })
+  }
+
+  const handleTogglePin = (id: string) => {
+    setSessions((prev) => {
+      const updated = sortChatSessions(
+        prev.map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s))
+      )
       saveChatSessions(updated)
       return updated
     })
+  }
+
+  const handleCommitRename = () => {
+    if (!renamingId) return
+    const nextTitle = renameDraft.trim()
+    if (nextTitle) {
+      updateSessionTitle(renamingId, nextTitle.slice(0, 40))
+    }
+    setRenamingId(null)
+    setRenameDraft('')
   }
 
   const updateSessionTitle = (sessionId: string, title: string) => {
@@ -796,7 +844,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             {/* Local History List */}
             <div className='mt-2 flex-1 overflow-y-auto px-2 pb-3'>
               <div className='ef-mono px-2 py-1.5 text-[10px] tracking-wider text-[var(--ef-ink-2)] uppercase'>
-                {pick(lang, '最近对话', 'RECENT')}
+                {pick(lang, '最近对话（右键管理）', 'RECENT (RIGHT-CLICK)')}
               </div>
               {sessions.length === 0 ? (
                 <div className='px-2 py-4 text-[11px] text-[var(--ef-ink-2)]/70'>
@@ -806,34 +854,54 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                 <div className='space-y-0.5'>
                   {sessions.map((s) => {
                     const active = studioMode === 'chat' && s.id === activeSessionId
+                    const isRenaming = renamingId === s.id
                     return (
                       <div
                         key={s.id}
-                        className={`group flex items-center justify-between gap-1 px-2.5 py-2 text-xs transition-colors ${
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          const x = Math.min(e.clientX, window.innerWidth - 220)
+                          const y = Math.min(e.clientY, window.innerHeight - 190)
+                          setChatMenu({ session: s, x: Math.max(8, x), y: Math.max(8, y) })
+                        }}
+                        className={`flex items-center gap-1.5 px-2.5 py-2 text-xs transition-colors ${
                           active
                             ? 'border-l-2 border-[var(--ef-signal)] bg-[var(--ef-panel-muted)] font-bold text-[var(--ef-ink)]'
                             : 'text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)]/60 hover:text-[var(--ef-ink)]'
                         }`}
                       >
-                        <button
-                          type='button'
-                          onClick={() => handleSelectSession(s)}
-                          className='min-w-0 flex-1 truncate text-left'
-                          title={s.title}
-                        >
-                          {s.title}
-                        </button>
-                        <button
-                          type='button'
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDeleteSession(s.id)
-                          }}
-                          className='shrink-0 p-0.5 text-[var(--ef-ink-2)] opacity-0 transition-opacity hover:text-[var(--ef-red)] group-hover:opacity-100'
-                          title={pick(lang, '删除', 'Delete')}
-                        >
-                          <Trash2 className='size-3' />
-                        </button>
+                        {s.pinned && (
+                          <Pin className='size-3 shrink-0 text-[var(--ef-signal)]' />
+                        )}
+                        {isRenaming ? (
+                          <input
+                            autoFocus
+                            type='text'
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onBlur={handleCommitRename}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                handleCommitRename()
+                              } else if (e.key === 'Escape') {
+                                setRenamingId(null)
+                                setRenameDraft('')
+                              }
+                            }}
+                            className='ef-input !h-6 min-w-0 flex-1 !px-1.5 !py-0 text-xs'
+                          />
+                        ) : (
+                          <button
+                            type='button'
+                            onClick={() => handleSelectSession(s)}
+                            className='min-w-0 flex-1 truncate text-left'
+                            title={s.title}
+                          >
+                            {s.title}
+                          </button>
+                        )}
                       </div>
                     )
                   })}
@@ -1220,6 +1288,83 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Dedicated right-click menu for local chat items (stops propagation to global menu) */}
+      <AnimatePresence>
+        {chatMenu && (
+          <motion.div
+            ref={chatMenuRef}
+            key='chat-context-menu'
+            initial={{ opacity: 0, scale: 0.96, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: -4 }}
+            transition={{ duration: 0.12, ease: 'easeOut' }}
+            style={{ top: chatMenu.y, left: chatMenu.x }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+            }}
+            className='fixed z-[200] w-52 border border-[var(--ef-rule-strong)] border-t-2 border-t-[var(--ef-signal)] bg-[var(--ef-panel)] p-1 text-xs shadow-2xl'
+          >
+            <button
+              type='button'
+              onClick={() => {
+                handleTogglePin(chatMenu.session.id)
+                setChatMenu(null)
+              }}
+              className='flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-[var(--ef-ink)] transition-colors hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-signal)]'
+            >
+              {chatMenu.session.pinned ? (
+                <PinOff className='size-3.5 shrink-0' />
+              ) : (
+                <Pin className='size-3.5 shrink-0' />
+              )}
+              <span>
+                {chatMenu.session.pinned
+                  ? pick(lang, '取消置顶', 'Unpin chat')
+                  : pick(lang, '置顶对话', 'Pin chat')}
+              </span>
+            </button>
+            <button
+              type='button'
+              onClick={() => {
+                setRenamingId(chatMenu.session.id)
+                setRenameDraft(chatMenu.session.title)
+                setChatMenu(null)
+              }}
+              className='flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-[var(--ef-ink)] transition-colors hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-signal)]'
+            >
+              <Pencil className='size-3.5 shrink-0' />
+              <span>{pick(lang, '重命名', 'Rename')}</span>
+            </button>
+            <div className='my-1 border-t border-[var(--ef-rule)]' />
+            <div className='ef-mono flex items-center gap-2 px-2.5 py-1.5 text-[10px] text-[var(--ef-ink-2)]'>
+              <Clock className='size-3 shrink-0 opacity-75' />
+              <span className='truncate'>
+                {pick(lang, '最后使用 ', 'Updated ')}
+                {new Date(chatMenu.session.updatedAt).toLocaleString('zh-CN', {
+                  month: '2-digit',
+                  day: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            </div>
+            <div className='my-1 border-t border-[var(--ef-rule)]' />
+            <button
+              type='button'
+              onClick={() => {
+                handleDeleteSession(chatMenu.session.id)
+                setChatMenu(null)
+              }}
+              className='flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-[var(--ef-red)] transition-colors hover:bg-[var(--ef-red)]/10'
+            >
+              <Trash2 className='size-3.5 shrink-0' />
+              <span>{pick(lang, '删除对话', 'Delete chat')}</span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
