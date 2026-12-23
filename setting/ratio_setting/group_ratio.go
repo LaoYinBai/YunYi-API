@@ -25,11 +25,14 @@ var defaultGroupGroupRatio = map[string]map[string]float64{
 
 var groupGroupRatioMap = types.NewRWMap[string, map[string]float64]()
 
+var groupModelPriceMap = types.NewRWMap[string, map[string]float64]()
+
 var defaultGroupSpecialUsableGroup = map[string]map[string]string{}
 
 type GroupRatioSetting struct {
 	GroupRatio              *types.RWMap[string, float64]            `json:"group_ratio"`
 	GroupGroupRatio         *types.RWMap[string, map[string]float64] `json:"group_group_ratio"`
+	GroupModelPrice         *types.RWMap[string, map[string]float64] `json:"group_model_price"`
 	GroupSpecialUsableGroup *types.RWMap[string, map[string]string]  `json:"group_special_usable_group"`
 }
 
@@ -46,6 +49,7 @@ func init() {
 		GroupSpecialUsableGroup: groupSpecialUsableGroup,
 		GroupRatio:              groupRatioMap,
 		GroupGroupRatio:         groupGroupRatioMap,
+		GroupModelPrice:         groupModelPriceMap,
 	}
 
 	config.GlobalConfig.Register("group_ratio_setting", &groupRatioSetting)
@@ -103,6 +107,45 @@ func GroupGroupRatio2JSONString() string {
 
 func UpdateGroupGroupRatioByJSONString(jsonStr string) error {
 	return types.LoadFromJsonString(groupGroupRatioMap, jsonStr)
+}
+
+func GetGroupModelPrice(usingGroup, modelName string) (float64, bool) {
+	if usingGroup == "" {
+		return -1, false
+	}
+	prices, ok := groupModelPriceMap.Get(usingGroup)
+	if !ok {
+		return -1, false
+	}
+	name := FormatMatchingModelName(modelName)
+	price, ok := prices[name]
+	if !ok {
+		return -1, false
+	}
+	return price, true
+}
+
+func GetModelGroupPrices(modelName string) map[string]float64 {
+	name := FormatMatchingModelName(modelName)
+	all := groupModelPriceMap.ReadAll()
+	var result map[string]float64
+	for group, prices := range all {
+		if price, ok := prices[name]; ok {
+			if result == nil {
+				result = make(map[string]float64)
+			}
+			result[group] = price
+		}
+	}
+	return result
+}
+
+func GroupModelPrice2JSONString() string {
+	return groupModelPriceMap.MarshalJSONString()
+}
+
+func UpdateGroupModelPriceByJSONString(jsonStr string) error {
+	return types.LoadFromJsonStringWithCallback(groupModelPriceMap, jsonStr, InvalidateExposedDataCache)
 }
 
 func CheckGroupRatio(jsonStr string) error {

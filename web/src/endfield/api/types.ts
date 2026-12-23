@@ -121,6 +121,7 @@ export interface PricingItem {
   quota_type: number
   model_ratio: number
   model_price: number
+  group_model_price?: Record<string, number>
   completion_ratio: number
   cache_ratio?: number
   create_cache_ratio?: number

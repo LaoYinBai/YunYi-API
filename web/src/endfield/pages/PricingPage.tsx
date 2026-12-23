@@ -263,7 +263,8 @@ export function PricingPage({
             const baseRowRatio = baseGroupRatioMap[rowGroup] ?? rowRatio
             const isRowDiscounted = baseRowRatio > rowRatio
             const cur = isDomesticModel(m.model_name) ? '¥' : '$'
-            const isPerCall = m.quota_type === 1
+            const groupCallPrice = m.group_model_price?.[rowGroup]
+            const isPerCall = typeof groupCallPrice === 'number' || m.quota_type === 1
             const inPerM = m.model_ratio * 2 * rowRatio
             const baseInPerM = m.model_ratio * 2 * baseRowRatio
             const outPerM = inPerM * (m.completion_ratio || 1)
@@ -272,7 +273,8 @@ export function PricingPage({
               typeof m.cache_ratio === 'number' ? m.cache_ratio : null
             const cacheReadPerM =
               cacheReadRatio !== null ? inPerM * cacheReadRatio : null
-            const callPrice = m.model_price * rowRatio
+            const callPrice =
+              (typeof groupCallPrice === 'number' ? groupCallPrice : m.model_price) * rowRatio
             const meta = getModelMeta(m.model_name, m.description)
             const health = healthMap[m.model_name]
             const hasHealth = Boolean(health && health.total > 0)
@@ -576,7 +578,8 @@ export function PricingPage({
                 const baseRowRatio = baseGroupRatioMap[rowGroup] ?? rowRatio
                 const isRowDiscounted = baseRowRatio > rowRatio
                 const cur = isDomesticModel(m.model_name) ? '¥' : '$'
-                const isPerCall = m.quota_type === 1
+                const groupCallPrice = m.group_model_price?.[rowGroup]
+                const isPerCall = typeof groupCallPrice === 'number' || m.quota_type === 1
                 const inUsdPerM = m.model_ratio * 2 * rowRatio
                 const baseInUsdPerM = m.model_ratio * 2 * baseRowRatio
                 const outUsdPerM = inUsdPerM * (m.completion_ratio || 1)
@@ -589,7 +592,8 @@ export function PricingPage({
                   cacheReadRatio !== null ? inUsdPerM * cacheReadRatio : null
                 const cacheWriteUsdPerM =
                   cacheWriteRatio !== null ? inUsdPerM * cacheWriteRatio : null
-                const callUsd = m.model_price * rowRatio
+                const callUsd =
+                  (typeof groupCallPrice === 'number' ? groupCallPrice : m.model_price) * rowRatio
 
                 return (
                   <tr key={m.model_name} className='hover:bg-[var(--ef-panel-muted)]/60'>
