@@ -127,10 +127,15 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   // Close popovers on outside click
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (modeMenuRef.current && !modeMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement | null
+      if (modeMenuRef.current && !modeMenuRef.current.contains(target)) {
         setModeMenuOpen(false)
       }
-      if (paramsRef.current && !paramsRef.current.contains(e.target as Node)) {
+      if (
+        paramsRef.current &&
+        !paramsRef.current.contains(target) &&
+        !target?.closest('[role="listbox"], [role="option"]')
+      ) {
         setParamsOpen(false)
       }
     }
@@ -861,8 +866,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.98 }}
                     transition={{ duration: 0.14, ease: 'easeOut' }}
-                    className='ef-corner-box absolute top-full right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-3 border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-4 shadow-2xl'
+                    className='absolute top-full right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] shadow-2xl'
                   >
+                    <div className='ef-corner-box space-y-3 border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-4'>
                     <div className='flex items-center justify-between'>
                       <span className='ef-eyebrow text-[var(--ef-ink)]'>{'// CHAT_SETTINGS'}</span>
                       <button
@@ -949,6 +955,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                     </div>
                     <div className='ef-mono truncate text-[10px] text-[var(--ef-ink-2)]'>
                       {`ENDPOINT: ${baseUrl}/chat/completions`}
+                    </div>
                     </div>
                   </motion.div>
                 )}

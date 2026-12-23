@@ -58,8 +58,8 @@ export function EndfieldSelect({
             {selected ? (selected.display ?? selected.label) : (placeholder ?? '')}
           </span>
         </span>
-        <SelectPrimitive.Icon className='shrink-0 text-[var(--ef-ink-2)]'>
-          <ChevronDown className='size-3.5' />
+        <SelectPrimitive.Icon className='shrink-0 text-[var(--ef-ink-2)] transition-transform duration-150 data-[popup-open]:rotate-180'>
+          <ChevronDown className='size-3.5 transition-transform duration-150' />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
 
@@ -71,7 +71,7 @@ export function EndfieldSelect({
           className='z-[140] outline-none'
         >
           <SelectPrimitive.Popup
-            className={`max-h-64 min-w-[var(--anchor-width)] overflow-y-auto border border-[var(--ef-rule-strong)] bg-[var(--ef-panel)] p-1 text-xs text-[var(--ef-ink)] shadow-2xl outline-none ${
+            className={`max-h-64 min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-y-auto border border-[var(--ef-rule-strong)] bg-[var(--ef-panel)] p-1 text-xs text-[var(--ef-ink)] shadow-2xl outline-none transition-[opacity,transform] duration-150 ease-out data-[ending-style]:-translate-y-1 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:-translate-y-1 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 ${
               mono ? 'ef-mono' : ''
             }`}
           >
