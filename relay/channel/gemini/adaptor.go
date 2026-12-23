@@ -66,12 +66,8 @@ func (a *Adaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInf
 }
 
 func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.ImageRequest) (any, error) {
-	if !strings.HasPrefix(info.UpstreamModelName, "imagen") {
-		return nil, errors.New("not supported model for image generation, only imagen models are supported")
-	}
-
 	// convert size to aspect ratio but allow user to specify aspect ratio
-	aspectRatio := "1:1" // default aspect ratio
+	aspectRatio := ""
 	size := strings.TrimSpace(request.Size)
 	if size != "" {
 		if strings.Contains(size, ":") {
@@ -90,6 +86,31 @@ func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInf
 				aspectRatio = "16:9"
 			}
 		}
+	}
+
+	if !strings.HasPrefix(info.UpstreamModelName, "imagen") {
+		genCfg := map[string]any{
+			"responseModalities": []string{"IMAGE"},
+		}
+		if aspectRatio != "" {
+			genCfg["imageConfig"] = map[string]any{
+				"aspectRatio": aspectRatio,
+			}
+		}
+		return map[string]any{
+			"contents": []map[string]any{
+				{
+					"parts": []map[string]any{
+						{"text": request.Prompt},
+					},
+				},
+			},
+			"generationConfig": genCfg,
+		}, nil
+	}
+
+	if aspectRatio == "" {
+		aspectRatio = "1:1"
 	}
 
 	// build gemini imagen request
@@ -303,6 +324,10 @@ func (a *Adaptor) DoResponse(c *gin.Context, resp *http.Response, info *relaycom
 
 	if strings.HasPrefix(info.UpstreamModelName, "imagen") {
 		return GeminiImageHandler(c, info, resp)
+	}
+
+	if info.RelayMode == constant.RelayModeImagesGenerations || info.RelayMode == constant.RelayModeImagesEdits {
+		return GeminiNativeImageHandler(c, info, resp)
 	}
 
 	// check if the model is an embedding model
