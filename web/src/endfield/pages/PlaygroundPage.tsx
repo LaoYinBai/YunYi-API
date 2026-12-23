@@ -33,7 +33,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [manualKey, setManualKey] = useState('')
   const [model, setModel] = useState('')
   const [systemPrompt, setSystemPrompt] = useState('')
-  const [temperature, setTemperature] = useState('0.7')
+  const [temperature, setTemperature] = useState('')
   const [stream, setStream] = useState(true)
 
   const [messages, setMessages] = useState<ChatMsg[]>([])
@@ -155,6 +155,17 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       ...nextMessages.map((m) => ({ role: m.role, content: m.content })),
     ]
 
+    const rawTemp = temperature.trim()
+    const parsedTemp = rawTemp === '' ? null : Number(rawTemp)
+    const requestBody: Record<string, unknown> = {
+      model: model.trim(),
+      messages: reqMessages,
+      stream,
+    }
+    if (parsedTemp !== null && Number.isFinite(parsedTemp)) {
+      requestBody.temperature = parsedTemp
+    }
+
     try {
       const resp = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
@@ -162,12 +173,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-          model: model.trim(),
-          messages: reqMessages,
-          temperature: Number(temperature) || 0.7,
-          stream,
-        }),
+        body: JSON.stringify(requestBody),
         signal: ctrl.signal,
       })
 
@@ -362,6 +368,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                 min='0'
                 max='2'
                 className='ef-input ef-mono'
+                placeholder={pick(lang, '默认（留空）', 'Default')}
                 value={temperature}
                 onChange={(e) => setTemperature(e.target.value)}
               />
