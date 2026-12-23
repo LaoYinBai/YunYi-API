@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Download,
   Search,
+  Zap,
 } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { EndfieldSelect } from '../EndfieldSelect'
@@ -61,6 +62,34 @@ function getRangeTimestamps(range: DateRangeKey): {
   }
   if (range === '7d') return { startTimestamp: now - 7 * 86400, endTimestamp: now }
   return { startTimestamp: now - 30 * 86400, endTimestamp: now }
+}
+
+interface LogCacheMeta {
+  cacheTokens: number
+  cacheCreationTokens: number
+  cacheRatio: number | null
+}
+
+function parseLogCacheMeta(other?: string): LogCacheMeta {
+  if (!other) return { cacheTokens: 0, cacheCreationTokens: 0, cacheRatio: null }
+  try {
+    const parsed = JSON.parse(other) as Record<string, unknown>
+    const cacheTokens = Math.max(0, Number(parsed.cache_tokens || 0) || 0)
+    const cacheCreationTokens = Math.max(0, Number(parsed.cache_creation_tokens || 0) || 0)
+    const cacheRatio =
+      typeof parsed.cache_ratio === 'number' && Number.isFinite(parsed.cache_ratio)
+        ? parsed.cache_ratio
+        : null
+    return { cacheTokens, cacheCreationTokens, cacheRatio }
+  } catch {
+    return { cacheTokens: 0, cacheCreationTokens: 0, cacheRatio: null }
+  }
+}
+
+function formatCompactTokens(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`
+  if (value >= 10_000) return `${(value / 1_000).toFixed(1)}k`
+  return value.toLocaleString('en-US')
 }
 
 export function LogsPage({ user, status, lang }: LogsPageProps) {
@@ -358,6 +387,41 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
       )}
 
       <div className='ef-panel overflow-x-auto'>
+        {subTab === 'usage' && (() => {
+          let totalPrompt = 0
+          let totalCacheRead = 0
+          let totalCacheWrite = 0
+          for (const item of logs) {
+            if (item.type !== 2) continue
+            const cm = parseLogCacheMeta(item.other)
+            totalPrompt += Math.max(0, Number(item.prompt_tokens || 0))
+            totalCacheRead += cm.cacheTokens
+            totalCacheWrite += cm.cacheCreationTokens
+          }
+          if (totalPrompt <= 0 || (totalCacheRead <= 0 && totalCacheWrite <= 0)) return null
+          const rate = Math.min(100, (totalCacheRead / totalPrompt) * 100)
+          return (
+            <div className='flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 px-4 py-2 text-[11px]'>
+              <span className='inline-flex items-center gap-1.5 font-bold text-[var(--ef-blue)]'>
+                <Zap className='size-3.5 shrink-0' />
+                <span>
+                  {pick(
+                    lang,
+                    `本页缓存命中率 ${rate.toFixed(1)}%`,
+                    `Page cache hit rate ${rate.toFixed(1)}%`
+                  )}
+                </span>
+              </span>
+              <span className='ef-mono text-[var(--ef-ink-2)]'>
+                {pick(
+                  lang,
+                  `命中 ${formatCompactTokens(totalCacheRead)} / 输入 ${formatCompactTokens(totalPrompt)}${totalCacheWrite > 0 ? ` · 写入 ${formatCompactTokens(totalCacheWrite)}` : ''}`,
+                  `Read ${formatCompactTokens(totalCacheRead)} / Prompt ${formatCompactTokens(totalPrompt)}${totalCacheWrite > 0 ? ` · Write ${formatCompactTokens(totalCacheWrite)}` : ''}`
+                )}
+              </span>
+            </div>
+          )
+        })()}
         {subTab === 'usage' ? (
           <table className='w-full text-left text-xs'>
             <thead>
@@ -402,6 +466,11 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                     status.usd_exchange_rate
                   )
                   const showSavings = l.type === 2 && l.quota > 0
+                  const cacheMeta = parseLogCacheMeta(l.other)
+                  const cacheHitRate =
+                    l.prompt_tokens > 0 && cacheMeta.cacheTokens > 0
+                      ? Math.min(100, (cacheMeta.cacheTokens / l.prompt_tokens) * 100)
+                      : 0
                   return (
                     <Fragment key={l.id}>
                       <tr
@@ -429,7 +498,37 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                         <td className='px-3 py-2.5'>{l.token_name || '—'}</td>
                         <td className='ef-mono px-3 py-2.5 font-bold'>{l.model_name || '—'}</td>
                         <td className='ef-mono px-3 py-2.5'>
-                          {l.prompt_tokens} / {l.completion_tokens}
+                          <div>
+                            {l.prompt_tokens} / {l.completion_tokens}
+                          </div>
+                          {(cacheMeta.cacheTokens > 0 || cacheMeta.cacheCreationTokens > 0) && (
+                            <div className='mt-1 flex flex-wrap items-center gap-1'>
+                              {cacheMeta.cacheTokens > 0 && (
+                                <span
+                                  className='inline-flex items-center gap-1 border border-[var(--ef-blue)]/35 bg-[var(--ef-blue)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-blue)]'
+                                  title={pick(
+                                    lang,
+                                    `缓存命中 ${cacheMeta.cacheTokens.toLocaleString('en-US')} tokens${cacheMeta.cacheRatio !== null ? `，缓存倍率 ×${cacheMeta.cacheRatio}` : ''}`,
+                                    `Cache read ${cacheMeta.cacheTokens.toLocaleString('en-US')} tokens${cacheMeta.cacheRatio !== null ? `, ratio ×${cacheMeta.cacheRatio}` : ''}`
+                                  )}
+                                >
+                                  <Zap className='size-2.5 shrink-0' />
+                                  <span>
+                                    {`${cacheMeta.cacheTokens.toLocaleString('en-US')} · ${cacheHitRate.toFixed(1)}%`}
+                                  </span>
+                                </span>
+                              )}
+                              {cacheMeta.cacheCreationTokens > 0 && (
+                                <span className='border border-[var(--ef-rule)] bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
+                                  {pick(
+                                    lang,
+                                    `写 ${cacheMeta.cacheCreationTokens.toLocaleString('en-US')}`,
+                                    `W ${cacheMeta.cacheCreationTokens.toLocaleString('en-US')}`
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className='ef-mono px-3 py-2.5'>{l.use_time}s</td>
                         <td className='ef-mono px-3 py-2.5'>
@@ -463,6 +562,35 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                                   {l.is_stream ? 'SSE_STREAM' : 'STANDARD'}
                                 </div>
                               </div>
+                              {(cacheMeta.cacheTokens > 0 || cacheMeta.cacheRatio !== null) && (
+                                <div>
+                                  <div className='ef-eyebrow text-[10px]'>
+                                    {pick(lang, '缓存命中 (CACHE READ)', 'CACHE READ')}
+                                  </div>
+                                  <div className='ef-mono mt-0.5 inline-flex flex-wrap items-center gap-1.5 font-bold text-[var(--ef-blue)]'>
+                                    <Zap className='size-3 shrink-0' />
+                                    <span>
+                                      {`${cacheMeta.cacheTokens.toLocaleString('en-US')} tokens`}
+                                      {cacheMeta.cacheTokens > 0 ? ` (${cacheHitRate.toFixed(1)}%)` : ''}
+                                    </span>
+                                    {cacheMeta.cacheRatio !== null && (
+                                      <span className='border border-[var(--ef-blue)]/35 bg-[var(--ef-blue)]/10 px-1 py-0.5 text-[10px]'>
+                                        {`×${cacheMeta.cacheRatio}`}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                              {cacheMeta.cacheCreationTokens > 0 && (
+                                <div>
+                                  <div className='ef-eyebrow text-[10px]'>
+                                    {pick(lang, '缓存写入 (CACHE WRITE)', 'CACHE WRITE')}
+                                  </div>
+                                  <div className='ef-mono mt-0.5'>
+                                    {`${cacheMeta.cacheCreationTokens.toLocaleString('en-US')} tokens`}
+                                  </div>
+                                </div>
+                              )}
                               {showSavings && (
                                 <div>
                                   <div className='ef-eyebrow text-[10px]'>
