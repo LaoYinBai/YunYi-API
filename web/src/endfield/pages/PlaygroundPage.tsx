@@ -12,6 +12,7 @@ import {
 import { EndfieldSelect } from '../EndfieldSelect'
 import { pick, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
+import { ImagePlaygroundSection } from './ImagePlaygroundSection'
 
 interface PlaygroundPageProps {
   status: SystemStatus
@@ -55,7 +56,8 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
         (t) => t.status === 1 && !t.name.startsWith('__smoke_test')
       )
       setTokens(active)
-      if (active.length > 0) setSelectedTokenId(String(active[0].id))
+      const firstChat = active.find((t) => (t.group || '').trim() !== 'Image')
+      if (firstChat) setSelectedTokenId(String(firstChat.id))
     })
     void fetchUserModels().then((list) => {
       setModels(list)
@@ -63,8 +65,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     })
   }, [])
 
+  const llmTokens = tokens.filter((t) => (t.group || '').trim() !== 'Image')
   const selectedTokenGroup =
-    tokens.find((t) => String(t.id) === selectedTokenId)?.group ?? ''
+    llmTokens.find((t) => String(t.id) === selectedTokenId)?.group ?? ''
 
   // 选中密钥变化时，按该密钥的分组拉取可用模型；无分组（或未选密钥）时用全量列表
   useEffect(() => {
@@ -303,11 +306,11 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               options={[
                 {
                   value: '',
-                  label: tokens.length
+                  label: llmTokens.length
                     ? pick(lang, '-- 选择账号密钥 --', '-- Select key --')
                     : pick(lang, '暂无启用密钥，请在下方粘贴', 'No active keys'),
                 },
-                ...tokens.map((t) => ({
+                ...llmTokens.map((t) => ({
                   value: String(t.id),
                   label: `${t.name} (${t.group || 'default'})`,
                   icon: <ProviderIcon hints={[t.group, t.name]} size={14} />,
@@ -494,6 +497,8 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           </form>
         </div>
       </div>
+
+      <ImagePlaygroundSection baseUrl={baseUrl} tokens={tokens} lang={lang} />
     </div>
   )
 }
