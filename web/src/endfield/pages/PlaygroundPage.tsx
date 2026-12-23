@@ -1,5 +1,19 @@
-import { Globe, Send, Square, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  ArrowUp,
+  ChevronDown,
+  Globe,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  SquarePen,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import {
   fetchTokens,
@@ -14,6 +28,15 @@ import {
 import { EndfieldSelect } from '../EndfieldSelect'
 import { pick, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
+import { ChatMarkdown } from './ChatMarkdown'
+import {
+  createEmptySession,
+  deriveSessionTitle,
+  loadChatSessions,
+  saveChatSessions,
+  type ChatMsg,
+  type ChatSession,
+} from './chatStorage'
 import { ImagePlaygroundSection } from './ImagePlaygroundSection'
 
 interface PlaygroundPageProps {
@@ -21,15 +44,16 @@ interface PlaygroundPageProps {
   lang: Lang
 }
 
-interface ChatMsg {
-  id: number
-  role: 'user' | 'assistant'
-  content: string
-  meta?: string
-  sources?: PlaygroundSearchResult[]
-}
+type StudioMode = 'chat' | 'image'
 
 export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
+  const [studioMode, setStudioMode] = useState<StudioMode>('chat')
+  const [modeMenuOpen, setModeMenuOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  )
+  const [paramsOpen, setParamsOpen] = useState(false)
+
   const [tokens, setTokens] = useState<TokenItem[]>([])
   const [models, setModels] = useState<string[]>([])
   const [scopedModels, setScopedModels] = useState<string[] | null>(null)
@@ -41,15 +65,27 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [stream, setStream] = useState(true)
   const [webSearch, setWebSearch] = useState(false)
 
+  const [sessions, setSessions] = useState<ChatSession[]>(() => loadChatSessions())
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
+
   const abortRef = useRef<AbortController | null>(null)
   const msgIdRef = useRef(0)
   const keyCacheRef = useRef<Record<number, string>>({})
+  const modeMenuRef = useRef<HTMLDivElement | null>(null)
+  const paramsRef = useRef<HTMLDivElement | null>(null)
+  const scrollEndRef = useRef<HTMLDivElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   const baseUrl = `${status.server_address || window.location.origin}/v1`
+
+  const llmTokens = useMemo(
+    () => tokens.filter((t) => (t.group || '').trim() !== 'Image'),
+    [tokens]
+  )
 
   useEffect(() => {
     void fetchTokens(1, 50).then((res) => {
@@ -69,11 +105,39 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     })
   }, [])
 
-  const llmTokens = tokens.filter((t) => (t.group || '').trim() !== 'Image')
+  // Close popovers on outside click
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (modeMenuRef.current && !modeMenuRef.current.contains(e.target as Node)) {
+        setModeMenuOpen(false)
+      }
+      if (paramsRef.current && !paramsRef.current.contains(e.target as Node)) {
+        setParamsOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [])
+
+  // Auto-scroll on new messages / stream chunks
+  useEffect(() => {
+    if (studioMode === 'chat' && messages.length > 0) {
+      scrollEndRef.current?.scrollIntoView({ behavior: running ? 'auto' : 'smooth' })
+    }
+  }, [messages, studioMode, running])
+
+  // Auto-grow textarea
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }, [input, messages.length, studioMode])
+
   const selectedTokenGroup =
     llmTokens.find((t) => String(t.id) === selectedTokenId)?.group ?? ''
 
-  // 选中密钥变化时，按该密钥的分组拉取可用模型；无分组（或未选密钥）时用全量列表
+  // Strictly scope models to the selected non-Image key's group
   useEffect(() => {
     const group = selectedTokenGroup.trim()
     if (!group) {
@@ -91,12 +155,79 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
 
   const visibleModels = scopedModels ?? models
 
-  // 分组变化后，若当前模型不在新分组内，自动切到该分组第一个模型
   useEffect(() => {
     if (visibleModels.length > 0 && model && !visibleModels.includes(model)) {
       setModel(visibleModels[0])
     }
   }, [visibleModels, model])
+
+  // Persist current conversation into localStorage
+  const commitMessagesToSession = (sessionId: string, nextMsgs: ChatMsg[], titleHint?: string) => {
+    setSessions((prev) => {
+      const now = Date.now()
+      const idx = prev.findIndex((s) => s.id === sessionId)
+      let updated: ChatSession[]
+      if (idx >= 0) {
+        const current = prev[idx]
+        const nextTitle =
+          current.messages.length === 0 && titleHint
+            ? deriveSessionTitle(titleHint)
+            : current.title
+        updated = [...prev]
+        updated[idx] = { ...current, title: nextTitle, updatedAt: now, messages: nextMsgs }
+      } else {
+        const created: ChatSession = {
+          id: sessionId,
+          title: deriveSessionTitle(titleHint || nextMsgs[0]?.content || '新对话'),
+          createdAt: now,
+          updatedAt: now,
+          messages: nextMsgs,
+        }
+        updated = [created, ...prev]
+      }
+      updated.sort((a, b) => b.updatedAt - a.updatedAt)
+      saveChatSessions(updated)
+      return updated
+    })
+  }
+
+  const handleNewChat = () => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setRunning(false)
+    setError('')
+    setActiveSessionId(null)
+    setMessages([])
+    setInput('')
+    setStudioMode('chat')
+    if (window.innerWidth < 1024) setSidebarOpen(false)
+  }
+
+  const handleSelectSession = (session: ChatSession) => {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setRunning(false)
+    setError('')
+    setActiveSessionId(session.id)
+    setMessages(session.messages)
+    const maxId = session.messages.reduce((m, item) => Math.max(m, item.id), 0)
+    msgIdRef.current = maxId
+    setStudioMode('chat')
+    if (window.innerWidth < 1024) setSidebarOpen(false)
+  }
+
+  const handleDeleteSession = (id: string) => {
+    setSessions((prev) => {
+      const next = prev.filter((s) => s.id !== id)
+      saveChatSessions(next)
+      return next
+    })
+    if (activeSessionId === id) {
+      setActiveSessionId(null)
+      setMessages([])
+      setError('')
+    }
+  }
 
   const resolveApiKey = async (): Promise<string | null> => {
     if (manualKey.trim()) {
@@ -119,37 +250,42 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     setRunning(false)
   }
 
-  const handleSend = async (e: FormEvent) => {
-    e.preventDefault()
+  const sendPrompt = async (rawText: string, forceWebSearch?: boolean) => {
     setError('')
-    const text = input.trim()
+    const text = rawText.trim()
     if (!text || running) return
     if (!model.trim()) {
-      setError(pick(lang, '请选择目标模型 ID', 'Please select a model ID'))
+      setError(pick(lang, '请先在顶部选择目标模型', 'Please select a model first'))
       return
     }
 
     const apiKey = await resolveApiKey()
     if (!apiKey) {
+      setParamsOpen(true)
       setError(
         pick(
           lang,
-          '未检测到可用密钥，请先在「密钥」页签发或手动粘贴 API Key',
-          'No API key available. Issue one under Keys or paste a key.'
+          '请先在右上角「参数」中选择一个可用密钥或粘贴 sk-... Key',
+          'Please select an API key or paste an sk-... key in Settings'
         )
       )
       return
     }
 
-    const nextMessages: ChatMsg[] = [
-      ...messages,
-      { id: (msgIdRef.current += 1), role: 'user', content: text },
-    ]
+    const useSearch = forceWebSearch ?? webSearch
+    const sessionId = activeSessionId || createEmptySession(deriveSessionTitle(text)).id
+    if (!activeSessionId) setActiveSessionId(sessionId)
+
+    const userMsg: ChatMsg = { id: (msgIdRef.current += 1), role: 'user', content: text }
     const assistantMsgId = (msgIdRef.current += 1)
-    setMessages([
+    const activeModel = model.trim()
+    const nextMessages: ChatMsg[] = [...messages, userMsg]
+    const draftMessages: ChatMsg[] = [
       ...nextMessages,
-      { id: assistantMsgId, role: 'assistant', content: '' },
-    ])
+      { id: assistantMsgId, role: 'assistant', content: '', model: activeModel },
+    ]
+    setMessages(draftMessages)
+    commitMessagesToSession(sessionId, draftMessages, text)
     setInput('')
     setRunning(true)
 
@@ -160,7 +296,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
 
     let searchContext = ''
     let searchSources: PlaygroundSearchResult[] = []
-    if (webSearch) {
+    if (useSearch) {
       try {
         const searchRes = await searchPlaygroundWeb(text)
         if (!searchRes?.success) {
@@ -179,9 +315,11 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
         }
       } catch (searchErr: unknown) {
         const msgText =
-          searchErr instanceof Error ? searchErr.message : pick(lang, '联网搜索失败', 'Web search failed')
+          searchErr instanceof Error
+            ? searchErr.message
+            : pick(lang, '联网搜索失败', 'Web search failed')
         setError(msgText)
-        setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId))
+        setMessages(messages)
         setRunning(false)
         return
       }
@@ -196,7 +334,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     const rawTemp = temperature.trim()
     const parsedTemp = rawTemp === '' ? null : Number(rawTemp)
     const requestBody: Record<string, unknown> = {
-      model: model.trim(),
+      model: activeModel,
       messages: reqMessages,
       stream,
     }
@@ -239,334 +377,631 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             const payload = trimmed.slice(5).trim()
             if (payload === '[DONE]') continue
             try {
-              const json = JSON.parse(payload)
-              const delta = json?.choices?.[0]?.delta?.content
-              if (typeof delta === 'string' && delta) {
+              const json = JSON.parse(payload) as {
+                choices?: Array<{ delta?: { content?: string } }>
+              }
+              const delta = json.choices?.[0]?.delta?.content
+              if (delta) {
                 if (ttftMs === null) ttftMs = Math.round(performance.now() - t0)
                 acc += delta
-                setMessages((prev) => {
-                  const copy = [...prev]
-                  const last = copy.at(-1)
-                  if (!last) return copy
-                  copy[copy.length - 1] = { ...last, content: acc }
-                  return copy
-                })
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === assistantMsgId ? { ...m, content: acc } : m))
+                )
               }
             } catch {
-              // ignore non-JSON SSE lines
+              // skip non-JSON SSE lines
             }
           }
         }
 
         const totalMs = Math.round(performance.now() - t0)
+        const meta = `TTFT ${ttftMs ?? totalMs}ms · ${totalMs}ms`
         setMessages((prev) => {
-          const copy = [...prev]
-          const last = copy.at(-1)
-          if (!last) return copy
-          copy[copy.length - 1] = {
-            ...last,
-            content: acc || '(empty response)',
-            meta: `${model.trim()} · TTFT ${ttftMs ?? totalMs}ms · TOTAL ${totalMs}ms`,
-          }
-          return copy
+          const finalMsgs = prev.map((m) =>
+            m.id === assistantMsgId ? { ...m, content: acc, meta, sources: searchSources } : m
+          )
+          commitMessagesToSession(sessionId, finalMsgs, text)
+          return finalMsgs
         })
       } else {
-        const data = await resp.json()
+        const json = (await resp.json()) as {
+          choices?: Array<{ message?: { content?: string } }>
+          usage?: { total_tokens?: number }
+        }
         const totalMs = Math.round(performance.now() - t0)
-        const reply =
-          data?.choices?.[0]?.message?.content ??
-          JSON.stringify(data, null, 2)
-        const usage = data?.usage
-          ? ` · IN ${data.usage.prompt_tokens ?? 0} / OUT ${data.usage.completion_tokens ?? 0}`
-          : ''
+        const content = json.choices?.[0]?.message?.content ?? ''
+        const meta = `${totalMs}ms${json.usage?.total_tokens ? ` · ${json.usage.total_tokens} tok` : ''}`
         setMessages((prev) => {
-          const copy = [...prev]
-          const last = copy.at(-1)
-          if (!last) return copy
-          copy[copy.length - 1] = {
-            ...last,
-            content: String(reply),
-            meta: `${model.trim()} · ${totalMs}ms${usage}`,
-          }
-          return copy
+          const finalMsgs = prev.map((m) =>
+            m.id === assistantMsgId ? { ...m, content, meta, sources: searchSources } : m
+          )
+          commitMessagesToSession(sessionId, finalMsgs, text)
+          return finalMsgs
         })
       }
-    } catch (e: unknown) {
-      if ((e as { name?: string })?.name !== 'AbortError') {
-        const msg = e instanceof Error ? e.message : String(e)
-        setError(msg)
-        setMessages((prev) => prev.slice(0, -1))
-      }
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError') return
+      setError(err instanceof Error ? err.message : String(err))
+      setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId))
     } finally {
       abortRef.current = null
       setRunning(false)
     }
   }
 
-  return (
-    <div className='space-y-6'>
-      <div className='flex flex-wrap items-end justify-between gap-4 border-b border-[var(--ef-rule)] pb-5'>
-        <div>
-          <div className='ef-eyebrow'>{'// 04 · API_PLAYGROUND'}</div>
-          <h1 className='mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl'>
-            {pick(lang, '在线接口调试终端', 'API Playground')}
-          </h1>
-        </div>
-        <button
-          type='button'
-          onClick={() => {
-            setMessages([])
-            setError('')
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    void sendPrompt(input)
+  }
+
+  const starters = [
+    {
+      label: pick(lang, '查一下今天的 AI 行业要闻', 'Today’s top AI news'),
+      prompt: pick(lang, '帮我总结今天最新的 AI 行业重要新闻', 'Summarize today’s top AI industry news'),
+      search: true,
+    },
+    {
+      label: pick(lang, '写一段带注释的 Python 快速排序', 'Python quicksort with comments'),
+      prompt: pick(lang, '用 Python 写一段带详细注释的快速排序，并分析时间复杂度', 'Write a commented Python quicksort and explain time complexity'),
+      search: false,
+    },
+    {
+      label: pick(lang, 'DeepSeek 和 Claude 怎么选？', 'DeepSeek vs Claude?'),
+      prompt: pick(lang, '日常写作业、查资料、写代码，DeepSeek 和 Claude 分别适合什么场景？简洁对比', 'Compare DeepSeek vs Claude for study, research, and coding'),
+      search: false,
+    },
+  ]
+
+  const composerBox = (centered: boolean) => (
+    <form
+      onSubmit={handleSubmit}
+      className={`mx-auto w-full ${centered ? 'max-w-2xl' : 'max-w-3xl'}`}
+    >
+      <div className='rounded-2xl border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-3 shadow-lg transition-colors focus-within:border-[var(--ef-signal)]/70'>
+        <textarea
+          ref={textareaRef}
+          rows={centered ? 2 : 1}
+          className='w-full resize-none bg-transparent px-2 py-1 text-sm leading-relaxed text-[var(--ef-ink)] placeholder:text-[var(--ef-ink-2)]/70 focus:outline-none'
+          placeholder={
+            webSearch
+              ? pick(lang, '输入问题（已开启联网搜索）...', 'Ask anything (web search ON)...')
+              : pick(lang, '问点什么...（Enter 发送，Shift+Enter 换行）', 'Ask anything... (Enter to send, Shift+Enter for newline)')
+          }
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void sendPrompt(input)
+            }
           }}
-          className='ef-btn-outline inline-flex h-9 items-center gap-1.5 px-3.5 text-xs uppercase'
-        >
-          <Trash2 className='size-3.5' />
-          <span>{pick(lang, '清空会话', 'Clear')}</span>
-        </button>
-      </div>
-
-      <div className='grid grid-cols-1 gap-6 lg:grid-cols-12'>
-        {/* Left Config Rail */}
-        <div className='ef-panel space-y-4 p-5 lg:col-span-4'>
-          <div className='ef-eyebrow text-[var(--ef-ink)]'>{'// REQUEST_PARAMETERS'}</div>
-
-          <div>
-            <label className='ef-eyebrow mb-1 block'>
-              {pick(lang, '使用已有密钥', 'API KEY')}
-            </label>
-            <EndfieldSelect
-              mono
-              value={selectedTokenId}
-              onValueChange={setSelectedTokenId}
-              options={[
-                {
-                  value: '',
-                  label: llmTokens.length
-                    ? pick(lang, '-- 选择账号密钥 --', '-- Select key --')
-                    : pick(lang, '暂无启用密钥，请在下方粘贴', 'No active keys'),
-                },
-                ...llmTokens.map((t) => ({
-                  value: String(t.id),
-                  label: `${t.name} (${t.group || 'default'})`,
-                  icon: <ProviderIcon hints={[t.group, t.name]} size={14} />,
-                })),
-              ]}
-            />
-          </div>
-
-          <div>
-            <label className='ef-eyebrow mb-1 block'>
-              {pick(lang, '或手动输入 Key（优先）', 'OR PASTE KEY (OVERRIDE)')}
-            </label>
-            <input
-              type='password'
-              className='ef-input ef-mono'
-              placeholder='sk-...'
-              value={manualKey}
-              onChange={(e) => setManualKey(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className='ef-eyebrow mb-1 block'>
-              {pick(lang, '目标模型 ID', 'MODEL ID')}
-            </label>
-            <EndfieldSelect
-              mono
-              value={model}
-              onValueChange={setModel}
-              placeholder={
-                visibleModels.length === 0
-                  ? pick(lang, '暂无可用模型', 'No models available')
-                  : pick(lang, '选择模型', 'Select a model')
-              }
-              options={visibleModels.map((m) => ({
-                value: m,
-                label: m,
-                icon: <ProviderIcon hints={[m]} size={14} />,
-              }))}
-            />
-            {selectedTokenGroup && scopedModels && (
-              <div className='ef-mono mt-1 text-[10px] text-[var(--ef-ink-2)]'>
-                {pick(
-                  lang,
-                  `仅显示「${selectedTokenGroup}」分组可用模型`,
-                  `Only models available to group "${selectedTokenGroup}"`
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className='grid grid-cols-2 gap-3'>
-            <div>
-              <label className='ef-eyebrow mb-1 block'>TEMPERATURE</label>
-              <input
-                type='number'
-                step='0.1'
-                min='0'
-                max='2'
-                className='ef-input ef-mono'
-                placeholder={pick(lang, '默认（留空）', 'Default')}
-                value={temperature}
-                onChange={(e) => setTemperature(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className='ef-eyebrow mb-1 block'>MODE</label>
-              <button
-                type='button'
-                onClick={() => setStream((s) => !s)}
-                className={`ef-mono h-10 w-full border text-xs font-bold ${
-                  stream
-                    ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
-                    : 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] text-[var(--ef-ink-2)]'
-                }`}
-              >
-                {stream ? 'SSE STREAM' : 'JSON SYNC'}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type='button'
-            onClick={() => setWebSearch((v) => !v)}
-            className={`ef-mono flex h-9 w-full items-center justify-between border px-3 text-xs font-bold transition-colors ${
-              webSearch
-                ? 'border-[var(--ef-blue)] bg-[var(--ef-blue)]/15 text-[var(--ef-blue)]'
-                : 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-            }`}
-          >
-            <span className='inline-flex items-center gap-1.5'>
+        />
+        <div className='mt-2 flex flex-wrap items-center justify-between gap-2 px-1'>
+          <div className='flex flex-wrap items-center gap-1.5'>
+            <button
+              type='button'
+              onClick={() => setWebSearch((v) => !v)}
+              className={`ef-mono inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                webSearch
+                  ? 'border-[var(--ef-blue)] bg-[var(--ef-blue)]/15 text-[var(--ef-blue)]'
+                  : 'border-[var(--ef-rule)] text-[var(--ef-ink-2)] hover:border-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+              }`}
+            >
               <Globe className='size-3.5 shrink-0' />
-              <span>{pick(lang, '联网搜索（Tavily）', 'Web Search (Tavily)')}</span>
-            </span>
-            <span>{webSearch ? 'ON' : 'OFF'}</span>
-          </button>
-
-          <div>
-            <label className='ef-eyebrow mb-1 block'>SYSTEM_PROMPT</label>
-            <textarea
-              rows={3}
-              className='ef-input w-full resize-y py-2 text-xs'
-              placeholder={pick(lang, '可选系统提示词...', 'Optional system prompt...')}
-              value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
-            />
-          </div>
-
-          <div className='border-t border-[var(--ef-rule)] pt-3 text-[11px] text-[var(--ef-ink-2)]'>
-            <div className='ef-mono truncate'>ENDPOINT: {baseUrl}/chat/completions</div>
-          </div>
-        </div>
-
-        {/* Right Chat Terminal */}
-        <div className='ef-panel flex min-h-[520px] flex-col lg:col-span-8'>
-          <div className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-5 py-3'>
-            <span className='ef-eyebrow text-[var(--ef-ink)]'>
-              {'// DISPATCH_TERMINAL'}
-            </span>
-          </div>
-
-          <div className='flex-1 space-y-4 overflow-y-auto p-5'>
-            {messages.length === 0 ? (
-              <div className='ef-hatch flex h-full min-h-[300px] flex-col items-center justify-center p-6 text-center'>
-                <div className='ef-mono text-xs text-[var(--ef-ink-2)]'>
-                  {pick(
-                    lang,
-                    '选择密钥与模型后，在下方输入消息即可验证接口连通性与响应延迟。',
-                    'Select a key and model, then send a test prompt to verify connectivity & latency.'
-                  )}
-                </div>
-              </div>
-            ) : (
-              messages.map((m, idx) => (
-                <div
-                  key={m.id}
-                  className={`border p-4 text-sm ${
-                    m.role === 'user'
-                      ? 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60'
-                      : 'border-l-2 border-[var(--ef-rule)] border-l-[var(--ef-signal)] bg-[var(--ef-panel)]'
-                  }`}
-                >
-                  <div className='ef-mono mb-1.5 flex items-center justify-between text-[10px] text-[var(--ef-ink-2)]'>
-                    <span className='font-bold uppercase'>{m.role}</span>
-                    {m.meta && <span>{m.meta}</span>}
-                  </div>
-                  <div className='whitespace-pre-wrap break-words leading-relaxed'>
-                    {m.content || (running && idx === messages.length - 1 ? '...' : '')}
-                  </div>
-                  {m.sources && m.sources.length > 0 && (
-                    <div className='mt-3 flex flex-wrap gap-1.5 border-t border-[var(--ef-rule)]/60 pt-2.5'>
-                      {m.sources.map((src, si) => (
-                        <a
-                          key={src.url}
-                          href={src.url}
-                          target='_blank'
-                          rel='noreferrer'
-                          className='ef-mono inline-flex max-w-full items-center gap-1 border border-[var(--ef-blue)]/30 bg-[var(--ef-blue)]/10 px-2 py-0.5 text-[10px] text-[var(--ef-blue)] hover:underline'
-                          title={src.url}
-                        >
-                          <Globe className='size-2.5 shrink-0' />
-                          <span className='truncate'>{`[${si + 1}] ${src.title || src.url}`}</span>
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))
+              <span>{pick(lang, '联网搜索', 'Search')}</span>
+            </button>
+            {selectedTokenGroup && (
+              <span className='ef-mono rounded-full border border-[var(--ef-rule)] px-2.5 py-1 text-[10px] text-[var(--ef-ink-2)]'>
+                {selectedTokenGroup}
+              </span>
             )}
           </div>
 
-          {error && (
-            <div className='mx-5 mb-2 border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
-              {error}
-            </div>
-          )}
-
-          <form
-            onSubmit={handleSend}
-            className='flex items-end gap-2 border-t border-[var(--ef-rule)] p-4'
-          >
-            <textarea
-              rows={2}
-              className='ef-input flex-1 resize-none py-2 text-sm'
-              placeholder={pick(
-                lang,
-                '输入测试消息（Ctrl+Enter 发送）...',
-                'Type a test prompt (Ctrl+Enter to send)...'
-              )}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                  e.preventDefault()
-                  void handleSend(e as unknown as FormEvent)
-                }
-              }}
-            />
+          <div className='flex items-center gap-2'>
             {running ? (
               <button
                 type='button'
                 onClick={handleStop}
-                className='ef-btn-outline inline-flex h-11 items-center gap-1.5 px-4 text-xs text-[var(--ef-red)] uppercase'
+                className='inline-flex size-8 items-center justify-center rounded-full border border-[var(--ef-red)]/60 bg-[var(--ef-red)]/15 text-[var(--ef-red)] transition-transform active:scale-95'
+                title={pick(lang, '停止生成', 'Stop')}
               >
-                <Square className='size-3.5' />
-                <span>{pick(lang, '停止', 'Stop')}</span>
+                <Square className='size-3.5 fill-current' />
               </button>
             ) : (
               <button
                 type='submit'
-                className='ef-btn-signal ef-cut-btn inline-flex h-11 items-center gap-1.5 px-5 text-xs uppercase'
+                disabled={!input.trim()}
+                className='inline-flex size-8 items-center justify-center rounded-full bg-[var(--ef-signal)] text-[var(--ef-on-signal)] transition-all hover:brightness-105 active:scale-95 disabled:opacity-35'
+                title={pick(lang, '发送', 'Send')}
               >
-                <Send className='size-3.5' />
-                <span>{pick(lang, '发送', 'Send')}</span>
+                <ArrowUp className='size-4 stroke-[2.5]' />
               </button>
             )}
-          </form>
+          </div>
         </div>
       </div>
+    </form>
+  )
 
-      <ImagePlaygroundSection baseUrl={baseUrl} tokens={tokens} lang={lang} />
+  return (
+    <div className='relative flex min-h-[calc(100vh-140px)] overflow-hidden rounded-xl border border-[var(--ef-rule)] bg-[var(--ef-paper)]/60'>
+      {/* Left Sidebar (Desktop collapsible / Mobile drawer) */}
+      <AnimatePresence initial={false}>
+        {sidebarOpen && (
+          <motion.aside
+            key='playground-sidebar'
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 256, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
+            className='z-20 flex shrink-0 flex-col overflow-hidden border-r border-[var(--ef-rule)] bg-[var(--ef-panel)] max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-2xl'
+          >
+            {/* Sidebar Top: Mode Switcher Dropdown (ChatGPT style) */}
+            <div className='flex items-center justify-between gap-2 px-3 pt-3 pb-2'>
+              <div ref={modeMenuRef} className='relative min-w-0 flex-1'>
+                <button
+                  type='button'
+                  onClick={() => setModeMenuOpen((v) => !v)}
+                  className='flex w-full items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-left text-sm font-extrabold tracking-tight text-[var(--ef-ink)] transition-colors hover:bg-[var(--ef-panel-muted)]'
+                >
+                  <span className='inline-flex min-w-0 items-center gap-2 truncate'>
+                    {studioMode === 'chat' ? (
+                      <MessageSquare className='size-4 shrink-0 text-[var(--ef-signal)]' />
+                    ) : (
+                      <Sparkles className='size-4 shrink-0 text-[var(--ef-signal)]' />
+                    )}
+                    <span className='truncate'>
+                      {studioMode === 'chat'
+                        ? pick(lang, '云驿 Chat', 'YunYi Chat')
+                        : pick(lang, '云驿 生图', 'YunYi Image')}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`size-4 shrink-0 text-[var(--ef-ink-2)] transition-transform duration-150 ${
+                      modeMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {modeMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.14, ease: 'easeOut' }}
+                      className='absolute top-full left-0 z-30 mt-1.5 w-56 rounded-xl border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-1.5 shadow-2xl'
+                    >
+                      <button
+                        type='button'
+                        onClick={() => {
+                          setStudioMode('chat')
+                          setModeMenuOpen(false)
+                        }}
+                        className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                          studioMode === 'chat'
+                            ? 'bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                            : 'text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
+                        }`}
+                      >
+                        <MessageSquare className='mt-0.5 size-4 shrink-0 text-[var(--ef-signal)]' />
+                        <div>
+                          <div className='text-xs font-bold'>{pick(lang, '多模型 Chat', 'Multi-Model Chat')}</div>
+                          <div className='text-[10px] text-[var(--ef-ink-2)]'>
+                            {pick(lang, '对话 / 联网搜索 / 代码', 'Chat, Search & Code')}
+                          </div>
+                        </div>
+                      </button>
+                      <button
+                        type='button'
+                        onClick={() => {
+                          setStudioMode('image')
+                          setModeMenuOpen(false)
+                        }}
+                        className={`mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                          studioMode === 'image'
+                            ? 'bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                            : 'text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
+                        }`}
+                      >
+                        <Sparkles className='mt-0.5 size-4 shrink-0 text-[var(--ef-signal)]' />
+                        <div>
+                          <div className='text-xs font-bold'>{pick(lang, '生图工作台', 'Image Studio')}</div>
+                          <div className='text-[10px] text-[var(--ef-ink-2)]'>
+                            {pick(lang, '仅 Image 分组 · 文/图生图', 'Image group only · Gen & Edit')}
+                          </div>
+                        </div>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <button
+                type='button'
+                onClick={() => setSidebarOpen(false)}
+                className='rounded-lg p-1.5 text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
+                title={pick(lang, '收起侧栏', 'Collapse sidebar')}
+              >
+                <PanelLeftClose className='size-4' />
+              </button>
+            </div>
+
+            {/* New Chat Button */}
+            <div className='px-3 py-1'>
+              <button
+                type='button'
+                onClick={handleNewChat}
+                className='flex w-full items-center gap-2 rounded-lg border border-[var(--ef-rule)] px-3 py-2 text-xs font-bold text-[var(--ef-ink)] transition-colors hover:border-[var(--ef-signal)] hover:bg-[var(--ef-panel-muted)]'
+              >
+                <SquarePen className='size-3.5 text-[var(--ef-signal)]' />
+                <span>{pick(lang, '新聊天', 'New Chat')}</span>
+              </button>
+            </div>
+
+            {/* Local History List */}
+            <div className='mt-2 flex-1 overflow-y-auto px-2 pb-3'>
+              <div className='ef-mono px-2 py-1.5 text-[10px] tracking-wider text-[var(--ef-ink-2)] uppercase'>
+                {pick(lang, '最近对话', 'RECENT')}
+              </div>
+              {sessions.length === 0 ? (
+                <div className='px-2 py-4 text-[11px] text-[var(--ef-ink-2)]/70'>
+                  {pick(lang, '暂无本地会话记录', 'No local chats yet')}
+                </div>
+              ) : (
+                <div className='space-y-0.5'>
+                  {sessions.map((s) => {
+                    const active = studioMode === 'chat' && s.id === activeSessionId
+                    return (
+                      <div
+                        key={s.id}
+                        className={`group flex items-center justify-between gap-1 rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                          active
+                            ? 'bg-[var(--ef-panel-muted)] font-bold text-[var(--ef-ink)]'
+                            : 'text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)]/60 hover:text-[var(--ef-ink)]'
+                        }`}
+                      >
+                        <button
+                          type='button'
+                          onClick={() => handleSelectSession(s)}
+                          className='min-w-0 flex-1 truncate text-left'
+                          title={s.title}
+                        >
+                          {s.title}
+                        </button>
+                        <button
+                          type='button'
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleDeleteSession(s.id)
+                          }}
+                          className='shrink-0 rounded p-0.5 text-[var(--ef-ink-2)] opacity-0 transition-opacity hover:text-[var(--ef-red)] group-hover:opacity-100'
+                          title={pick(lang, '删除', 'Delete')}
+                        >
+                          <Trash2 className='size-3' />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className='border-t border-[var(--ef-rule)] px-3 py-2.5 text-[10px] text-[var(--ef-ink-2)]/80'>
+              {pick(lang, '聊天与图片均仅存于本浏览器本地', 'Stored in browser locally only')}
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content */}
+      <div className='flex min-w-0 flex-1 flex-col'>
+        {/* Top Bar */}
+        <div className='flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] bg-[var(--ef-panel)]/70 px-3 py-2 sm:px-4'>
+          <div className='flex min-w-0 items-center gap-2'>
+            {!sidebarOpen && (
+              <button
+                type='button'
+                onClick={() => setSidebarOpen(true)}
+                className='rounded-lg p-1.5 text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
+                title={pick(lang, '展开侧栏', 'Open sidebar')}
+              >
+                <PanelLeftOpen className='size-4' />
+              </button>
+            )}
+
+            {/* Quick mode switcher shown when sidebar is collapsed */}
+            {!sidebarOpen && (
+              <button
+                type='button'
+                onClick={() => setStudioMode((m) => (m === 'chat' ? 'image' : 'chat'))}
+                className='inline-flex items-center gap-1.5 rounded-lg border border-[var(--ef-rule)] px-2.5 py-1.5 text-xs font-bold text-[var(--ef-ink)] hover:border-[var(--ef-signal)]'
+              >
+                {studioMode === 'chat' ? (
+                  <>
+                    <Sparkles className='size-3.5 text-[var(--ef-signal)]' />
+                    <span>{pick(lang, '切到生图', 'Image')}</span>
+                  </>
+                ) : (
+                  <>
+                    <MessageSquare className='size-3.5 text-[var(--ef-signal)]' />
+                    <span>{pick(lang, '切到 Chat', 'Chat')}</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {studioMode === 'chat' && (
+              <div className='w-48 sm:w-64'>
+                <EndfieldSelect
+                  mono
+                  value={model}
+                  onValueChange={setModel}
+                  placeholder={pick(lang, '选择模型...', 'Select model...')}
+                  options={visibleModels.map((m) => ({
+                    value: m,
+                    label: m,
+                    icon: <ProviderIcon hints={[m]} size={14} />,
+                  }))}
+                />
+              </div>
+            )}
+          </div>
+
+          {studioMode === 'chat' && (
+            <div ref={paramsRef} className='relative flex items-center gap-2'>
+              <button
+                type='button'
+                onClick={() => setParamsOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  paramsOpen
+                    ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                    : 'border-[var(--ef-rule)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                }`}
+              >
+                <SlidersHorizontal className='size-3.5' />
+                <span className='hidden sm:inline'>{pick(lang, '密钥与参数', 'Settings')}</span>
+              </button>
+
+              <AnimatePresence>
+                {paramsOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                    transition={{ duration: 0.14, ease: 'easeOut' }}
+                    className='absolute top-full right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-4 shadow-2xl'
+                  >
+                    <div className='flex items-center justify-between'>
+                      <span className='ef-eyebrow text-[var(--ef-ink)]'>{'// CHAT_SETTINGS'}</span>
+                      <button
+                        type='button'
+                        onClick={() => setParamsOpen(false)}
+                        className='text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                      >
+                        <X className='size-4' />
+                      </button>
+                    </div>
+                    <div>
+                      <label className='ef-eyebrow mb-1 block'>
+                        {pick(lang, 'API 密钥（不含 Image 分组）', 'API KEY (NON-IMAGE)')}
+                      </label>
+                      <EndfieldSelect
+                        mono
+                        value={selectedTokenId}
+                        onValueChange={setSelectedTokenId}
+                        options={[
+                          {
+                            value: '',
+                            label: llmTokens.length
+                              ? pick(lang, '-- 选择账号密钥 --', '-- Select key --')
+                              : pick(lang, '暂无启用密钥，请在下方粘贴', 'No active keys'),
+                          },
+                          ...llmTokens.map((t) => ({
+                            value: String(t.id),
+                            label: `${t.name} (${t.group || 'default'})`,
+                            icon: <ProviderIcon hints={[t.group, t.name]} size={14} />,
+                          })),
+                        ]}
+                      />
+                    </div>
+                    <div>
+                      <label className='ef-eyebrow mb-1 block'>
+                        {pick(lang, '手动输入 Key（优先）', 'MANUAL KEY (OVERRIDE)')}
+                      </label>
+                      <input
+                        type='password'
+                        className='ef-input ef-mono'
+                        placeholder='sk-...'
+                        value={manualKey}
+                        onChange={(e) => setManualKey(e.target.value)}
+                      />
+                    </div>
+                    <div className='grid grid-cols-2 gap-2'>
+                      <div>
+                        <label className='ef-eyebrow mb-1 block'>TEMPERATURE</label>
+                        <input
+                          type='number'
+                          step='0.1'
+                          min='0'
+                          max='2'
+                          className='ef-input ef-mono'
+                          placeholder={pick(lang, '默认（留空）', 'Default')}
+                          value={temperature}
+                          onChange={(e) => setTemperature(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className='ef-eyebrow mb-1 block'>MODE</label>
+                        <button
+                          type='button'
+                          onClick={() => setStream((s) => !s)}
+                          className={`ef-mono h-10 w-full border text-xs font-bold ${
+                            stream
+                              ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                              : 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] text-[var(--ef-ink-2)]'
+                          }`}
+                        >
+                          {stream ? 'SSE STREAM' : 'JSON SYNC'}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className='ef-eyebrow mb-1 block'>SYSTEM_PROMPT</label>
+                      <textarea
+                        rows={2}
+                        className='ef-input w-full resize-y py-2 text-xs'
+                        placeholder={pick(lang, '可选系统提示词...', 'Optional system prompt...')}
+                        value={systemPrompt}
+                        onChange={(e) => setSystemPrompt(e.target.value)}
+                      />
+                    </div>
+                    <div className='ef-mono truncate text-[10px] text-[var(--ef-ink-2)]'>
+                      {`ENDPOINT: ${baseUrl}/chat/completions`}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+
+        {/* Mode Content with smooth transition */}
+        <AnimatePresence mode='wait'>
+          {studioMode === 'image' ? (
+            <motion.div
+              key='mode-image'
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className='flex-1 overflow-y-auto'
+            >
+              <ImagePlaygroundSection baseUrl={baseUrl} tokens={tokens} lang={lang} embedded />
+            </motion.div>
+          ) : (
+            <motion.div
+              key='mode-chat'
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className='flex flex-1 flex-col overflow-hidden'
+            >
+              {messages.length === 0 ? (
+                /* Empty state — ChatGPT-style centered greeting & composer */
+                <div className='flex flex-1 flex-col items-center justify-center px-4 py-12'>
+                  <motion.h1
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className='mb-6 text-center text-2xl font-bold tracking-tight text-[var(--ef-ink)] sm:text-3xl'
+                  >
+                    {pick(lang, '今天想问点什么？', 'What can I help with?')}
+                  </motion.h1>
+
+                  {error && (
+                    <div className='mb-4 w-full max-w-2xl rounded-lg border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
+                      {error}
+                    </div>
+                  )}
+
+                  {composerBox(true)}
+
+                  <div className='mt-5 flex w-full max-w-2xl flex-wrap justify-center gap-2'>
+                    {starters.map((st) => (
+                      <button
+                        key={st.label}
+                        type='button'
+                        onClick={() => {
+                          if (st.search) setWebSearch(true)
+                          void sendPrompt(st.prompt, st.search)
+                        }}
+                        className='inline-flex items-center gap-1.5 rounded-full border border-[var(--ef-rule)] bg-[var(--ef-panel)]/80 px-3.5 py-1.5 text-xs text-[var(--ef-ink-2)] transition-all hover:border-[var(--ef-signal)]/70 hover:text-[var(--ef-ink)]'
+                      >
+                        {st.search && <Globe className='size-3 text-[var(--ef-blue)]' />}
+                        <span>{st.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                /* Active conversation thread */
+                <>
+                  <div className='flex-1 overflow-y-auto px-4 py-6'>
+                    <div className='mx-auto max-w-3xl space-y-6'>
+                      {messages.map((m, idx) => (
+                        <motion.div
+                          key={m.id}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18, ease: 'easeOut' }}
+                          className={m.role === 'user' ? 'flex justify-end' : 'flex flex-col items-start'}
+                        >
+                          {m.role === 'user' ? (
+                            <div className='max-w-[85%] rounded-2xl border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--ef-ink)]'>
+                              {m.content}
+                            </div>
+                          ) : (
+                            <div className='w-full'>
+                              <div className='mb-1.5 flex items-center gap-2 text-[11px] text-[var(--ef-ink-2)]'>
+                                {m.model && (
+                                  <span className='ef-mono inline-flex items-center gap-1.5 font-bold text-[var(--ef-ink)]'>
+                                    <ProviderIcon hints={[m.model]} size={13} />
+                                    <span>{m.model}</span>
+                                  </span>
+                                )}
+                                {m.meta && <span className='ef-mono opacity-80'>{m.meta}</span>}
+                              </div>
+                              {m.content ? (
+                                <ChatMarkdown content={m.content} />
+                              ) : running && idx === messages.length - 1 ? (
+                                <div className='flex items-center gap-1.5 py-2'>
+                                  <span className='size-1.5 animate-pulse rounded-full bg-[var(--ef-signal)]' />
+                                  <span className='size-1.5 animate-pulse rounded-full bg-[var(--ef-signal)] [animation-delay:150ms]' />
+                                  <span className='size-1.5 animate-pulse rounded-full bg-[var(--ef-signal)] [animation-delay:300ms]' />
+                                </div>
+                              ) : null}
+                              {m.sources && m.sources.length > 0 && (
+                                <div className='mt-3 flex flex-wrap gap-1.5'>
+                                  {m.sources.map((src, si) => (
+                                    <a
+                                      key={src.url}
+                                      href={src.url}
+                                      target='_blank'
+                                      rel='noreferrer'
+                                      className='ef-mono inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--ef-blue)]/30 bg-[var(--ef-blue)]/10 px-2.5 py-0.5 text-[10px] text-[var(--ef-blue)] hover:underline'
+                                      title={src.url}
+                                    >
+                                      <Globe className='size-2.5 shrink-0' />
+                                      <span className='truncate'>{`[${si + 1}] ${src.title || src.url}`}</span>
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </motion.div>
+                      ))}
+                      <div ref={scrollEndRef} />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <div className='mx-auto mb-2 w-full max-w-3xl px-4'>
+                      <div className='rounded-lg border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
+                        {error}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className='px-4 pb-4 pt-1'>{composerBox(false)}</div>
+                </>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }

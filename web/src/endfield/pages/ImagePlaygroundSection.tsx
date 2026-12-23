@@ -17,6 +17,7 @@ interface ImagePlaygroundSectionProps {
   baseUrl: string
   tokens: TokenItem[]
   lang: Lang
+  embedded?: boolean
 }
 
 interface CachedImageItem {
@@ -128,6 +129,7 @@ export function ImagePlaygroundSection({
   baseUrl,
   tokens,
   lang,
+  embedded = false,
 }: ImagePlaygroundSectionProps) {
   const imageTokens = useMemo(
     () => tokens.filter((t) => (t.group || '').trim() === IMAGE_GROUP),
@@ -368,7 +370,7 @@ export function ImagePlaygroundSection({
   }
 
   return (
-    <section className='mt-10 border-t border-[var(--ef-rule)] pt-10'>
+    <section className={embedded ? 'p-4 sm:p-6' : 'mt-10 border-t border-[var(--ef-rule)] pt-10'}>
       <div className='flex flex-wrap items-end justify-between gap-4 border-b border-[var(--ef-rule)] pb-5'>
         <div>
           <div className='ef-eyebrow'>{'// 04B · IMAGE_PLAYGROUND'}</div>
