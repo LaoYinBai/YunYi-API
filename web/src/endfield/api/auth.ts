@@ -233,6 +233,16 @@ export async function updateSelf(payload: {
   return res.data
 }
 
+export async function updateUserSetting(payload: {
+  notify_type: string
+  quota_warning_threshold: number
+  quota_warning_enabled?: boolean
+  notification_email?: string
+}) {
+  const res = await api.put('/api/user/setting', payload, { skipErrorHandler: true })
+  return res.data
+}
+
 export async function fetchLoginSessions(): Promise<SessionItem[]> {
   try {
     const res = await api.get('/api/user/sessions', { skipErrorHandler: true })

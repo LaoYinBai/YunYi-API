@@ -45,6 +45,7 @@ export interface UserInfo {
   aff_quota?: number
   aff_history_quota?: number
   aff_ratio?: number
+  setting?: string
 }
 
 export interface TokenItem {

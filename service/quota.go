@@ -560,6 +560,17 @@ func quotaNotifyContent(lang string, notifyType string, prompt string, remaining
 		return i18n.Translate(lang, i18n.MsgNotifyQuotaLowBark, map[string]any{"Prompt": prompt, "Quota": remaining}), []any{prompt, remaining}
 	case dto.NotifyTypeGotify:
 		return i18n.Translate(lang, i18n.MsgNotifyQuotaLowGotify, map[string]any{"Prompt": prompt, "Quota": remaining}), []any{prompt, remaining}
+	case dto.NotifyTypeEmail, "":
+		topUpLink := PaymentReturnURL("/wallet")
+		btnText, note := "前往钱包充值", "仅在余额首次跌破阈值时发送一次提醒，充值拉回阈值以上后会重新生效。"
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(lang)), "en") {
+			btnText = "Top Up Wallet"
+			note = "You receive one alert per drop below your threshold. Topping up above the threshold re-arms alerts."
+		} else if strings.Contains(strings.ToLower(strings.TrimSpace(lang)), "tw") {
+			btnText = "前往錢包儲值"
+			note = "僅在餘額首次跌破閾值時發送一次提醒，儲值拉回閾值以上後會重新生效。"
+		}
+		return common.FormatQuotaLowEmailHTML(common.SystemName, prompt, remaining, topUpLink, btnText, note), nil
 	default:
 		topUpLink := PaymentReturnURL("/wallet")
 		return i18n.Translate(lang, i18n.MsgNotifyQuotaLowEmail, map[string]any{"Prompt": prompt, "Quota": remaining, "Link": topUpLink}), []any{prompt, remaining, topUpLink, topUpLink}

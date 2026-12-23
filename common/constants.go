@@ -135,7 +135,7 @@ var ChannelDisableThreshold = 5.0
 var AutomaticDisableChannelEnabled = false
 var AutomaticEnableChannelEnabled = false
 var QuotaRemindEnabled = true
-var QuotaRemindThreshold = 1000
+var QuotaRemindThreshold = 1500000
 
 // PreConsumedQuota is retained for old option clients; token reservations now
 // use quota_setting.pre_consume_multiplier and the estimated input cost.

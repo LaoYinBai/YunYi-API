@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, LogOut, Shield, Trash2 } from 'lucide-react'
+import { Bell, Check, Copy, ExternalLink, LogOut, Shield, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 
 import {
@@ -12,6 +12,7 @@ import {
   revokeOtherSessions,
   transferAffQuota,
   updateSelf,
+  updateUserSetting,
   type SessionItem,
   type SystemStatus,
   type TopUpRecord,
@@ -68,6 +69,72 @@ export function WalletProfilePage({
 
   const quotaPerUnit = status.quota_per_unit || 500000
   const topUpLink = typeof status.top_up_link === 'string' ? status.top_up_link : ''
+
+  // Low-balance email alert state (synced from user.setting JSON)
+  const [alertEnabled, setAlertEnabled] = useState(true)
+  const [alertThresholdUsd, setAlertThresholdUsd] = useState('3')
+  const [alertEmail, setAlertEmail] = useState('')
+  const [alertBusy, setAlertBusy] = useState(false)
+
+  useEffect(() => {
+    try {
+      const parsed = user.setting
+        ? (JSON.parse(user.setting) as {
+            quota_warning_enabled?: boolean
+            quota_warning_threshold?: number
+            notification_email?: string
+          })
+        : {}
+      setAlertEnabled(parsed.quota_warning_enabled !== false)
+      const rawThreshold = Number(parsed.quota_warning_threshold || 0)
+      if (rawThreshold > 0) {
+        const usd = rawThreshold / quotaPerUnit
+        setAlertThresholdUsd(Number.isInteger(usd) ? String(usd) : usd.toFixed(2).replace(/\.?0+$/, ''))
+      } else {
+        setAlertThresholdUsd('3')
+      }
+      setAlertEmail(typeof parsed.notification_email === 'string' ? parsed.notification_email : '')
+    } catch {
+      setAlertEnabled(true)
+      setAlertThresholdUsd('3')
+      setAlertEmail('')
+    }
+  }, [user.setting, quotaPerUnit])
+
+  const handleSaveAlert = async (e: FormEvent) => {
+    e.preventDefault()
+    setMsg('')
+    setErr('')
+    const usd = Number(alertThresholdUsd.trim())
+    if (!Number.isFinite(usd) || usd < 0) {
+      setErr(pick(lang, '请输入有效的预警阈值（≥ 0）', 'Please enter a valid alert threshold (≥ 0)'))
+      return
+    }
+    const emailTrimmed = alertEmail.trim()
+    if (emailTrimmed && !emailTrimmed.includes('@')) {
+      setErr(pick(lang, '通知邮箱格式不正确', 'Invalid notification email address'))
+      return
+    }
+    setAlertBusy(true)
+    try {
+      const res = await updateUserSetting({
+        notify_type: 'email',
+        quota_warning_enabled: alertEnabled,
+        quota_warning_threshold: usd > 0 ? Math.round(usd * quotaPerUnit) : 0,
+        notification_email: emailTrimmed,
+      })
+      if (!res?.success) {
+        setErr(res?.message || pick(lang, '保存余额预警失败', 'Failed to save balance alert'))
+        return
+      }
+      setMsg(pick(lang, '余额预警设置已保存', 'Low-balance alert settings saved.'))
+      await onRefreshUser()
+    } catch {
+      setErr(pick(lang, '保存余额预警失败，请稍后重试', 'Failed to save balance alert. Please try again.'))
+    } finally {
+      setAlertBusy(false)
+    }
+  }
 
   const loadWalletExtras = async () => {
     const [history, aff] = await Promise.all([fetchTopUpHistory(), fetchAffCode()])
@@ -314,6 +381,77 @@ export function WalletProfilePage({
               </div>
             </form>
           </div>
+
+          <form onSubmit={handleSaveAlert} className='ef-panel p-6'>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div className='flex items-center gap-2'>
+                <Bell className='size-4 text-[var(--ef-signal)]' />
+                <div className='ef-eyebrow text-[var(--ef-ink)]'>
+                  {pick(lang, '// LOW_BALANCE_ALERT · 余额预警', '// LOW_BALANCE_ALERT')}
+                </div>
+              </div>
+              <label className='inline-flex cursor-pointer items-center gap-2 text-xs font-bold'>
+                <input
+                  type='checkbox'
+                  checked={alertEnabled}
+                  onChange={(e) => setAlertEnabled(e.target.checked)}
+                  className='size-4 accent-[var(--ef-signal)]'
+                />
+                <span>
+                  {alertEnabled
+                    ? pick(lang, '已开启邮件提醒', 'Email Alert ON')
+                    : pick(lang, '已关闭邮件提醒', 'Email Alert OFF')}
+                </span>
+              </label>
+            </div>
+            <p className='mt-2 text-xs text-[var(--ef-ink-2)]'>
+              {pick(
+                lang,
+                '当余额首次跌破阈值时向邮箱发送一次提醒（默认 $3.00，充值拉回阈值以上后重新生效，不会重复刷屏）。',
+                'Sends one email when your balance drops below the threshold (default $3.00). Re-arms after you top up above it.'
+              )}
+            </p>
+            <div className='mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end'>
+              <div className='sm:col-span-3'>
+                <label className='ef-eyebrow mb-1 block'>
+                  {pick(lang, 'THRESHOLD // 预警阈值 ($)', 'THRESHOLD ($)')}
+                </label>
+                <input
+                  type='number'
+                  min='0'
+                  step='0.5'
+                  className='ef-input ef-mono'
+                  value={alertThresholdUsd}
+                  onChange={(e) => setAlertThresholdUsd(e.target.value)}
+                  disabled={!alertEnabled}
+                />
+              </div>
+              <div className='sm:col-span-6'>
+                <label className='ef-eyebrow mb-1 block'>
+                  {pick(lang, 'NOTIFY_EMAIL // 通知邮箱（留空发注册邮箱）', 'NOTIFY EMAIL (BLANK = ACCOUNT EMAIL)')}
+                </label>
+                <input
+                  type='email'
+                  className='ef-input ef-mono'
+                  placeholder={user.email || pick(lang, '留空默认发送至注册邮箱', 'Defaults to your account email')}
+                  value={alertEmail}
+                  onChange={(e) => setAlertEmail(e.target.value)}
+                  disabled={!alertEnabled}
+                />
+              </div>
+              <div className='sm:col-span-3'>
+                <button
+                  type='submit'
+                  disabled={alertBusy}
+                  className='ef-btn-outline h-10 w-full px-4 text-xs font-bold uppercase hover:border-[var(--ef-signal)]'
+                >
+                  {alertBusy
+                    ? pick(lang, '保存中...', 'SAVING...')
+                    : pick(lang, '保存预警设置', 'SAVE ALERT')}
+                </button>
+              </div>
+            </div>
+          </form>
 
           <ContactAdminCard lang={lang} />
 
