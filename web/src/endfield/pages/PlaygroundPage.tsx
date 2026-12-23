@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Clock,
   Globe,
+  ImagePlus,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,7 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent } from 'react'
 
 import {
   fetchTokens,
@@ -102,6 +103,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({})
   const [input, setInput] = useState('')
+  const [pendingImages, setPendingImages] = useState<string[]>([])
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
 
@@ -113,6 +115,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const chatMenuRef = useRef<HTMLDivElement | null>(null)
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const imageInputRef = useRef<HTMLInputElement | null>(null)
 
   const baseUrl = `${status.server_address || window.location.origin}/v1`
 
@@ -382,10 +385,46 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     setRunning(false)
   }
 
+  const readImageFilesAsDataUrls = async (files: File[]) => {
+    const imageFiles = files.filter((f) => f.type.startsWith('image/')).slice(0, 4)
+    if (imageFiles.length === 0) return
+    const urls = await Promise.all(
+      imageFiles.map(
+        (file) =>
+          new Promise<string>((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result || ''))
+            reader.onerror = () => reject(reader.error)
+            reader.readAsDataURL(file)
+          })
+      )
+    )
+    setPendingImages((prev) => [...prev, ...urls.filter(Boolean)].slice(0, 4))
+  }
+
+  const handleChatImagePick = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    void readImageFilesAsDataUrls(files)
+  }
+
+  const handleChatPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = Array.from(e.clipboardData?.items ?? [])
+    const files = items
+      .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+      .map((it) => it.getAsFile())
+      .filter((f): f is File => Boolean(f))
+    if (files.length > 0) {
+      e.preventDefault()
+      void readImageFilesAsDataUrls(files)
+    }
+  }
+
   const sendPrompt = async (rawText: string, forceWebSearch?: boolean) => {
     setError('')
     const text = rawText.trim()
-    if (!text || running) return
+    const attached = pendingImages
+    if ((!text && attached.length === 0) || running) return
     if (!model.trim()) {
       setError(pick(lang, '请先在顶部选择目标模型', 'Please select a model first'))
       return
@@ -405,10 +444,16 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     }
 
     const useSearch = forceWebSearch ?? webSearch
-    const sessionId = activeSessionId || createEmptySession(deriveSessionTitle(text)).id
+    const titleSeed = text || pick(lang, '图片问答', 'Image Question')
+    const sessionId = activeSessionId || createEmptySession(deriveSessionTitle(titleSeed)).id
     if (!activeSessionId) setActiveSessionId(sessionId)
 
-    const userMsg: ChatMsg = { id: (msgIdRef.current += 1), role: 'user', content: text }
+    const userMsg: ChatMsg = {
+      id: (msgIdRef.current += 1),
+      role: 'user',
+      content: text,
+      ...(attached.length > 0 ? { images: attached } : {}),
+    }
     const assistantMsgId = (msgIdRef.current += 1)
     const activeModel = model.trim()
     const nextMessages: ChatMsg[] = [...messages, userMsg]
@@ -417,8 +462,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       { id: assistantMsgId, role: 'assistant', content: '', model: activeModel },
     ]
     setMessages(draftMessages)
-    commitMessagesToSession(sessionId, draftMessages, text)
+    commitMessagesToSession(sessionId, draftMessages, titleSeed)
     setInput('')
+    setPendingImages([])
     setRunning(true)
 
     const ctrl = new AbortController()
@@ -460,7 +506,18 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     const systemParts = [systemPrompt.trim(), searchContext].filter(Boolean)
     const reqMessages = [
       ...(systemParts.length > 0 ? [{ role: 'system', content: systemParts.join('\n\n') }] : []),
-      ...nextMessages.map((m) => ({ role: m.role, content: m.content })),
+      ...nextMessages.map((m) => {
+        if (m.role === 'user' && m.images && m.images.length > 0) {
+          return {
+            role: m.role,
+            content: [
+              { type: 'text', text: m.content || '请描述并分析这张图片' },
+              ...m.images.map((url) => ({ type: 'image_url', image_url: { url } })),
+            ],
+          }
+        }
+        return { role: m.role, content: m.content }
+      }),
     ]
 
     const rawTemp = temperature.trim()
@@ -651,17 +708,46 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       className={`mx-auto w-full ${centered ? 'max-w-2xl' : 'max-w-3xl'}`}
     >
       <div className='ef-corner-box border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-3 shadow-lg transition-colors focus-within:border-[var(--ef-signal)]'>
+        <input
+          ref={imageInputRef}
+          type='file'
+          accept='image/png,image/jpeg,image/webp,image/gif'
+          multiple
+          className='hidden'
+          onChange={handleChatImagePick}
+        />
+        {pendingImages.length > 0 && (
+          <div className='mb-2 flex flex-wrap gap-2 px-2'>
+            {pendingImages.map((src, idx) => (
+              <div
+                key={`${idx}-${src.slice(-16)}`}
+                className='relative size-16 border border-[var(--ef-rule)] bg-black/30'
+              >
+                <img src={src} alt={`attachment-${idx}`} className='h-full w-full object-cover' />
+                <button
+                  type='button'
+                  onClick={() => setPendingImages((prev) => prev.filter((_, i) => i !== idx))}
+                  className='absolute -top-1.5 -right-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-0.5 text-[var(--ef-ink)] hover:border-[var(--ef-red)] hover:text-[var(--ef-red)]'
+                  title={pick(lang, '移除图片', 'Remove image')}
+                >
+                  <X className='size-3' />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           rows={centered ? 2 : 1}
           className='w-full resize-none bg-transparent px-2 py-1 text-sm leading-relaxed text-[var(--ef-ink)] placeholder:text-[var(--ef-ink-2)]/70 focus:outline-none'
           placeholder={
             webSearch
-              ? pick(lang, '输入问题（已开启联网搜索）...', 'Ask anything (web search ON)...')
-              : pick(lang, '问点什么...（Enter 发送，Shift+Enter 换行）', 'Ask anything... (Enter to send, Shift+Enter for newline)')
+              ? pick(lang, '输入问题（已开启联网搜索，可 Ctrl+V 贴图）...', 'Ask anything (web search ON, Ctrl+V image)...')
+              : pick(lang, '问点什么...（可 Ctrl+V 粘贴图片，Enter 发送）', 'Ask anything... (Ctrl+V image, Enter to send)')
           }
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onPaste={handleChatPaste}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -671,6 +757,15 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
         />
         <div className='mt-2 flex flex-wrap items-center justify-between gap-2 px-1'>
           <div className='flex flex-wrap items-center gap-1.5'>
+            <button
+              type='button'
+              onClick={() => imageInputRef.current?.click()}
+              className='ef-mono ef-cut-sm inline-flex items-center gap-1.5 border border-[var(--ef-rule)] px-2.5 py-1 text-[11px] font-bold text-[var(--ef-ink-2)] transition-colors hover:border-[var(--ef-signal)] hover:text-[var(--ef-ink)]'
+              title={pick(lang, '上传图片（支持多模态模型看图）', 'Upload images for vision models')}
+            >
+              <ImagePlus className='size-3.5 shrink-0' />
+              <span>{pick(lang, '传图', 'Image')}</span>
+            </button>
             <button
               type='button'
               onClick={() => setWebSearch((v) => !v)}
@@ -712,7 +807,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             ) : (
               <button
                 type='submit'
-                disabled={!input.trim()}
+                disabled={!input.trim() && pendingImages.length === 0}
                 className='ef-cut-btn inline-flex size-8 items-center justify-center bg-[var(--ef-signal)] text-[var(--ef-on-signal)] transition-all hover:brightness-105 active:scale-95 disabled:opacity-35'
                 title={pick(lang, '发送', 'Send')}
               >
@@ -1172,6 +1267,18 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                         >
                           {m.role === 'user' ? (
                             <div className='max-w-[85%] border border-[var(--ef-rule)] border-r-2 border-r-[var(--ef-signal)] bg-[var(--ef-panel-muted)] px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--ef-ink)]'>
+                              {m.images && m.images.length > 0 && (
+                                <div className='mb-2 flex flex-wrap gap-2'>
+                                  {m.images.map((src, ii) => (
+                                    <img
+                                      key={ii}
+                                      src={src}
+                                      alt={`uploaded-${ii}`}
+                                      className='max-h-48 max-w-full border border-[var(--ef-rule)] object-contain'
+                                    />
+                                  ))}
+                                </div>
+                              )}
                               {m.content}
                             </div>
                           ) : (

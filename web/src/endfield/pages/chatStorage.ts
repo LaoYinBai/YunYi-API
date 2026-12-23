@@ -4,6 +4,7 @@ export interface ChatMsg {
   id: number
   role: 'user' | 'assistant'
   content: string
+  images?: string[]
   reasoning?: string
   model?: string
   meta?: string
@@ -67,13 +68,22 @@ export function sortChatSessions(sessions: ChatSession[]): ChatSession[] {
 
 export function saveChatSessions(sessions: ChatSession[]): void {
   if (typeof window === 'undefined') return
+  const trimmed = sortChatSessions(sessions.filter((s) => s.messages.length > 0)).slice(
+    0,
+    MAX_SESSIONS
+  )
   try {
-    const trimmed = sortChatSessions(sessions.filter((s) => s.messages.length > 0)).slice(
-      0,
-      MAX_SESSIONS
-    )
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed))
   } catch {
-    // Ignore storage quota errors silently
+    // If base64 images exceed localStorage quota, persist text-only history gracefully
+    try {
+      const stripped = trimmed.map((s) => ({
+        ...s,
+        messages: s.messages.map((m) => (m.images ? { ...m, images: undefined } : m)),
+      }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stripped))
+    } catch {
+      // Ignore storage quota errors silently
+    }
   }
 }
