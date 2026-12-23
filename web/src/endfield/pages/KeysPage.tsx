@@ -172,6 +172,10 @@ export function KeysPage({ status, lang }: KeysPageProps) {
       setError(pick(lang, '请输入密钥名称', 'Please enter a key name'))
       return
     }
+    if (!form.group && groupKeys.length > 0) {
+      setError(pick(lang, '请选择令牌分组', 'Please select a token group'))
+      return
+    }
     setSubmitting(true)
     try {
       const remainQuota = form.unlimited
@@ -441,12 +445,9 @@ export function KeysPage({ status, lang }: KeysPageProps) {
               <EndfieldSelect
                 mono
                 value={form.group}
+                placeholder={pick(lang, '请选择令牌分组', 'Select a token group')}
                 onValueChange={(v) => setForm((f) => ({ ...f, group: v }))}
                 options={[
-                  {
-                    value: '',
-                    label: pick(lang, '跟随用户默认分组', 'Follow User Group'),
-                  },
                   ...groupKeys.map((g) => {
                     const entry = groups[g]
                     const ratio = typeof entry?.ratio === 'number' ? entry.ratio : null
