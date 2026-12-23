@@ -218,3 +218,24 @@ export async function submitTicket(payload: {
   const res = await api.post('/api/ticket', payload, { skipErrorHandler: true })
   return res.data as { success: boolean; message?: string }
 }
+
+export interface PlaygroundSearchResult {
+  title: string
+  url: string
+  content: string
+}
+
+export async function searchPlaygroundWeb(
+  query: string
+): Promise<{ success: boolean; message?: string; data?: { query: string; results: PlaygroundSearchResult[] } }> {
+  const res = await api.post(
+    '/api/user/web_search',
+    { query },
+    { skipErrorHandler: true }
+  )
+  return res.data as {
+    success: boolean
+    message?: string
+    data?: { query: string; results: PlaygroundSearchResult[] }
+  }
+}

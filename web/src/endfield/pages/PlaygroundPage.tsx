@@ -1,4 +1,4 @@
-import { Send, Square, Trash2 } from 'lucide-react'
+import { Globe, Send, Square, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import {
@@ -6,6 +6,8 @@ import {
   fetchUserModels,
   fetchUserModelsByGroup,
   revealTokenKey,
+  searchPlaygroundWeb,
+  type PlaygroundSearchResult,
   type SystemStatus,
   type TokenItem,
 } from '../api'
@@ -24,6 +26,7 @@ interface ChatMsg {
   role: 'user' | 'assistant'
   content: string
   meta?: string
+  sources?: PlaygroundSearchResult[]
 }
 
 export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
@@ -36,6 +39,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [systemPrompt, setSystemPrompt] = useState('')
   const [temperature, setTemperature] = useState('')
   const [stream, setStream] = useState(true)
+  const [webSearch, setWebSearch] = useState(false)
 
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
@@ -141,9 +145,10 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       ...messages,
       { id: (msgIdRef.current += 1), role: 'user', content: text },
     ]
+    const assistantMsgId = (msgIdRef.current += 1)
     setMessages([
       ...nextMessages,
-      { id: (msgIdRef.current += 1), role: 'assistant', content: '' },
+      { id: assistantMsgId, role: 'assistant', content: '' },
     ])
     setInput('')
     setRunning(true)
@@ -153,8 +158,38 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     const t0 = performance.now()
     let ttftMs: number | null = null
 
+    let searchContext = ''
+    let searchSources: PlaygroundSearchResult[] = []
+    if (webSearch) {
+      try {
+        const searchRes = await searchPlaygroundWeb(text)
+        if (!searchRes?.success) {
+          throw new Error(searchRes?.message || pick(lang, '联网搜索失败', 'Web search failed'))
+        }
+        searchSources = Array.isArray(searchRes.data?.results) ? searchRes.data.results : []
+        if (searchSources.length > 0) {
+          const today = new Date().toISOString().slice(0, 10)
+          const formatted = searchSources
+            .map((r, i) => `[${i + 1}] ${r.title}\nURL: ${r.url}\n${r.content}`)
+            .join('\n\n')
+          searchContext = `Today is ${today}. Use the following real-time web search results to answer accurately, and cite source numbers like [1] when relevant.\n\n${formatted}`
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantMsgId ? { ...m, sources: searchSources } : m))
+          )
+        }
+      } catch (searchErr: unknown) {
+        const msgText =
+          searchErr instanceof Error ? searchErr.message : pick(lang, '联网搜索失败', 'Web search failed')
+        setError(msgText)
+        setMessages((prev) => prev.filter((m) => m.id !== assistantMsgId))
+        setRunning(false)
+        return
+      }
+    }
+
+    const systemParts = [systemPrompt.trim(), searchContext].filter(Boolean)
     const reqMessages = [
-      ...(systemPrompt.trim() ? [{ role: 'system', content: systemPrompt.trim() }] : []),
+      ...(systemParts.length > 0 ? [{ role: 'system', content: systemParts.join('\n\n') }] : []),
       ...nextMessages.map((m) => ({ role: m.role, content: m.content })),
     ]
 
@@ -392,6 +427,22 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             </div>
           </div>
 
+          <button
+            type='button'
+            onClick={() => setWebSearch((v) => !v)}
+            className={`ef-mono flex h-9 w-full items-center justify-between border px-3 text-xs font-bold transition-colors ${
+              webSearch
+                ? 'border-[var(--ef-blue)] bg-[var(--ef-blue)]/15 text-[var(--ef-blue)]'
+                : 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+            }`}
+          >
+            <span className='inline-flex items-center gap-1.5'>
+              <Globe className='size-3.5 shrink-0' />
+              <span>{pick(lang, '联网搜索（Tavily）', 'Web Search (Tavily)')}</span>
+            </span>
+            <span>{webSearch ? 'ON' : 'OFF'}</span>
+          </button>
+
           <div>
             <label className='ef-eyebrow mb-1 block'>SYSTEM_PROMPT</label>
             <textarea
@@ -444,6 +495,23 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                   <div className='whitespace-pre-wrap break-words leading-relaxed'>
                     {m.content || (running && idx === messages.length - 1 ? '...' : '')}
                   </div>
+                  {m.sources && m.sources.length > 0 && (
+                    <div className='mt-3 flex flex-wrap gap-1.5 border-t border-[var(--ef-rule)]/60 pt-2.5'>
+                      {m.sources.map((src, si) => (
+                        <a
+                          key={src.url}
+                          href={src.url}
+                          target='_blank'
+                          rel='noreferrer'
+                          className='ef-mono inline-flex max-w-full items-center gap-1 border border-[var(--ef-blue)]/30 bg-[var(--ef-blue)]/10 px-2 py-0.5 text-[10px] text-[var(--ef-blue)] hover:underline'
+                          title={src.url}
+                        >
+                          <Globe className='size-2.5 shrink-0' />
+                          <span className='truncate'>{`[${si + 1}] ${src.title || src.url}`}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))
             )}
