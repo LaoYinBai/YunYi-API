@@ -46,6 +46,24 @@ interface PlaygroundPageProps {
 
 type StudioMode = 'chat' | 'image'
 
+function splitInlineThink(raw: string): { reasoning: string; content: string } {
+  const openTag = '<think>'
+  const closeTag = '</think>'
+  const start = raw.indexOf(openTag)
+  if (start === -1) return { reasoning: '', content: raw }
+  const end = raw.indexOf(closeTag, start + openTag.length)
+  if (end === -1) {
+    return {
+      reasoning: raw.slice(start + openTag.length),
+      content: raw.slice(0, start),
+    }
+  }
+  return {
+    reasoning: raw.slice(start + openTag.length, end).trim(),
+    content: (raw.slice(0, start) + raw.slice(end + closeTag.length)).trimStart(),
+  }
+}
+
 export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [studioMode, setStudioMode] = useState<StudioMode>('chat')
   const [modeMenuOpen, setModeMenuOpen] = useState(false)
@@ -68,6 +86,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const [sessions, setSessions] = useState<ChatSession[]>(() => loadChatSessions())
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMsg[]>([])
+  const [expandedReasoning, setExpandedReasoning] = useState<Record<number, boolean>>({})
   const [input, setInput] = useState('')
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
@@ -363,6 +382,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
         const decoder = new TextDecoder()
         let buffer = ''
         let acc = ''
+        let accReasoning = ''
 
         while (true) {
           const { done, value } = await reader.read()
@@ -378,14 +398,40 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             if (payload === '[DONE]') continue
             try {
               const json = JSON.parse(payload) as {
-                choices?: Array<{ delta?: { content?: string } }>
+                choices?: Array<{
+                  delta?: {
+                    content?: string
+                    reasoning_content?: string
+                    reasoning?: string
+                  }
+                }>
               }
-              const delta = json.choices?.[0]?.delta?.content
-              if (delta) {
+              const delta = json.choices?.[0]?.delta
+              const rDelta = delta?.reasoning_content ?? delta?.reasoning
+              if (rDelta) {
                 if (ttftMs === null) ttftMs = Math.round(performance.now() - t0)
-                acc += delta
+                if (!accReasoning) {
+                  setExpandedReasoning((prev) => ({ ...prev, [assistantMsgId]: true }))
+                }
+                accReasoning += rDelta
+              }
+              if (delta?.content) {
+                if (ttftMs === null) ttftMs = Math.round(performance.now() - t0)
+                acc += delta.content
+              }
+              if (rDelta || delta?.content) {
+                const parsed = accReasoning ? { reasoning: accReasoning, content: acc } : splitInlineThink(acc)
+                if (!accReasoning && parsed.reasoning) {
+                  setExpandedReasoning((prev) =>
+                    assistantMsgId in prev ? prev : { ...prev, [assistantMsgId]: true }
+                  )
+                }
                 setMessages((prev) =>
-                  prev.map((m) => (m.id === assistantMsgId ? { ...m, content: acc } : m))
+                  prev.map((m) =>
+                    m.id === assistantMsgId
+                      ? { ...m, reasoning: parsed.reasoning || undefined, content: parsed.content }
+                      : m
+                  )
                 )
               }
             } catch {
@@ -396,24 +442,52 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
 
         const totalMs = Math.round(performance.now() - t0)
         const meta = `TTFT ${ttftMs ?? totalMs}ms · ${totalMs}ms`
+        const finalParsed = accReasoning ? { reasoning: accReasoning, content: acc } : splitInlineThink(acc)
         setMessages((prev) => {
           const finalMsgs = prev.map((m) =>
-            m.id === assistantMsgId ? { ...m, content: acc, meta, sources: searchSources } : m
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  reasoning: finalParsed.reasoning || undefined,
+                  content: finalParsed.content,
+                  meta,
+                  sources: searchSources,
+                }
+              : m
           )
           commitMessagesToSession(sessionId, finalMsgs, text)
           return finalMsgs
         })
       } else {
         const json = (await resp.json()) as {
-          choices?: Array<{ message?: { content?: string } }>
+          choices?: Array<{
+            message?: {
+              content?: string
+              reasoning_content?: string
+              reasoning?: string
+            }
+          }>
           usage?: { total_tokens?: number }
         }
         const totalMs = Math.round(performance.now() - t0)
-        const content = json.choices?.[0]?.message?.content ?? ''
+        const msgObj = json.choices?.[0]?.message
+        const rawContent = msgObj?.content ?? ''
+        const explicitReasoning = msgObj?.reasoning_content ?? msgObj?.reasoning ?? ''
+        const finalParsed = explicitReasoning
+          ? { reasoning: explicitReasoning, content: rawContent }
+          : splitInlineThink(rawContent)
         const meta = `${totalMs}ms${json.usage?.total_tokens ? ` · ${json.usage.total_tokens} tok` : ''}`
         setMessages((prev) => {
           const finalMsgs = prev.map((m) =>
-            m.id === assistantMsgId ? { ...m, content, meta, sources: searchSources } : m
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  reasoning: finalParsed.reasoning || undefined,
+                  content: finalParsed.content,
+                  meta,
+                  sources: searchSources,
+                }
+              : m
           )
           commitMessagesToSession(sessionId, finalMsgs, text)
           return finalMsgs
@@ -457,7 +531,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       onSubmit={handleSubmit}
       className={`mx-auto w-full ${centered ? 'max-w-2xl' : 'max-w-3xl'}`}
     >
-      <div className='rounded-2xl border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-3 shadow-lg transition-colors focus-within:border-[var(--ef-signal)]/70'>
+      <div className='ef-corner-box border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-3 shadow-lg transition-colors focus-within:border-[var(--ef-signal)]'>
         <textarea
           ref={textareaRef}
           rows={centered ? 2 : 1}
@@ -481,7 +555,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             <button
               type='button'
               onClick={() => setWebSearch((v) => !v)}
-              className={`ef-mono inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+              className={`ef-mono ef-cut-sm inline-flex items-center gap-1.5 border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                 webSearch
                   ? 'border-[var(--ef-blue)] bg-[var(--ef-blue)]/15 text-[var(--ef-blue)]'
                   : 'border-[var(--ef-rule)] text-[var(--ef-ink-2)] hover:border-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
@@ -490,11 +564,20 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <Globe className='size-3.5 shrink-0' />
               <span>{pick(lang, '联网搜索', 'Search')}</span>
             </button>
-            {selectedTokenGroup && (
-              <span className='ef-mono rounded-full border border-[var(--ef-rule)] px-2.5 py-1 text-[10px] text-[var(--ef-ink-2)]'>
-                {selectedTokenGroup}
-              </span>
-            )}
+            <div className='w-44 sm:w-52'>
+              <EndfieldSelect
+                mono
+                value={model}
+                onValueChange={setModel}
+                placeholder={pick(lang, '选择模型...', 'Select model...')}
+                triggerClassName='!h-8 !py-0 !text-[11px]'
+                options={visibleModels.map((m) => ({
+                  value: m,
+                  label: m,
+                  icon: <ProviderIcon hints={[m]} size={13} />,
+                }))}
+              />
+            </div>
           </div>
 
           <div className='flex items-center gap-2'>
@@ -502,7 +585,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <button
                 type='button'
                 onClick={handleStop}
-                className='inline-flex size-8 items-center justify-center rounded-full border border-[var(--ef-red)]/60 bg-[var(--ef-red)]/15 text-[var(--ef-red)] transition-transform active:scale-95'
+                className='ef-cut-sm inline-flex size-8 items-center justify-center border border-[var(--ef-red)]/60 bg-[var(--ef-red)]/15 text-[var(--ef-red)] transition-transform active:scale-95'
                 title={pick(lang, '停止生成', 'Stop')}
               >
                 <Square className='size-3.5 fill-current' />
@@ -511,7 +594,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <button
                 type='submit'
                 disabled={!input.trim()}
-                className='inline-flex size-8 items-center justify-center rounded-full bg-[var(--ef-signal)] text-[var(--ef-on-signal)] transition-all hover:brightness-105 active:scale-95 disabled:opacity-35'
+                className='ef-cut-btn inline-flex size-8 items-center justify-center bg-[var(--ef-signal)] text-[var(--ef-on-signal)] transition-all hover:brightness-105 active:scale-95 disabled:opacity-35'
                 title={pick(lang, '发送', 'Send')}
               >
                 <ArrowUp className='size-4 stroke-[2.5]' />
@@ -524,7 +607,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   )
 
   return (
-    <div className='relative flex min-h-[calc(100vh-140px)] overflow-hidden rounded-xl border border-[var(--ef-rule)] bg-[var(--ef-paper)]/60'>
+    <div className='ef-corner-box relative flex min-h-[calc(100vh-140px)] overflow-hidden border border-[var(--ef-rule)] bg-[var(--ef-paper)]/60'>
       {/* Left Sidebar (Desktop collapsible / Mobile drawer) */}
       <AnimatePresence initial={false}>
         {sidebarOpen && (
@@ -542,7 +625,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                 <button
                   type='button'
                   onClick={() => setModeMenuOpen((v) => !v)}
-                  className='flex w-full items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 text-left text-sm font-extrabold tracking-tight text-[var(--ef-ink)] transition-colors hover:bg-[var(--ef-panel-muted)]'
+                  className='flex w-full items-center justify-between gap-1.5 border border-transparent px-2.5 py-2 text-left text-sm font-extrabold tracking-tight text-[var(--ef-ink)] transition-colors hover:border-[var(--ef-rule)] hover:bg-[var(--ef-panel-muted)]'
                 >
                   <span className='inline-flex min-w-0 items-center gap-2 truncate'>
                     {studioMode === 'chat' ? (
@@ -570,7 +653,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -4, scale: 0.98 }}
                       transition={{ duration: 0.14, ease: 'easeOut' }}
-                      className='absolute top-full left-0 z-30 mt-1.5 w-56 rounded-xl border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-1.5 shadow-2xl'
+                      className='absolute top-full left-0 z-30 mt-1.5 w-56 border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-1.5 shadow-2xl'
                     >
                       <button
                         type='button'
@@ -578,9 +661,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                           setStudioMode('chat')
                           setModeMenuOpen(false)
                         }}
-                        className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                        className={`flex w-full items-start gap-2.5 px-2.5 py-2 text-left transition-colors ${
                           studioMode === 'chat'
-                            ? 'bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                            ? 'border-l-2 border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
                             : 'text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
                         }`}
                       >
@@ -598,9 +681,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                           setStudioMode('image')
                           setModeMenuOpen(false)
                         }}
-                        className={`mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                        className={`mt-1 flex w-full items-start gap-2.5 px-2.5 py-2 text-left transition-colors ${
                           studioMode === 'image'
-                            ? 'bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                            ? 'border-l-2 border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
                             : 'text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
                         }`}
                       >
@@ -620,7 +703,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <button
                 type='button'
                 onClick={() => setSidebarOpen(false)}
-                className='rounded-lg p-1.5 text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
+                className='p-1.5 text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
                 title={pick(lang, '收起侧栏', 'Collapse sidebar')}
               >
                 <PanelLeftClose className='size-4' />
@@ -632,7 +715,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <button
                 type='button'
                 onClick={handleNewChat}
-                className='flex w-full items-center gap-2 rounded-lg border border-[var(--ef-rule)] px-3 py-2 text-xs font-bold text-[var(--ef-ink)] transition-colors hover:border-[var(--ef-signal)] hover:bg-[var(--ef-panel-muted)]'
+                className='ef-cut-sm flex w-full items-center gap-2 border border-[var(--ef-rule)] px-3 py-2 text-xs font-bold text-[var(--ef-ink)] transition-colors hover:border-[var(--ef-signal)] hover:bg-[var(--ef-panel-muted)]'
               >
                 <SquarePen className='size-3.5 text-[var(--ef-signal)]' />
                 <span>{pick(lang, '新聊天', 'New Chat')}</span>
@@ -655,9 +738,9 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                     return (
                       <div
                         key={s.id}
-                        className={`group flex items-center justify-between gap-1 rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                        className={`group flex items-center justify-between gap-1 px-2.5 py-2 text-xs transition-colors ${
                           active
-                            ? 'bg-[var(--ef-panel-muted)] font-bold text-[var(--ef-ink)]'
+                            ? 'border-l-2 border-[var(--ef-signal)] bg-[var(--ef-panel-muted)] font-bold text-[var(--ef-ink)]'
                             : 'text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)]/60 hover:text-[var(--ef-ink)]'
                         }`}
                       >
@@ -675,7 +758,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                             e.stopPropagation()
                             handleDeleteSession(s.id)
                           }}
-                          className='shrink-0 rounded p-0.5 text-[var(--ef-ink-2)] opacity-0 transition-opacity hover:text-[var(--ef-red)] group-hover:opacity-100'
+                          className='shrink-0 p-0.5 text-[var(--ef-ink-2)] opacity-0 transition-opacity hover:text-[var(--ef-red)] group-hover:opacity-100'
                           title={pick(lang, '删除', 'Delete')}
                         >
                           <Trash2 className='size-3' />
@@ -703,7 +786,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <button
                 type='button'
                 onClick={() => setSidebarOpen(true)}
-                className='rounded-lg p-1.5 text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
+                className='p-1.5 text-[var(--ef-ink-2)] hover:bg-[var(--ef-panel-muted)] hover:text-[var(--ef-ink)]'
                 title={pick(lang, '展开侧栏', 'Open sidebar')}
               >
                 <PanelLeftOpen className='size-4' />
@@ -715,7 +798,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <button
                 type='button'
                 onClick={() => setStudioMode((m) => (m === 'chat' ? 'image' : 'chat'))}
-                className='inline-flex items-center gap-1.5 rounded-lg border border-[var(--ef-rule)] px-2.5 py-1.5 text-xs font-bold text-[var(--ef-ink)] hover:border-[var(--ef-signal)]'
+                className='ef-cut-sm inline-flex items-center gap-1.5 border border-[var(--ef-rule)] px-2.5 py-1.5 text-xs font-bold text-[var(--ef-ink)] hover:border-[var(--ef-signal)]'
               >
                 {studioMode === 'chat' ? (
                   <>
@@ -735,14 +818,22 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <div className='w-48 sm:w-64'>
                 <EndfieldSelect
                   mono
-                  value={model}
-                  onValueChange={setModel}
-                  placeholder={pick(lang, '选择模型...', 'Select model...')}
-                  options={visibleModels.map((m) => ({
-                    value: m,
-                    label: m,
-                    icon: <ProviderIcon hints={[m]} size={14} />,
-                  }))}
+                  value={selectedTokenId}
+                  onValueChange={setSelectedTokenId}
+                  placeholder={pick(lang, '选择分组 / 密钥...', 'Select group / key...')}
+                  options={[
+                    {
+                      value: '',
+                      label: llmTokens.length
+                        ? pick(lang, '-- 选择分组 / 密钥 --', '-- Select key --')
+                        : pick(lang, '暂无启用密钥', 'No active keys'),
+                    },
+                    ...llmTokens.map((t) => ({
+                      value: String(t.id),
+                      label: t.group ? `${t.group} · ${t.name}` : t.name,
+                      icon: <ProviderIcon hints={[t.group, t.name]} size={14} />,
+                    })),
+                  ]}
                 />
               </div>
             )}
@@ -753,7 +844,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
               <button
                 type='button'
                 onClick={() => setParamsOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                className={`ef-cut-sm inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-bold transition-colors ${
                   paramsOpen
                     ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
                     : 'border-[var(--ef-rule)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
@@ -770,7 +861,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.98 }}
                     transition={{ duration: 0.14, ease: 'easeOut' }}
-                    className='absolute top-full right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-4 shadow-2xl'
+                    className='ef-corner-box absolute top-full right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-3 border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-4 shadow-2xl'
                   >
                     <div className='flex items-center justify-between'>
                       <span className='ef-eyebrow text-[var(--ef-ink)]'>{'// CHAT_SETTINGS'}</span>
@@ -901,7 +992,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                   </motion.h1>
 
                   {error && (
-                    <div className='mb-4 w-full max-w-2xl rounded-lg border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
+                    <div className='mb-4 w-full max-w-2xl border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
                       {error}
                     </div>
                   )}
@@ -917,7 +1008,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                           if (st.search) setWebSearch(true)
                           void sendPrompt(st.prompt, st.search)
                         }}
-                        className='inline-flex items-center gap-1.5 rounded-full border border-[var(--ef-rule)] bg-[var(--ef-panel)]/80 px-3.5 py-1.5 text-xs text-[var(--ef-ink-2)] transition-all hover:border-[var(--ef-signal)]/70 hover:text-[var(--ef-ink)]'
+                        className='ef-cut-sm inline-flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)]/80 px-3.5 py-1.5 text-xs text-[var(--ef-ink-2)] transition-all hover:border-[var(--ef-signal)] hover:text-[var(--ef-ink)]'
                       >
                         {st.search && <Globe className='size-3 text-[var(--ef-blue)]' />}
                         <span>{st.label}</span>
@@ -939,7 +1030,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                           className={m.role === 'user' ? 'flex justify-end' : 'flex flex-col items-start'}
                         >
                           {m.role === 'user' ? (
-                            <div className='max-w-[85%] rounded-2xl border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--ef-ink)]'>
+                            <div className='max-w-[85%] border border-[var(--ef-rule)] border-r-2 border-r-[var(--ef-signal)] bg-[var(--ef-panel-muted)] px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--ef-ink)]'>
                               {m.content}
                             </div>
                           ) : (
@@ -953,13 +1044,67 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                                 )}
                                 {m.meta && <span className='ef-mono opacity-80'>{m.meta}</span>}
                               </div>
+                              {m.reasoning && (() => {
+                                const isOpen = expandedReasoning[m.id] ?? false
+                                const isThinkingNow = running && idx === messages.length - 1 && !m.content
+                                return (
+                                  <div className='mb-3 border border-[var(--ef-rule)] border-l-2 border-l-[var(--ef-signal)]/80 bg-[var(--ef-panel-muted)]/45'>
+                                    <button
+                                      type='button'
+                                      onClick={() =>
+                                        setExpandedReasoning((prev) => ({
+                                          ...prev,
+                                          [m.id]: !isOpen,
+                                        }))
+                                      }
+                                      className='ef-mono flex w-full items-center justify-between gap-2 px-3 py-1.5 text-[11px] font-bold text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                                    >
+                                      <span className='inline-flex items-center gap-2'>
+                                        <span
+                                          className={`inline-block size-1.5 bg-[var(--ef-signal)] ${
+                                            isThinkingNow ? 'animate-pulse' : 'opacity-70'
+                                          }`}
+                                        />
+                                        <span>
+                                          {isThinkingNow
+                                            ? pick(lang, '思考中... · THINKING', 'THINKING...')
+                                            : pick(lang, '思考过程 · REASONING', 'REASONING')}
+                                        </span>
+                                        <span className='font-normal opacity-70'>
+                                          {`${m.reasoning.length} chars`}
+                                        </span>
+                                      </span>
+                                      <ChevronDown
+                                        className={`size-3.5 transition-transform duration-150 ${
+                                          isOpen ? 'rotate-180' : ''
+                                        }`}
+                                      />
+                                    </button>
+                                    <AnimatePresence initial={false}>
+                                      {isOpen && (
+                                        <motion.div
+                                          initial={{ height: 0, opacity: 0 }}
+                                          animate={{ height: 'auto', opacity: 1 }}
+                                          exit={{ height: 0, opacity: 0 }}
+                                          transition={{ duration: 0.16, ease: 'easeOut' }}
+                                          className='overflow-hidden border-t border-[var(--ef-rule)]/70'
+                                        >
+                                          <div className='max-h-72 overflow-y-auto px-3 py-2.5 text-xs leading-relaxed whitespace-pre-wrap break-words text-[var(--ef-ink-2)]'>
+                                            {m.reasoning}
+                                          </div>
+                                        </motion.div>
+                                      )}
+                                    </AnimatePresence>
+                                  </div>
+                                )
+                              })()}
                               {m.content ? (
                                 <ChatMarkdown content={m.content} />
                               ) : running && idx === messages.length - 1 ? (
                                 <div className='flex items-center gap-1.5 py-2'>
-                                  <span className='size-1.5 animate-pulse rounded-full bg-[var(--ef-signal)]' />
-                                  <span className='size-1.5 animate-pulse rounded-full bg-[var(--ef-signal)] [animation-delay:150ms]' />
-                                  <span className='size-1.5 animate-pulse rounded-full bg-[var(--ef-signal)] [animation-delay:300ms]' />
+                                  <span className='size-1.5 animate-pulse bg-[var(--ef-signal)]' />
+                                  <span className='size-1.5 animate-pulse bg-[var(--ef-signal)] [animation-delay:150ms]' />
+                                  <span className='size-1.5 animate-pulse bg-[var(--ef-signal)] [animation-delay:300ms]' />
                                 </div>
                               ) : null}
                               {m.sources && m.sources.length > 0 && (
@@ -970,7 +1115,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
                                       href={src.url}
                                       target='_blank'
                                       rel='noreferrer'
-                                      className='ef-mono inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--ef-blue)]/30 bg-[var(--ef-blue)]/10 px-2.5 py-0.5 text-[10px] text-[var(--ef-blue)] hover:underline'
+                                      className='ef-mono inline-flex max-w-full items-center gap-1 border border-[var(--ef-blue)]/35 bg-[var(--ef-blue)]/10 px-2.5 py-0.5 text-[10px] text-[var(--ef-blue)] hover:underline'
                                       title={src.url}
                                     >
                                       <Globe className='size-2.5 shrink-0' />
@@ -989,7 +1134,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
 
                   {error && (
                     <div className='mx-auto mb-2 w-full max-w-3xl px-4'>
-                      <div className='rounded-lg border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
+                      <div className='border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
                         {error}
                       </div>
                     </div>

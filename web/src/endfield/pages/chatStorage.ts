@@ -4,6 +4,7 @@ export interface ChatMsg {
   id: number
   role: 'user' | 'assistant'
   content: string
+  reasoning?: string
   model?: string
   meta?: string
   sources?: PlaygroundSearchResult[]

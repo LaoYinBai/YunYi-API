@@ -85,7 +85,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   }
 
   return (
-    <div className='my-3 overflow-hidden rounded-lg border border-[var(--ef-rule)] bg-black/40'>
+    <div className='my-3 overflow-hidden border border-[var(--ef-rule)] bg-black/40'>
       <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/70 px-3 py-1.5 text-[11px] text-[var(--ef-ink-2)]'>
         <span className='ef-mono uppercase'>{lang}</span>
         <button
@@ -115,7 +115,7 @@ export function ChatMarkdown({ content }: ChatMarkdownProps) {
         ) : (
           <div
             key={i}
-            className='[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--ef-signal)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ef-ink-2)] [&_code]:rounded [&_code]:bg-black/30 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.88em] [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-extrabold [&_h2]:mt-3.5 [&_h2]:mb-1.5 [&_h2]:text-base [&_h2]:font-bold [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-sm [&_h3]:font-bold [&_li]:my-0.5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_td]:border [&_td]:border-[var(--ef-rule)] [&_td]:px-2.5 [&_td]:py-1.5 [&_th]:border [&_th]:border-[var(--ef-rule)] [&_th]:bg-[var(--ef-panel-muted)] [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-bold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5'
+            className='[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--ef-signal)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--ef-ink-2)] [&_code]:bg-black/30 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.88em] [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-extrabold [&_h2]:mt-3.5 [&_h2]:mb-1.5 [&_h2]:text-base [&_h2]:font-bold [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-sm [&_h3]:font-bold [&_li]:my-0.5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_td]:border [&_td]:border-[var(--ef-rule)] [&_td]:px-2.5 [&_td]:py-1.5 [&_th]:border [&_th]:border-[var(--ef-rule)] [&_th]:bg-[var(--ef-panel-muted)] [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-bold [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5'
             // HTML is escaped in markdownRenderer.html and hrefs are restricted to http/https/mailto
             dangerouslySetInnerHTML={{ __html: seg.content }}
           />
