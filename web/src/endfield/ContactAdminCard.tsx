@@ -3,7 +3,11 @@ import { useState } from 'react'
 
 import { EndfieldModal } from './EndfieldModal'
 import { pick, type Lang } from './i18n'
-import wechatQr from './wechat-qr.jpg'
+
+// Admin WeChat QR served by the backend at runtime (/wechat-qr.jpg). The
+// backend reads the override file from disk on every request, so swapping the
+// QR later needs no frontend rebuild — see router/wechat-qr.go.
+const WECHAT_QR_URL = '/wechat-qr.jpg'
 
 export function BannedAccountModal({
   open,
@@ -56,7 +60,7 @@ export function BannedAccountModal({
 
           <div className='mt-4 border border-[var(--ef-rule)] bg-white p-2.5'>
             <img
-              src={wechatQr}
+              src={WECHAT_QR_URL}
               alt={pick(lang, '扫码添加站长微信', 'WeChat QR')}
               className='size-48 object-contain'
             />
@@ -120,7 +124,7 @@ export function ContactAdminQrModal({ open, lang, onClose }: ContactAdminQrModal
     >
           <div className='border border-[var(--ef-rule)] bg-white p-2.5'>
             <img
-              src={wechatQr}
+              src={WECHAT_QR_URL}
               alt={pick(lang, '扫码添加站长微信', 'WeChat QR')}
               className='size-56 object-contain'
             />
@@ -166,7 +170,7 @@ export function ContactAdminCard({ lang }: { lang: Lang }) {
             className='shrink-0 border border-[var(--ef-rule)] bg-white p-1.5 transition-transform hover:scale-[1.03]'
           >
             <img
-              src={wechatQr}
+              src={WECHAT_QR_URL}
               alt={pick(lang, '扫码添加站长微信', 'Scan QR code to add admin on WeChat')}
               className='size-20 object-contain sm:size-24'
             />
