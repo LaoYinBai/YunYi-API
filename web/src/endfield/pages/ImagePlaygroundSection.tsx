@@ -18,6 +18,7 @@ interface ImagePlaygroundSectionProps {
   tokens: TokenItem[]
   lang: Lang
   embedded?: boolean
+  initialModel?: string
 }
 
 interface CachedImageItem {
@@ -130,18 +131,20 @@ export function ImagePlaygroundSection({
   tokens,
   lang,
   embedded = false,
+  initialModel,
 }: ImagePlaygroundSectionProps) {
   const imageTokens = useMemo(
     () => tokens.filter((t) => (t.group || '').trim() === IMAGE_GROUP),
     [tokens]
   )
 
+  const [authMode, setAuthMode] = useState<'balance' | 'key'>('balance')
   const [selectedTokenId, setSelectedTokenId] = useState('')
   const [manualKey, setManualKey] = useState('')
   const [models, setModels] = useState<string[]>([])
   const [pricingItems, setPricingItems] = useState<PricingItem[]>([])
   const [imageGroupRatio, setImageGroupRatio] = useState(1)
-  const [model, setModel] = useState('')
+  const [model, setModel] = useState(initialModel || '')
   const [mode, setMode] = useState<'generate' | 'edit'>('generate')
   const [prompt, setPrompt] = useState('')
   const [size, setSize] = useState('')
@@ -173,7 +176,11 @@ export function ImagePlaygroundSection({
       if (cancelled) return
       setModels(list)
       if (list.length > 0) {
-        setModel((prev) => (prev && list.includes(prev) ? prev : list[0]))
+        setModel((prev) => {
+          if (initialModel && list.includes(initialModel)) return initialModel
+          if (prev && list.includes(prev)) return prev
+          return list[0]
+        })
       }
     })
     void fetchPricing().then((res) => {
@@ -255,19 +262,24 @@ export function ImagePlaygroundSection({
       return
     }
 
-    const apiKey = await resolveApiKey()
-    if (!apiKey) {
-      setError(
-        pick(
-          lang,
-          '请先选择「Image」分组密钥，或在下方手动输入该分组的 API Key',
-          'Please select an "Image" group key or paste one manually'
+    const isDirect = authMode === 'balance'
+    let apiKey: string | null = null
+    if (!isDirect) {
+      apiKey = await resolveApiKey()
+      if (!apiKey) {
+        setError(
+          pick(
+            lang,
+            '请先选择「Image」分组密钥，或在下方手动输入该分组的 API Key',
+            'Please select an "Image" group key or paste one manually'
+          )
         )
-      )
-      return
+        return
+      }
     }
 
-    const n = Math.min(4, Math.max(1, Number(count) || 1))
+    const maxN = isDirect ? 2 : 4
+    const n = Math.min(maxN, Math.max(1, Number(count) || 1))
     setRunning(true)
     try {
       let resp: Response
@@ -277,12 +289,16 @@ export function ImagePlaygroundSection({
         fd.append('prompt', prompt.trim())
         fd.append('n', String(n))
         fd.append('response_format', 'b64_json')
+        if (isDirect) fd.append('group', IMAGE_GROUP)
         if (size) fd.append('size', size)
         if (quality) fd.append('quality', quality)
         fd.append('image', refFile)
-        resp = await fetch(`${baseUrl}/images/edits`, {
+        resp = await fetch(isDirect ? '/pg/images/edits' : `${baseUrl}/images/edits`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${apiKey}` },
+          credentials: isDirect ? 'include' : 'same-origin',
+          headers: isDirect
+            ? { 'X-Playground-Group': IMAGE_GROUP }
+            : { Authorization: `Bearer ${apiKey}` },
           body: fd,
         })
       } else {
@@ -291,17 +307,27 @@ export function ImagePlaygroundSection({
           prompt: prompt.trim(),
           n,
           response_format: 'b64_json',
+          ...(isDirect ? { group: IMAGE_GROUP } : {}),
         }
         if (size) payload.size = size
         if (quality) payload.quality = quality
-        resp = await fetch(`${baseUrl}/images/generations`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify(payload),
-        })
+        resp = await fetch(
+          isDirect ? '/pg/images/generations' : `${baseUrl}/images/generations`,
+          {
+            method: 'POST',
+            credentials: isDirect ? 'include' : 'same-origin',
+            headers: isDirect
+              ? {
+                  'Content-Type': 'application/json',
+                  'X-Playground-Group': IMAGE_GROUP,
+                }
+              : {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${apiKey}`,
+                },
+            body: JSON.stringify(payload),
+          }
+        )
       }
 
       if (!resp.ok) {
@@ -436,36 +462,70 @@ export function ImagePlaygroundSection({
 
           <div>
             <label className='ef-eyebrow mb-1 block'>
-              {pick(lang, '仅限「Image」分组密钥', 'IMAGE GROUP KEY')}
+              {pick(lang, '调用方式', 'BILLING MODE')}
             </label>
-            <EndfieldSelect
-              value={selectedTokenId}
-              onValueChange={setSelectedTokenId}
-              placeholder={pick(lang, '暂无 Image 分组密钥', 'No Image group key')}
-              options={
-                imageTokens.length > 0
-                  ? imageTokens.map((t) => ({
-                      value: String(t.id),
-                      label: `${t.name} (${IMAGE_GROUP})`,
-                      icon: <ProviderIcon hints={[IMAGE_GROUP, t.name]} size={14} />,
-                    }))
-                  : [{ value: '', label: pick(lang, '暂无 Image 分组密钥', 'No Image group key') }]
-              }
-            />
+            <div className='grid grid-cols-2 border border-[var(--ef-rule)]'>
+              <button
+                type='button'
+                onClick={() => setAuthMode('balance')}
+                className={`ef-mono py-1.5 text-[11px] font-bold ${
+                  authMode === 'balance'
+                    ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                    : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                }`}
+              >
+                {pick(lang, '余额直扣 · 免 Key', 'Balance Direct')}
+              </button>
+              <button
+                type='button'
+                onClick={() => setAuthMode('key')}
+                className={`ef-mono border-l border-[var(--ef-rule)] py-1.5 text-[11px] font-bold ${
+                  authMode === 'key'
+                    ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                    : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                }`}
+              >
+                {pick(lang, '指定 Image Key', 'Image Key')}
+              </button>
+            </div>
           </div>
 
-          <div>
-            <label className='ef-eyebrow mb-1 block'>
-              {pick(lang, '或手动输入 IMAGE KEY（优先）', 'OR MANUAL IMAGE KEY')}
-            </label>
-            <input
-              type='password'
-              className='ef-input ef-mono'
-              placeholder='sk-...'
-              value={manualKey}
-              onChange={(e) => setManualKey(e.target.value)}
-            />
-          </div>
+          {authMode === 'key' && (
+            <>
+              <div>
+                <label className='ef-eyebrow mb-1 block'>
+                  {pick(lang, '仅限「Image」分组密钥', 'IMAGE GROUP KEY')}
+                </label>
+                <EndfieldSelect
+                  value={selectedTokenId}
+                  onValueChange={setSelectedTokenId}
+                  placeholder={pick(lang, '暂无 Image 分组密钥', 'No Image group key')}
+                  options={
+                    imageTokens.length > 0
+                      ? imageTokens.map((t) => ({
+                          value: String(t.id),
+                          label: `${t.name} (${IMAGE_GROUP})`,
+                          icon: <ProviderIcon hints={[IMAGE_GROUP, t.name]} size={14} />,
+                        }))
+                      : [{ value: '', label: pick(lang, '暂无 Image 分组密钥', 'No Image group key') }]
+                  }
+                />
+              </div>
+
+              <div>
+                <label className='ef-eyebrow mb-1 block'>
+                  {pick(lang, '或手动输入 IMAGE KEY（优先）', 'OR MANUAL IMAGE KEY')}
+                </label>
+                <input
+                  type='password'
+                  className='ef-input ef-mono'
+                  placeholder='sk-...'
+                  value={manualKey}
+                  onChange={(e) => setManualKey(e.target.value)}
+                />
+              </div>
+            </>
+          )}
 
           <div>
             <label className='ef-eyebrow mb-1 block'>
@@ -565,14 +625,21 @@ export function ImagePlaygroundSection({
               <label className='ef-eyebrow mb-1 block'>{pick(lang, '张数', 'COUNT')}</label>
               <EndfieldSelect
                 mono
-                value={count}
+                value={authMode === 'balance' && Number(count) > 2 ? '2' : count}
                 onValueChange={setCount}
-                options={[
-                  { value: '1', label: '1' },
-                  { value: '2', label: '2' },
-                  { value: '3', label: '3' },
-                  { value: '4', label: '4' },
-                ]}
+                options={
+                  authMode === 'balance'
+                    ? [
+                        { value: '1', label: '1' },
+                        { value: '2', label: '2' },
+                      ]
+                    : [
+                        { value: '1', label: '1' },
+                        { value: '2', label: '2' },
+                        { value: '3', label: '3' },
+                        { value: '4', label: '4' },
+                      ]
+                }
               />
             </div>
           </div>
@@ -622,7 +689,11 @@ export function ImagePlaygroundSection({
           </button>
 
           <div className='ef-mono break-all text-[10px] text-[var(--ef-ink-2)]'>
-            {`ENDPOINT: ${baseUrl}/${mode === 'edit' ? 'images/edits' : 'images/generations'}`}
+            {`ENDPOINT: ${
+              authMode === 'balance'
+                ? `/pg/images/${mode === 'edit' ? 'edits' : 'generations'}`
+                : `${baseUrl}/images/${mode === 'edit' ? 'edits' : 'generations'}`
+            }`}
           </div>
         </form>
 

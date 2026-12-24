@@ -78,21 +78,36 @@ func Distribute() func(c *gin.Context) {
 					abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorModelNameRequired))
 					return
 				}
-				// check path is /pg/chat/completions
-				if strings.HasPrefix(c.Request.URL.Path, "/pg/chat/completions") {
+				// check path is /pg/*
+				if isPlaygroundPath(c.Request.URL.Path) {
 					usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
-					playgroundRequest := &dto.PlayGroundRequest{}
-					err = common.UnmarshalBodyReusable(c, playgroundRequest)
-					if err != nil {
-						abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidPlayground, map[string]any{"Error": err.Error()}))
-						return
+					reqGroup := strings.TrimSpace(c.GetHeader("X-Playground-Group"))
+					if reqGroup == "" {
+						contentType := c.ContentType()
+						if strings.HasPrefix(c.Request.URL.Path, "/pg/images/edits") &&
+							(contentType == gin.MIMEPOSTForm || contentType == gin.MIMEMultipartPOSTForm) {
+							reqGroup = strings.TrimSpace(c.PostForm("group"))
+						} else {
+							playgroundRequest := &dto.PlayGroundRequest{}
+							err = common.UnmarshalBodyReusable(c, playgroundRequest)
+							if err != nil {
+								abortWithOpenAiMessage(c, http.StatusBadRequest, i18n.T(c, i18n.MsgDistributorInvalidPlayground, map[string]any{"Error": err.Error()}))
+								return
+							}
+							reqGroup = strings.TrimSpace(playgroundRequest.Group)
+						}
 					}
-					if playgroundRequest.Group != "" {
-						if !service.GroupInUserUsableGroups(usingGroup, playgroundRequest.Group) && playgroundRequest.Group != usingGroup {
+					if reqGroup == "" && strings.HasPrefix(c.Request.URL.Path, "/pg/images/") {
+						if service.GroupInUserUsableGroups(usingGroup, "Image") || usingGroup == "Image" {
+							reqGroup = "Image"
+						}
+					}
+					if reqGroup != "" {
+						if !service.GroupInUserUsableGroups(usingGroup, reqGroup) && reqGroup != usingGroup {
 							abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorGroupAccessDenied))
 							return
 						}
-						common.SetContextKey(c, constant.ContextKeyUsingGroup, playgroundRequest.Group)
+						common.SetContextKey(c, constant.ContextKeyUsingGroup, reqGroup)
 					}
 				}
 			}
@@ -534,9 +549,9 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 	} else if strings.HasPrefix(c.Request.URL.Path, "/v1/tools/fetch") {
 		modelRequest.Model = constant.DeepSeekFetchModel
 	}
-	if strings.HasPrefix(c.Request.URL.Path, "/v1/images/generations") {
+	if strings.HasPrefix(c.Request.URL.Path, "/v1/images/generations") || strings.HasPrefix(c.Request.URL.Path, "/pg/images/generations") {
 		modelRequest.Model = common.GetStringIfEmpty(modelRequest.Model, "dall-e")
-	} else if strings.HasPrefix(c.Request.URL.Path, "/v1/images/edits") {
+	} else if strings.HasPrefix(c.Request.URL.Path, "/v1/images/edits") || strings.HasPrefix(c.Request.URL.Path, "/pg/images/edits") {
 		//modelRequest.Model = common.GetStringIfEmpty(c.PostForm("model"), "gpt-image-1")
 		contentType := c.ContentType()
 		if slices.Contains([]string{gin.MIMEPOSTForm, gin.MIMEMultipartPOSTForm}, contentType) {
@@ -568,15 +583,31 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 		}
 		c.Set("relay_mode", relayMode)
 	}
-	if strings.HasPrefix(c.Request.URL.Path, "/pg/chat/completions") {
-		// playground chat completions
-		req, err := getModelFromRequest(c)
-		if err != nil {
-			return nil, false, err
+	if isPlaygroundPath(c.Request.URL.Path) {
+		reqGroup := strings.TrimSpace(c.GetHeader("X-Playground-Group"))
+		if strings.HasPrefix(c.Request.URL.Path, "/pg/chat/completions") {
+			req, err := getModelFromRequest(c)
+			if err != nil {
+				return nil, false, err
+			}
+			modelRequest.Model = req.Model
+			if reqGroup == "" {
+				reqGroup = strings.TrimSpace(req.Group)
+			}
+		} else if reqGroup == "" {
+			if strings.HasPrefix(c.Request.URL.Path, "/pg/images/edits") {
+				reqGroup = strings.TrimSpace(c.PostForm("group"))
+			} else if req, err := getModelFromRequest(c); err == nil && req != nil {
+				reqGroup = strings.TrimSpace(req.Group)
+			}
 		}
-		modelRequest.Model = req.Model
-		modelRequest.Group = req.Group
-		common.SetContextKey(c, constant.ContextKeyTokenGroup, modelRequest.Group)
+		if reqGroup == "" && strings.HasPrefix(c.Request.URL.Path, "/pg/images/") {
+			reqGroup = "Image"
+		}
+		modelRequest.Group = reqGroup
+		if modelRequest.Group != "" {
+			common.SetContextKey(c, constant.ContextKeyTokenGroup, modelRequest.Group)
+		}
 	}
 
 	return &modelRequest, shouldSelectChannel, nil

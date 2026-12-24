@@ -48,9 +48,10 @@ func Playground(c *gin.Context) {
 	userCache.WriteContext(c)
 
 	tempToken := &model.Token{
-		UserId: userId,
-		Name:   fmt.Sprintf("playground-%s", relayInfo.UsingGroup),
-		Group:  relayInfo.UsingGroup,
+		UserId:         userId,
+		Name:           fmt.Sprintf("playground-%s", relayInfo.UsingGroup),
+		Group:          relayInfo.UsingGroup,
+		UnlimitedQuota: true,
 	}
 	_ = middleware.SetupContextForToken(c, tempToken)
 

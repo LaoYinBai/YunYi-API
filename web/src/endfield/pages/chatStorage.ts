@@ -7,6 +7,7 @@ export interface ChatMsg {
   images?: string[]
   reasoning?: string
   model?: string
+  group?: string
   meta?: string
   sources?: PlaygroundSearchResult[]
 }

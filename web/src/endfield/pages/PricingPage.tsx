@@ -1,4 +1,4 @@
-import { Check, Copy, LayoutGrid, List, Search, ShieldCheck } from 'lucide-react'
+import { Check, Copy, KeyRound, LayoutGrid, List, Play, Search, ShieldCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import {
@@ -7,6 +7,14 @@ import {
   type ModelHealthItem,
   type PricingItem,
 } from '../api'
+import {
+  CATALOG_CATEGORIES,
+  formatDiscountBadge,
+  getGroupCategory,
+  getGroupMeta,
+  isPerCallGroup,
+  type CatalogCategoryId,
+} from '../catalog'
 import { pick, tr, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
 import { formatPerMillion, getModelMeta, isDomesticModel } from './pricingMeta'
@@ -25,6 +33,7 @@ export function PricingPage({
   const [usableGroupMap, setUsableGroupMap] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<'ALL' | CatalogCategoryId>('ALL')
   const [selectedGroup, setSelectedGroup] = useState('ALL')
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
   const [copiedModel, setCopiedModel] = useState<string | null>(null)
@@ -54,11 +63,33 @@ export function PricingPage({
     void run()
   }, [])
 
-  const groups = useMemo(() => {
+  const allGroups = useMemo(() => {
     const set = new Set<string>()
     models.forEach((m) => (m.enable_groups || []).forEach((g) => set.add(g)))
-    return ['ALL', ...Array.from(set)]
+    return Array.from(set)
   }, [models])
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<CatalogCategoryId, number> = {
+      anthropic: 0,
+      openai: 0,
+      gemini: 0,
+      domestic: 0,
+      image: 0,
+    }
+    for (const m of models) {
+      const cats = new Set((m.enable_groups || []).map((g) => getGroupCategory(g)))
+      cats.forEach((c) => {
+        counts[c] += 1
+      })
+    }
+    return counts
+  }, [models])
+
+  const subGroups = useMemo(() => {
+    if (selectedCategory === 'ALL') return []
+    return allGroups.filter((g) => getGroupCategory(g) === selectedCategory)
+  }, [allGroups, selectedCategory])
 
   const activeGroupRatio = useMemo(() => {
     if (selectedGroup === 'ALL') return null
@@ -76,15 +107,20 @@ export function PricingPage({
       return { group: selectedGroup, ratio: activeGroupRatio }
     }
     const enabled = m.enable_groups || []
-    if (enabled.length === 0) {
+    const scoped =
+      selectedCategory === 'ALL'
+        ? enabled
+        : enabled.filter((g) => getGroupCategory(g) === selectedCategory)
+    const pool = scoped.length > 0 ? scoped : enabled
+    if (pool.length === 0) {
       return { group: 'default', ratio: groupRatioMap.default ?? 1 }
     }
-    let bestGroup = enabled[0]
+    let bestGroup = pool[0]
     let bestRatio = groupRatioMap[bestGroup] ?? 1
-    for (let i = 1; i < enabled.length; i++) {
-      const g = enabled[i]
+    for (let i = 1; i < pool.length; i++) {
+      const g = pool[i]
       const r = groupRatioMap[g] ?? 1
-      if (r > bestRatio) {
+      if (r > 0 && (bestRatio <= 0 || r < bestRatio)) {
         bestGroup = g
         bestRatio = r
       }
@@ -92,11 +128,6 @@ export function PricingPage({
     return { group: bestGroup, ratio: bestRatio }
   }
 
-  // Cards view only: in ALL mode, a per-card chip click overrides the
-  // default (lowest-ratio) group for that card alone. In a specific-group
-  // view, or when no chip was clicked, this is identical to
-  // getEffectiveGroupForModel. A stale override (group no longer enabled
-  // for the model) is ignored.
   const getCardGroupForModel = (m: PricingItem): { group: string; ratio: number } => {
     if (selectedGroup === 'ALL') {
       const override = cardGroup[m.model_name]
@@ -113,12 +144,23 @@ export function PricingPage({
     return models
       .filter((m) => {
         const matchQ = !q || m.model_name.toLowerCase().includes(q)
-        const matchG =
-          selectedGroup === 'ALL' || (m.enable_groups || []).includes(selectedGroup)
-        return matchQ && matchG
+        const enabled = m.enable_groups || []
+        const matchCat =
+          selectedCategory === 'ALL' ||
+          enabled.some((g) => getGroupCategory(g) === selectedCategory)
+        const matchG = selectedGroup === 'ALL' || enabled.includes(selectedGroup)
+        return matchQ && matchCat && matchG
       })
       .sort((a, b) => a.model_name.localeCompare(b.model_name))
-  }, [models, query, selectedGroup])
+  }, [models, query, selectedCategory, selectedGroup])
+
+  const buildTryUrl = (modelName: string, groupName: string) => {
+    const mode = groupName === 'Image' ? 'image' : 'chat'
+    return `/playground?mode=${mode}&group=${encodeURIComponent(groupName)}&model=${encodeURIComponent(modelName)}`
+  }
+
+  const buildKeyUrl = (groupName: string) =>
+    `/keys?create=1&group=${encodeURIComponent(groupName)}`
 
   const handleCopyModel = (name: string) => {
     void navigator.clipboard?.writeText(name)
@@ -190,58 +232,122 @@ export function PricingPage({
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className='flex flex-wrap items-center gap-3'>
-        <div className='relative w-full min-w-0 sm:min-w-[240px] sm:flex-1'>
-          <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--ef-ink-2)]' />
-          <input
-            type='text'
-            className='ef-input ef-mono pl-9'
-            placeholder={tr(lang, 'searchModelPh')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+      {/* Two-Level Filter Toolbar: 5 Categories -> Sub-groups */}
+      <div className='space-y-3'>
+        <div className='flex flex-wrap items-center gap-3'>
+          <div className='relative w-full min-w-0 sm:min-w-[260px] sm:flex-1'>
+            <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--ef-ink-2)]' />
+            <input
+              type='text'
+              className='ef-input ef-mono pl-9'
+              placeholder={tr(lang, 'searchModelPh')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+
+          <div className='flex flex-wrap gap-1.5'>
+            <button
+              type='button'
+              onClick={() => {
+                setSelectedCategory('ALL')
+                setSelectedGroup('ALL')
+              }}
+              className={`ef-mono ef-cut-sm inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold uppercase ${
+                selectedCategory === 'ALL'
+                  ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                  : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+              }`}
+            >
+              <span>{pick(lang, '全部', 'ALL')}</span>
+              <span className='opacity-75'>({models.length})</span>
+            </button>
+            {CATALOG_CATEGORIES.filter((cat) => categoryCounts[cat.id] > 0).map((cat) => {
+              const active = selectedCategory === cat.id
+              return (
+                <button
+                  key={cat.id}
+                  type='button'
+                  onClick={() => {
+                    setSelectedCategory(cat.id)
+                    setSelectedGroup('ALL')
+                  }}
+                  className={`ef-mono ef-cut-sm inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold ${
+                    active
+                      ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                      : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                  }`}
+                >
+                  <ProviderIcon hints={[cat.iconHint]} size={14} />
+                  <span>{lang === 'zh' ? cat.labelZh : cat.labelEn}</span>
+                  <span className='opacity-75'>({categoryCounts[cat.id]})</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
-        <div className='flex flex-wrap gap-1.5'>
-          {groups.map((g) => {
-            const ratio = g === 'ALL' ? null : groupRatioMap[g]
-            const baseRatio = g === 'ALL' ? null : baseGroupRatioMap[g]
-            const discounted = g !== 'ALL' && hasGroupDiscount(g)
-            const desc = g === 'ALL' ? '' : usableGroupMap[g]
-            return (
-              <button
-                key={g}
-                type='button'
-                title={desc || undefined}
-                onClick={() => setSelectedGroup(g)}
-                className={`ef-mono ef-cut-sm inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold uppercase ${
-                  selectedGroup === g
-                    ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
-                    : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-                }`}
-              >
-                {g !== 'ALL' && <ProviderIcon hints={[g, desc]} size={14} />}
-                <span className='inline-flex items-center gap-1'>
+
+        {subGroups.length > 0 && (
+          <div className='flex flex-wrap items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/50 px-3 py-2'>
+            <span className='ef-eyebrow mr-1 text-[10px]'>
+              {pick(lang, '细分分组', 'GROUPS')}
+            </span>
+            <button
+              type='button'
+              onClick={() => setSelectedGroup('ALL')}
+              className={`ef-mono px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                selectedGroup === 'ALL'
+                  ? 'border border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                  : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+              }`}
+            >
+              {pick(lang, '本板块全部', 'All in category')}
+            </button>
+            {subGroups.map((g) => {
+              const ratio = groupRatioMap[g]
+              const baseRatio = baseGroupRatioMap[g]
+              const discounted = hasGroupDiscount(g)
+              const desc = usableGroupMap[g]
+              const gMeta = getGroupMeta(g)
+              const active = selectedGroup === g
+              const badge = formatDiscountBadge(
+                ratio ?? 1,
+                isPerCallGroup(g, desc) && !gMeta.isImage,
+                Boolean(gMeta.isImage),
+                lang
+              )
+              return (
+                <button
+                  key={g}
+                  type='button'
+                  title={lang === 'zh' ? gMeta.zh : gMeta.en}
+                  onClick={() => setSelectedGroup(g)}
+                  className={`ef-mono inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    active
+                      ? 'border border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                      : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                  }`}
+                >
+                  <ProviderIcon hints={[g, desc]} size={13} />
                   <span>{g}</span>
-                  {discounted && baseRatio !== null && baseRatio !== undefined ? (
-                    <>
-                      <span className='line-through opacity-55'>×{baseRatio}</span>
-                      <span
-                        className={
-                          selectedGroup === g ? 'font-extrabold' : 'font-extrabold text-[var(--ef-green)]'
-                        }
-                      >
-                        ×{ratio}
-                      </span>
-                    </>
-                  ) : ratio !== null && ratio !== undefined && ratio !== 1 ? (
-                    <span>×{ratio}</span>
-                  ) : null}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+                  <span
+                    className={
+                      discounted || badge.tone === 'green'
+                        ? 'text-[var(--ef-green)]'
+                        : badge.tone === 'signal'
+                          ? 'text-[var(--ef-signal)]'
+                          : 'opacity-75'
+                    }
+                  >
+                    {discounted && baseRatio !== undefined && ratio !== undefined
+                      ? `×${baseRatio}→×${ratio}`
+                      : badge.text}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -354,12 +460,17 @@ export function PricingPage({
                   </span>
                 </div>
 
-                {/* Description & tags */}
+                {/* Description & hard spec tags */}
                 <div className='relative z-10 space-y-2'>
                   <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
                     {lang === 'zh' ? meta.zh : meta.en}
                   </p>
                   <div className='flex flex-wrap gap-1.5'>
+                    {meta.contextWindow && (
+                      <span className='ef-mono border border-[var(--ef-blue)]/40 bg-[var(--ef-blue)]/10 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-blue)]'>
+                        {meta.contextWindow}
+                      </span>
+                    )}
                     {meta.tags.map((tag) => (
                       <span
                         key={tag}
@@ -497,61 +608,114 @@ export function PricingPage({
                   )}
                 </div>
 
-                {/* Group Chips — clickable in ALL view: switches this card's prices to that group */}
-                <div className='relative z-10 flex flex-wrap gap-1.5'>
-                  {(m.enable_groups || []).map((g) => {
-                    const r = groupRatioMap[g]
-                    const baseR = baseGroupRatioMap[g]
-                    const discounted = hasGroupDiscount(g)
-                    const isActive = selectedGroup === 'ALL' && rowGroup === g
-                    let chipClass =
-                      'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[var(--ef-chip)]'
-                    if (isActive) {
-                      chipClass =
-                        'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
-                    } else if (discounted) {
-                      chipClass =
-                        'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/10'
-                    }
-                    const chipInner = (
-                      <>
-                        <ProviderIcon hints={[g, usableGroupMap[g]]} size={12} />
-                        <span>{g}</span>
-                        {discounted && baseR !== undefined && r !== undefined ? (
-                          <>
-                            <span className='line-through opacity-55'>×{baseR}</span>
-                            <span className={isActive ? 'font-bold' : 'font-bold text-[var(--ef-green)]'}>
+                {/* Group Chips + Quick Action Footer */}
+                <div className='relative z-10 space-y-2.5'>
+                  <div className='flex flex-wrap gap-1.5'>
+                    {(m.enable_groups || []).map((g) => {
+                      const r = groupRatioMap[g]
+                      const baseR = baseGroupRatioMap[g]
+                      const discounted = hasGroupDiscount(g)
+                      const isActive = selectedGroup === 'ALL' && rowGroup === g
+                      let chipClass =
+                        'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[var(--ef-chip)]'
+                      if (isActive) {
+                        chipClass =
+                          'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                      } else if (discounted) {
+                        chipClass =
+                          'ef-mono inline-flex items-center gap-1 px-2 py-0.5 text-[11px] border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/10'
+                      }
+                      const chipInner = (
+                        <>
+                          <ProviderIcon hints={[g, usableGroupMap[g]]} size={12} />
+                          <span>{g}</span>
+                          {discounted && baseR !== undefined && r !== undefined ? (
+                            <>
+                              <span className='line-through opacity-55'>×{baseR}</span>
+                              <span className={isActive ? 'font-bold' : 'font-bold text-[var(--ef-green)]'}>
+                                ×{r}
+                              </span>
+                            </>
+                          ) : r !== undefined ? (
+                            <span className={isActive ? 'font-bold' : 'font-bold text-[var(--ef-signal)]'}>
                               ×{r}
                             </span>
-                          </>
-                        ) : r !== undefined ? (
-                          <span className={isActive ? 'font-bold' : 'font-bold text-[var(--ef-signal)]'}>
-                            ×{r}
-                          </span>
-                        ) : null}
-                      </>
-                    )
-                    if (selectedGroup !== 'ALL') {
-                      return (
-                        <span key={g} className={chipClass}>
-                          {chipInner}
-                        </span>
+                          ) : null}
+                        </>
                       )
-                    }
-                    return (
-                      <button
-                        key={g}
-                        type='button'
-                        title={pick(lang, `按「${g}」分组计价`, `Price by group "${g}"`)}
-                        onClick={() =>
-                          setCardGroup((prev) => ({ ...prev, [m.model_name]: g }))
-                        }
-                        className={chipClass}
+                      if (selectedGroup !== 'ALL') {
+                        return (
+                          <span key={g} className={chipClass}>
+                            {chipInner}
+                          </span>
+                        )
+                      }
+                      return (
+                        <button
+                          key={g}
+                          type='button'
+                          title={pick(lang, `按「${g}」分组计价`, `Price by group "${g}"`)}
+                          onClick={() =>
+                            setCardGroup((prev) => ({ ...prev, [m.model_name]: g }))
+                          }
+                          className={chipClass}
+                        >
+                          {chipInner}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {onNavigate && (
+                    <div className='flex items-center justify-between gap-2 border-t border-[var(--ef-rule)] pt-2.5'>
+                      <span
+                        className={`ef-mono px-1.5 py-0.5 text-[10px] font-bold ${
+                          (() => {
+                            const gMeta = getGroupMeta(rowGroup)
+                            const b = formatDiscountBadge(
+                              rowRatio,
+                              isPerCall && !gMeta.isImage,
+                              Boolean(gMeta.isImage),
+                              lang
+                            )
+                            return b.tone === 'green'
+                              ? 'border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/12 text-[var(--ef-green)]'
+                              : b.tone === 'signal'
+                                ? 'border border-[var(--ef-signal)]/40 bg-[var(--ef-signal)]/15 text-[var(--ef-signal)]'
+                                : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                          })()
+                        }`}
                       >
-                        {chipInner}
-                      </button>
-                    )
-                  })}
+                        {(() => {
+                          const gMeta = getGroupMeta(rowGroup)
+                          return formatDiscountBadge(
+                            rowRatio,
+                            isPerCall && !gMeta.isImage,
+                            Boolean(gMeta.isImage),
+                            lang
+                          ).text
+                        })()}
+                      </span>
+                      <div className='flex items-center gap-1.5'>
+                        <button
+                          type='button'
+                          onClick={() => onNavigate(buildKeyUrl(rowGroup))}
+                          className='ef-mono inline-flex items-center gap-1 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-2 py-1 text-[11px] font-bold text-[var(--ef-ink-2)] transition-colors hover:border-[var(--ef-ink)] hover:text-[var(--ef-ink)]'
+                        >
+                          <KeyRound className='size-3' />
+                          <span>{pick(lang, '配密钥', 'Key')}</span>
+                        </button>
+                        <button
+                          type='button'
+                          onClick={() => onNavigate(buildTryUrl(m.model_name, rowGroup))}
+                          className='ef-mono ef-cut-sm inline-flex items-center gap-1 bg-[var(--ef-signal)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ef-on-signal)] transition-opacity hover:opacity-90'
+                        >
+                          <Play className='size-3 fill-current' />
+                          <span>{pick(lang, '去调试', 'Try')}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )
@@ -570,6 +734,11 @@ export function PricingPage({
                 <th className='ef-eyebrow px-3 py-3'>{pick(lang, '缓存读取', 'Cache Read')}</th>
                 <th className='ef-eyebrow px-3 py-3'>{pick(lang, '缓存写入', 'Cache Write')}</th>
                 <th className='ef-eyebrow px-3 py-3'>{pick(lang, '可用分组', 'Groups')}</th>
+                {onNavigate && (
+                  <th className='ef-eyebrow px-3 py-3 text-right'>
+                    {pick(lang, '操作', 'Action')}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className='divide-y divide-[var(--ef-rule)]'>
@@ -601,6 +770,18 @@ export function PricingPage({
                       <div className='inline-flex items-center gap-2'>
                         <ProviderIcon hints={[m.model_name]} size={16} />
                         <span>{m.model_name}</span>
+                        <button
+                          type='button'
+                          title={pick(lang, '复制模型名', 'Copy model ID')}
+                          onClick={() => handleCopyModel(m.model_name)}
+                          className='p-0.5 text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                        >
+                          {copiedModel === m.model_name ? (
+                            <Check className='size-3 text-[var(--ef-green)]' />
+                          ) : (
+                            <Copy className='size-3' />
+                          )}
+                        </button>
                       </div>
                     </td>
                     <td className='ef-mono px-3 py-3'>
@@ -690,6 +871,20 @@ export function PricingPage({
                         })}
                       </div>
                     </td>
+                    {onNavigate && (
+                      <td className='px-3 py-3 text-right'>
+                        <div className='inline-flex items-center gap-1.5'>
+                          <button
+                            type='button'
+                            onClick={() => onNavigate(buildTryUrl(m.model_name, rowGroup))}
+                            className='ef-mono ef-cut-sm inline-flex items-center gap-1 bg-[var(--ef-signal)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ef-on-signal)] hover:opacity-90'
+                          >
+                            <Play className='size-3 fill-current' />
+                            <span>{pick(lang, '去调试', 'Try')}</span>
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 )
               })}

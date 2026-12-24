@@ -1,7 +1,9 @@
 import {
   Check,
+  ChevronDown,
   Copy,
   Eye,
+  KeyRound,
   Pencil,
   Plus,
   Power,
@@ -10,7 +12,22 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import {
+  CATALOG_CATEGORIES,
+  formatDiscountBadge,
+  getGroupCategory,
+  getGroupMeta,
+  isPerCallGroup,
+  type CatalogCategoryId,
+} from '../catalog'
 import { EndfieldSelect } from '../EndfieldSelect'
 import { ProviderIcon } from '../ProviderIcon'
 import { TokenIssuedModal } from './TokenIssuedModal'
@@ -21,6 +38,7 @@ import {
   fetchTokens,
   fetchUserGroups,
   fetchUserModels,
+  fetchUserModelsByGroup,
   formatQuota,
   formatTime,
   revealTokenKey,
@@ -89,7 +107,11 @@ export function KeysPage({ status, lang }: KeysPageProps) {
     Record<string, { desc: string; ratio: number | string; base_ratio?: number }>
   >({})
   const [availableModels, setAvailableModels] = useState<string[]>([])
+  const [groupScopedModels, setGroupScopedModels] = useState<string[]>([])
   const [modelSearch, setModelSearch] = useState('')
+  const [activeCategory, setActiveCategory] = useState<CatalogCategoryId>('openai')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [urlPreFillDone, setUrlPreFillDone] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<TokenItem | null>(null)
   const [ccSwitchToken, setCcSwitchToken] = useState<TokenItem | null>(null)
   const [issuedModal, setIssuedModal] = useState<{
@@ -121,9 +143,50 @@ export function KeysPage({ status, lang }: KeysPageProps) {
     void fetchUserModels().then(setAvailableModels)
   }, [])
 
+  // Fetch models scoped to the selected group for cleaner whitelist picking
+  useEffect(() => {
+    if (!showForm || !form.group) {
+      setGroupScopedModels([])
+      return
+    }
+    let cancelled = false
+    void fetchUserModelsByGroup(form.group).then((list) => {
+      if (!cancelled) setGroupScopedModels(list)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [showForm, form.group])
+
+  // Support /keys?create=1&group=... pre-fill from Model Catalog & Playground
+  useEffect(() => {
+    if (urlPreFillDone || typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const wantCreate = params.get('create') === '1'
+    const wantGroup = params.get('group')?.trim() || ''
+    if (!wantCreate && !wantGroup) {
+      setUrlPreFillDone(true)
+      return
+    }
+    if (Object.keys(groups).length === 0) return
+    setUrlPreFillDone(true)
+    setError('')
+    setModelSearch('')
+    setAdvancedOpen(false)
+    if (wantGroup && groups[wantGroup]) {
+      setActiveCategory(getGroupCategory(wantGroup))
+      setForm({ ...DEFAULT_FORM, group: wantGroup })
+    } else {
+      setForm(DEFAULT_FORM)
+    }
+    setShowForm(true)
+    window.history.replaceState({}, '', window.location.pathname)
+  }, [groups, urlPreFillDone])
+
   const openCreate = () => {
     setError('')
     setModelSearch('')
+    setAdvancedOpen(false)
     setForm(DEFAULT_FORM)
     setShowForm(true)
   }
@@ -131,6 +194,17 @@ export function KeysPage({ status, lang }: KeysPageProps) {
   const openEdit = (tok: TokenItem) => {
     setError('')
     setModelSearch('')
+    setAdvancedOpen(
+      Boolean(
+        tok.expired_time > 0 ||
+          tok.allow_ips ||
+          tok.model_limits_enabled ||
+          tok.allow_user_quota_query === false
+      )
+    )
+    if (tok.group) {
+      setActiveCategory(getGroupCategory(tok.group))
+    }
     const existingModels = tok.model_limits
       ? tok.model_limits
           .split(',')
@@ -319,11 +393,44 @@ export function KeysPage({ status, lang }: KeysPageProps) {
     })
   }
 
-  const filteredModels = availableModels.filter((m) =>
-    m.toLowerCase().includes(modelSearch.trim().toLowerCase())
+  const groupKeys = useMemo(
+    () =>
+      Object.keys(groups).filter(
+        (g) => g === form.group || groups[g]?.desc !== 'User group'
+      ),
+    [groups, form.group]
   )
-  const groupKeys = Object.keys(groups).filter(
-    (g) => g === form.group || groups[g]?.desc !== 'User group'
+
+  const categoryGroups = useMemo(() => {
+    const map: Record<CatalogCategoryId, string[]> = {
+      anthropic: [],
+      openai: [],
+      gemini: [],
+      domestic: [],
+      image: [],
+    }
+    for (const g of groupKeys) {
+      map[getGroupCategory(g)].push(g)
+    }
+    return map
+  }, [groupKeys])
+
+  const visibleCategories = useMemo(
+    () => CATALOG_CATEGORIES.filter((cat) => categoryGroups[cat.id].length > 0),
+    [categoryGroups]
+  )
+
+  useEffect(() => {
+    if (visibleCategories.length > 0 && !visibleCategories.some((c) => c.id === activeCategory)) {
+      setActiveCategory(visibleCategories[0].id)
+    }
+  }, [visibleCategories, activeCategory])
+
+  const activeCategoryGroupKeys = categoryGroups[activeCategory] ?? []
+  const whitelistSource =
+    form.group && groupScopedModels.length > 0 ? groupScopedModels : availableModels
+  const filteredModels = whitelistSource.filter((m) =>
+    m.toLowerCase().includes(modelSearch.trim().toLowerCase())
   )
 
   let submitLabel: string
@@ -362,310 +469,471 @@ export function KeysPage({ status, lang }: KeysPageProps) {
         </button>
       </div>
 
-      {showForm && (
-        <form onSubmit={handleSubmit} className='ef-panel ef-corner-box space-y-5 p-5'>
-          <div className='flex items-center justify-between'>
-            <div className='ef-eyebrow text-[var(--ef-ink)]'>
-              {form.id !== null
-                ? `// EDIT_TOKEN · #${form.id}`
-                : '// ISSUE_NEW_TOKEN'}
+      <Sheet open={showForm} onOpenChange={setShowForm}>
+        <SheetContent
+          side='right'
+          showCloseButton={false}
+          className='flex h-full w-full flex-col gap-0 rounded-none border-l border-[var(--ef-rule)] bg-[var(--ef-panel)] p-0 text-[var(--ef-ink)] sm:max-w-[540px]'
+        >
+          <SheetHeader className='flex-row items-start justify-between gap-3 border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 px-5 py-4'>
+            <div className='flex items-start gap-3'>
+              <div className='ef-cut-sm mt-0.5 flex size-9 shrink-0 items-center justify-center border border-[var(--ef-signal)]/50 bg-[var(--ef-signal)]/15 text-[var(--ef-signal)]'>
+                <KeyRound className='size-4' />
+              </div>
+              <div>
+                <div className='ef-eyebrow text-[10px] text-[var(--ef-ink-2)]'>
+                  {form.id !== null ? `// EDIT_TOKEN · #${form.id}` : '// ISSUE_NEW_TOKEN'}
+                </div>
+                <SheetTitle className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
+                  {form.id !== null
+                    ? pick(lang, '编辑 API 密钥', 'Edit API Key')
+                    : pick(lang, '创建 API 密钥', 'Create API Key')}
+                </SheetTitle>
+                <SheetDescription className='mt-0.5 text-xs text-[var(--ef-ink-2)]'>
+                  {pick(
+                    lang,
+                    '选择板块与分组，设置密钥的额度与访问范围。',
+                    'Choose a category and group, then set quota and access rules.'
+                  )}
+                </SheetDescription>
+              </div>
             </div>
             <button
               type='button'
               onClick={() => setShowForm(false)}
-              className='ef-btn-outline p-1'
+              className='ef-btn-outline shrink-0 p-1.5'
               aria-label='close'
             >
-              <X className='size-3.5' />
+              <X className='size-4' />
             </button>
-          </div>
+          </SheetHeader>
 
-          {error && (
-            <div className='border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
-              {error}
-            </div>
-          )}
+          <form onSubmit={handleSubmit} className='flex min-h-0 flex-1 flex-col'>
+            <div className='min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5'>
+              {error && (
+                <div className='border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs text-[var(--ef-red)]'>
+                  {error}
+                </div>
+              )}
 
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-            <div>
-              <label className='ef-eyebrow mb-1 block'>
-                {pick(lang, 'NAME // 名称', 'NAME')}
-              </label>
-              <input
-                type='text'
-                className='ef-input'
-                placeholder={pick(lang, '例如：Claude Code / 生产环境', 'e.g. Production Key')}
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </div>
-
-            <div>
-              <label className='ef-eyebrow mb-1 block'>
-                {pick(lang, 'QUOTA_MODE // 额度模式', 'QUOTA_MODE')}
-              </label>
-              <EndfieldSelect
-                value={form.unlimited ? 'unlimited' : 'limited'}
-                onValueChange={(v) =>
-                  setForm((f) => ({ ...f, unlimited: v === 'unlimited' }))
-                }
-                options={[
-                  {
-                    value: 'unlimited',
-                    label: pick(lang, '无限额度（跟随账号余额）', 'Unlimited (account balance)'),
-                  },
-                  {
-                    value: 'limited',
-                    label: pick(lang, '指定额度上限 (USD)', 'Fixed Quota Limit (USD)'),
-                  },
-                ]}
-              />
-            </div>
-
-            {!form.unlimited && (
+              {/* 1. Basic Name */}
               <div>
-                <label className='ef-eyebrow mb-1 block'>
-                  {pick(lang, 'LIMIT_USD // 剩余额度 ($)', 'REMAIN_LIMIT ($)')}
+                <label className='ef-eyebrow mb-1.5 block'>
+                  {pick(lang, 'NAME // 密钥名称', 'NAME')}
                 </label>
                 <input
-                  type='number'
-                  step='0.01'
-                  min='0'
-                  className='ef-input ef-mono'
-                  value={form.quotaUsd}
-                  onChange={(e) => setForm((f) => ({ ...f, quotaUsd: e.target.value }))}
+                  type='text'
+                  className='ef-input'
+                  placeholder={
+                    form.group
+                      ? pick(lang, `例如：${form.group} / 生产环境`, `e.g. ${form.group}`)
+                      : pick(lang, '例如：Claude Code / 生产环境', 'e.g. Production Key')
+                  }
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 />
               </div>
-            )}
 
-            <div>
-              <label className='ef-eyebrow mb-1 block'>
-                {pick(lang, 'GROUP // 令牌分组', 'GROUP')}
-              </label>
-              <EndfieldSelect
-                mono
-                value={form.group}
-                placeholder={pick(lang, '请选择令牌分组', 'Select a token group')}
-                onValueChange={(v) => setForm((f) => ({ ...f, group: v }))}
-                options={[
-                  ...groupKeys.map((g) => {
-                    const entry = groups[g]
-                    const ratio = typeof entry?.ratio === 'number' ? entry.ratio : null
-                    const baseRatio = typeof entry?.base_ratio === 'number' ? entry.base_ratio : null
-                    const discounted = ratio !== null && baseRatio !== null && baseRatio > ratio
-                    let suffix = ''
-                    if (ratio !== null) {
-                      suffix = discounted
-                        ? ` (×${baseRatio} → ×${ratio})`
-                        : ` (×${ratio})`
-                    } else if (entry?.desc) {
-                      suffix = ` (${entry.desc})`
-                    }
-                    return {
-                      value: g,
-                      label: `${g}${suffix}`,
-                      display: discounted ? (
-                        <span className='inline-flex items-center gap-1'>
-                          <span>{g}</span>
-                          <span className='opacity-60'>(</span>
-                          <span className='line-through opacity-60'>×{baseRatio}</span>
-                          <span className='font-bold text-[var(--ef-green)]'>×{ratio}</span>
-                          <span className='opacity-60'>)</span>
+              {/* 2. Provider / Category Cards */}
+              <div>
+                <div className='ef-eyebrow mb-2'>
+                  {pick(lang, 'PROVIDER // 选择板块', 'CATEGORY')}
+                </div>
+                <div className='grid grid-cols-2 gap-2'>
+                  {visibleCategories.map((cat) => {
+                    const count = categoryGroups[cat.id].length
+                    const selected = activeCategory === cat.id
+                    return (
+                      <button
+                        key={cat.id}
+                        type='button'
+                        onClick={() => setActiveCategory(cat.id)}
+                        className={`ef-cut-sm flex items-start justify-between gap-2 border p-3 text-left transition-colors ${
+                          selected
+                            ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/12 text-[var(--ef-ink)]'
+                            : 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/40 text-[var(--ef-ink-2)] hover:border-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                        }`}
+                      >
+                        <div className='flex min-w-0 items-start gap-2.5'>
+                          <span className='mt-0.5 shrink-0'>
+                            <ProviderIcon hints={[cat.iconHint]} size={18} />
+                          </span>
+                          <div className='min-w-0'>
+                            <div className='truncate text-xs font-extrabold text-[var(--ef-ink)]'>
+                              {lang === 'zh' ? cat.labelZh : cat.labelEn}
+                            </div>
+                            <div className='mt-0.5 truncate text-[10px] text-[var(--ef-ink-2)]'>
+                              {lang === 'zh' ? cat.subtitleZh : cat.subtitleEn}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`ef-mono shrink-0 px-1.5 py-0.5 text-[10px] font-bold ${
+                            selected
+                              ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                              : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                          }`}
+                        >
+                          {count}
+                          {pick(lang, '组', '')}
                         </span>
-                      ) : undefined,
-                      icon: <ProviderIcon hints={[g, entry?.desc]} size={14} />,
-                    }
-                  }),
-                ]}
-              />
-            </div>
-
-            <div>
-              <label className='ef-eyebrow mb-1 block'>
-                {pick(lang, 'EXPIRY // 有效期', 'EXPIRY')}
-              </label>
-              <EndfieldSelect
-                value={form.expiryMode}
-                onValueChange={(v) =>
-                  setForm((f) => ({
-                    ...f,
-                    expiryMode: v as TokenFormState['expiryMode'],
-                  }))
-                }
-                options={[
-                  { value: 'never', label: pick(lang, '永不过期', 'Never Expire') },
-                  { value: '7d', label: pick(lang, '7 天后过期', '7 Days') },
-                  { value: '30d', label: pick(lang, '30 天后过期', '30 Days') },
-                  { value: 'custom', label: pick(lang, '指定到期时间', 'Custom Date/Time') },
-                ]}
-              />
-            </div>
-
-            {form.expiryMode === 'custom' && (
-              <div>
-                <label className='ef-eyebrow mb-1 block'>
-                  {pick(lang, 'EXPIRE_AT // 到期时刻', 'EXPIRE_AT')}
-                </label>
-                <input
-                  type='datetime-local'
-                  className='ef-input ef-mono'
-                  value={form.customExpiry}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, customExpiry: e.target.value }))
-                  }
-                />
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            )}
 
-            <div className='sm:col-span-2'>
-              <label className='ef-eyebrow mb-1 block'>
-                {pick(lang, 'ALLOW_IPS // IP 白名单（可选，逗号或换行分隔）', 'ALLOW_IPS (OPTIONAL)')}
-              </label>
-              <input
-                type='text'
-                className='ef-input ef-mono'
-                placeholder={pick(lang, '留空不限制，例如 1.2.3.4,10.0.0.0/8', 'Leave empty for any IP')}
-                value={form.allowIps}
-                onChange={(e) => setForm((f) => ({ ...f, allowIps: e.target.value }))}
-              />
-            </div>
-          </div>
-
-          <div className='space-y-3 border-t border-[var(--ef-rule)] pt-4'>
-            <label className='inline-flex cursor-pointer items-center gap-2 text-xs font-semibold'>
-              <input
-                type='checkbox'
-                className='size-3.5 accent-[var(--ef-signal)]'
-                checked={form.allowUserQuotaQuery}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, allowUserQuotaQuery: e.target.checked }))
-                }
-              />
-              <span>
-                {pick(
-                  lang,
-                  '允许该密钥查询账户总余额（接入 CC Switch 显示账号余额需开启）',
-                  'Allow querying account balance with this key (required for CC Switch balance)'
-                )}
-              </span>
-            </label>
-
-            <div>
-              <label className='inline-flex cursor-pointer items-center gap-2 text-xs font-semibold'>
-                <input
-                  type='checkbox'
-                  className='size-3.5 accent-[var(--ef-signal)]'
-                  checked={form.modelLimitsEnabled}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, modelLimitsEnabled: e.target.checked }))
-                  }
-                />
-                <span>
-                  {pick(
-                    lang,
-                    '启用模型访问白名单（仅允许勾选的模型）',
-                    'Enable Model Whitelist (restrict to selected models)'
-                  )}
-                </span>
-              </label>
-            </div>
-
-            {form.modelLimitsEnabled && (
-              <div className='mt-3 space-y-2.5'>
-                <div className='flex flex-wrap items-center gap-2'>
-                  <input
-                    type='text'
-                    className='ef-input ef-mono max-w-xs'
-                    placeholder={pick(lang, '搜索模型名称...', 'Filter models...')}
-                    value={modelSearch}
-                    onChange={(e) => setModelSearch(e.target.value)}
-                  />
-                  <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
-                    {pick(
-                      lang,
-                      `已选 ${form.selectedModels.length} 个`,
-                      `${form.selectedModels.length} selected`
-                    )}
+              {/* 3. Explicit Sub-Group Selector (no auto group) */}
+              <div>
+                <div className='mb-2 flex items-center justify-between gap-2'>
+                  <span className='ef-eyebrow'>
+                    {pick(lang, 'GROUP // 选择令牌分组（必选）', 'GROUP (REQUIRED)')}
                   </span>
-                  {form.selectedModels.length > 0 && (
-                    <button
-                      type='button'
-                      onClick={() => setForm((f) => ({ ...f, selectedModels: [] }))}
-                      className='ef-mono text-[11px] text-[var(--ef-red)] underline'
-                    >
-                      {pick(lang, '清空', 'Clear')}
-                    </button>
+                  {form.group && (
+                    <span className='ef-mono text-[10px] text-[var(--ef-green)]'>
+                      {pick(lang, `已选：${form.group}`, `Selected: ${form.group}`)}
+                    </span>
                   )}
                 </div>
+                <div className='space-y-2'>
+                  {activeCategoryGroupKeys.map((g) => {
+                    const entry = groups[g]
+                    const ratioNum = typeof entry?.ratio === 'number' ? entry.ratio : Number(entry?.ratio)
+                    const baseRatio = typeof entry?.base_ratio === 'number' ? entry.base_ratio : null
+                    const discounted =
+                      Number.isFinite(ratioNum) && baseRatio !== null && baseRatio > ratioNum
+                    const gMeta = getGroupMeta(g)
+                    const perCall = isPerCallGroup(g, entry?.desc)
+                    const badge = formatDiscountBadge(
+                      Number.isFinite(ratioNum) ? ratioNum : 1,
+                      perCall && !gMeta.isImage,
+                      Boolean(gMeta.isImage),
+                      lang
+                    )
+                    const selected = form.group === g
+                    return (
+                      <button
+                        key={g}
+                        type='button'
+                        onClick={() => setForm((f) => ({ ...f, group: g }))}
+                        className={`flex w-full items-start justify-between gap-3 border p-3 text-left transition-colors ${
+                          selected
+                            ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/12'
+                            : 'border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/30 hover:border-[var(--ef-ink-2)]'
+                        }`}
+                      >
+                        <div className='flex min-w-0 items-start gap-2.5'>
+                          <span className='mt-0.5 shrink-0'>
+                            <ProviderIcon hints={[g, entry?.desc]} size={16} />
+                          </span>
+                          <div className='min-w-0'>
+                            <div className='flex flex-wrap items-center gap-2'>
+                              <span className='ef-mono text-xs font-extrabold text-[var(--ef-ink)]'>
+                                {g}
+                              </span>
+                              <span
+                                className={`ef-mono px-1.5 py-0.5 text-[10px] font-bold ${
+                                  badge.tone === 'green'
+                                    ? 'border border-[var(--ef-green)]/40 bg-[var(--ef-green)]/12 text-[var(--ef-green)]'
+                                    : badge.tone === 'signal'
+                                      ? 'border border-[var(--ef-signal)]/40 bg-[var(--ef-signal)]/15 text-[var(--ef-signal)]'
+                                      : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                                }`}
+                              >
+                                {discounted && baseRatio !== null ? (
+                                  <>
+                                    <span className='mr-1 line-through opacity-60'>×{baseRatio}</span>
+                                    <span>×{ratioNum}</span>
+                                  </>
+                                ) : (
+                                  badge.text
+                                )}
+                              </span>
+                            </div>
+                            <div className='mt-1 text-[11px] text-[var(--ef-ink-2)]'>
+                              {lang === 'zh' ? gMeta.zh : gMeta.en}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`mt-1 flex size-4 shrink-0 items-center justify-center border ${
+                            selected
+                              ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                              : 'border-[var(--ef-rule)]'
+                          }`}
+                        >
+                          {selected && <Check className='size-3 stroke-[3]' />}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
 
-                {availableModels.length === 0 ? (
-                  <input
-                    type='text'
-                    className='ef-input ef-mono'
-                    placeholder='gpt-4o,claude-sonnet-4-5,deepseek-chat'
-                    value={form.selectedModels.join(',')}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        selectedModels: e.target.value
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      }))
-                    }
+              {/* 4. Quota Card */}
+              <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/30 p-3.5'>
+                <div className='flex items-center justify-between gap-3'>
+                  <div>
+                    <div className='text-xs font-bold text-[var(--ef-ink)]'>
+                      {pick(lang, '额度设置', 'Quota Settings')}
+                    </div>
+                    <div className='mt-0.5 text-[11px] text-[var(--ef-ink-2)]'>
+                      {pick(
+                        lang,
+                        '默认不限额（跟随账号余额），关闭后可指定固定上限。',
+                        'Unlimited by default; turn off to set a fixed USD cap.'
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type='button'
+                    role='switch'
+                    aria-checked={form.unlimited}
+                    onClick={() => setForm((f) => ({ ...f, unlimited: !f.unlimited }))}
+                    className={`relative flex h-6 w-11 shrink-0 items-center border transition-colors ${
+                      form.unlimited
+                        ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]'
+                        : 'border-[var(--ef-rule)] bg-[var(--ef-panel)]'
+                    }`}
+                  >
+                    <span
+                      className={`size-4 transition-transform ${
+                        form.unlimited
+                          ? 'translate-x-6 bg-[var(--ef-on-signal)]'
+                          : 'translate-x-0.5 bg-[var(--ef-ink-2)]'
+                      }`}
+                    />
+                  </button>
+                </div>
+                {!form.unlimited && (
+                  <div className='mt-3 border-t border-[var(--ef-rule)] pt-3'>
+                    <label className='ef-eyebrow mb-1 block'>
+                      {pick(lang, 'LIMIT_USD // 剩余额度 ($)', 'REMAIN_LIMIT ($)')}
+                    </label>
+                    <input
+                      type='number'
+                      step='0.01'
+                      min='0'
+                      className='ef-input ef-mono'
+                      value={form.quotaUsd}
+                      onChange={(e) => setForm((f) => ({ ...f, quotaUsd: e.target.value }))}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* 5. Collapsible Advanced Settings */}
+              <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/20'>
+                <button
+                  type='button'
+                  onClick={() => setAdvancedOpen((v) => !v)}
+                  className='flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left transition-colors hover:bg-[var(--ef-panel-muted)]/50'
+                >
+                  <div>
+                    <div className='text-xs font-bold text-[var(--ef-ink)]'>
+                      {pick(lang, '高级设置', 'Advanced Settings')}
+                    </div>
+                    <div className='mt-0.5 text-[11px] text-[var(--ef-ink-2)]'>
+                      {pick(
+                        lang,
+                        '有效期、余额查询权限、IP 白名单与模型访问限制',
+                        'Expiry, balance query, IP whitelist, and model restrictions'
+                      )}
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`size-4 shrink-0 text-[var(--ef-ink-2)] transition-transform ${
+                      advancedOpen ? 'rotate-180' : ''
+                    }`}
                   />
-                ) : (
-                  <div className='max-h-36 overflow-y-auto border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] p-2.5'>
-                    <div className='flex flex-wrap gap-1.5'>
-                      {filteredModels.map((m) => {
-                        const active = form.selectedModels.includes(m)
-                        return (
-                          <button
-                            key={m}
-                            type='button'
-                            onClick={() => toggleModelSelection(m)}
-                            className={`ef-mono inline-flex items-center gap-1.5 border px-2.5 py-1 text-[11px] transition-colors ${
-                              active
-                                ? 'border-[var(--ef-rule-strong)] bg-[var(--ef-panel)] font-semibold text-[var(--ef-ink)]'
-                                : 'border-[var(--ef-rule)] bg-transparent text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-                            }`}
-                          >
-                            <span
-                              className={`size-2 shrink-0 ${
-                                active
-                                  ? 'border border-[var(--ef-on-signal)]/40 bg-[var(--ef-signal)]'
-                                  : 'border border-[var(--ef-ink-3)]/50'
-                              }`}
+                </button>
+
+                {advancedOpen && (
+                  <div className='space-y-4 border-t border-[var(--ef-rule)] px-3.5 py-4'>
+                    <div>
+                      <label className='ef-eyebrow mb-1 block'>
+                        {pick(lang, 'EXPIRY // 有效期', 'EXPIRY')}
+                      </label>
+                      <EndfieldSelect
+                        value={form.expiryMode}
+                        onValueChange={(v) =>
+                          setForm((f) => ({
+                            ...f,
+                            expiryMode: v as TokenFormState['expiryMode'],
+                          }))
+                        }
+                        options={[
+                          { value: 'never', label: pick(lang, '永不过期', 'Never Expire') },
+                          { value: '7d', label: pick(lang, '7 天后过期', '7 Days') },
+                          { value: '30d', label: pick(lang, '30 天后过期', '30 Days') },
+                          { value: 'custom', label: pick(lang, '指定到期时间', 'Custom Date/Time') },
+                        ]}
+                      />
+                    </div>
+
+                    {form.expiryMode === 'custom' && (
+                      <div>
+                        <label className='ef-eyebrow mb-1 block'>
+                          {pick(lang, 'EXPIRE_AT // 到期时刻', 'EXPIRE_AT')}
+                        </label>
+                        <input
+                          type='datetime-local'
+                          className='ef-input ef-mono'
+                          value={form.customExpiry}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, customExpiry: e.target.value }))
+                          }
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label className='ef-eyebrow mb-1 block'>
+                        {pick(
+                          lang,
+                          'ALLOW_IPS // IP 白名单（可选，逗号或换行分隔）',
+                          'ALLOW_IPS (OPTIONAL)'
+                        )}
+                      </label>
+                      <input
+                        type='text'
+                        className='ef-input ef-mono'
+                        placeholder={pick(lang, '留空不限制，例如 1.2.3.4,10.0.0.0/8', 'Leave empty for any IP')}
+                        value={form.allowIps}
+                        onChange={(e) => setForm((f) => ({ ...f, allowIps: e.target.value }))}
+                      />
+                    </div>
+
+                    <label className='inline-flex cursor-pointer items-center gap-2 text-xs font-semibold'>
+                      <input
+                        type='checkbox'
+                        className='size-3.5 accent-[var(--ef-signal)]'
+                        checked={form.allowUserQuotaQuery}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, allowUserQuotaQuery: e.target.checked }))
+                        }
+                      />
+                      <span>
+                        {pick(
+                          lang,
+                          '允许该密钥查询账户总余额（CC Switch 显示余额需开启）',
+                          'Allow querying account balance (required for CC Switch)'
+                        )}
+                      </span>
+                    </label>
+
+                    <div>
+                      <label className='inline-flex cursor-pointer items-center gap-2 text-xs font-semibold'>
+                        <input
+                          type='checkbox'
+                          className='size-3.5 accent-[var(--ef-signal)]'
+                          checked={form.modelLimitsEnabled}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, modelLimitsEnabled: e.target.checked }))
+                          }
+                        />
+                        <span>
+                          {pick(
+                            lang,
+                            '启用模型访问白名单（仅允许勾选的模型）',
+                            'Enable Model Whitelist (restrict to selected models)'
+                          )}
+                        </span>
+                      </label>
+
+                      {form.modelLimitsEnabled && (
+                        <div className='mt-3 space-y-2'>
+                          <div className='flex flex-wrap items-center gap-2'>
+                            <input
+                              type='text'
+                              className='ef-input ef-mono flex-1'
+                              placeholder={pick(lang, '搜索模型名称...', 'Filter models...')}
+                              value={modelSearch}
+                              onChange={(e) => setModelSearch(e.target.value)}
                             />
-                            <span>{m}</span>
-                          </button>
-                        )
-                      })}
+                            <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
+                              {pick(
+                                lang,
+                                `已选 ${form.selectedModels.length}`,
+                                `${form.selectedModels.length} selected`
+                              )}
+                            </span>
+                            {form.selectedModels.length > 0 && (
+                              <button
+                                type='button'
+                                onClick={() => setForm((f) => ({ ...f, selectedModels: [] }))}
+                                className='ef-mono text-[11px] text-[var(--ef-red)] underline'
+                              >
+                                {pick(lang, '清空', 'Clear')}
+                              </button>
+                            )}
+                          </div>
+                          {whitelistSource.length === 0 ? (
+                            <input
+                              type='text'
+                              className='ef-input ef-mono'
+                              placeholder='gpt-6.2-sol,claude-sonnet-5-6'
+                              value={form.selectedModels.join(',')}
+                              onChange={(e) =>
+                                setForm((f) => ({
+                                  ...f,
+                                  selectedModels: e.target.value
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                }))
+                              }
+                            />
+                          ) : (
+                            <div className='max-h-36 overflow-y-auto border border-[var(--ef-rule)] bg-[var(--ef-panel)] p-2'>
+                              <div className='flex flex-wrap gap-1.5'>
+                                {filteredModels.map((m) => {
+                                  const active = form.selectedModels.includes(m)
+                                  return (
+                                    <button
+                                      key={m}
+                                      type='button'
+                                      onClick={() => toggleModelSelection(m)}
+                                      className={`ef-mono inline-flex items-center gap-1.5 border px-2 py-1 text-[11px] transition-colors ${
+                                        active
+                                          ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/15 font-semibold text-[var(--ef-ink)]'
+                                          : 'border-[var(--ef-rule)] bg-transparent text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                                      }`}
+                                    >
+                                      <span>{m}</span>
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
               </div>
-            )}
-          </div>
+            </div>
 
-          <div className='flex justify-end gap-2'>
-            <button
-              type='button'
-              onClick={() => setShowForm(false)}
-              className='ef-btn-outline px-4 py-2 text-xs'
-            >
-              {pick(lang, '取消', 'Cancel')}
-            </button>
-            <button
-              type='submit'
-              disabled={submitting}
-              className='ef-btn-signal ef-cut-sm px-5 py-2 text-xs uppercase'
-            >
-              {submitLabel}
-            </button>
-          </div>
-        </form>
-      )}
+            <div className='flex items-center justify-end gap-2 border-t border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 px-5 py-3.5'>
+              <button
+                type='button'
+                onClick={() => setShowForm(false)}
+                className='ef-btn-outline px-4 py-2 text-xs'
+              >
+                {pick(lang, '取消', 'Cancel')}
+              </button>
+              <button
+                type='submit'
+                disabled={submitting}
+                className='ef-btn-signal ef-cut-btn px-5 py-2 text-xs uppercase'
+              >
+                {submitLabel}
+              </button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
 
       <div className='flex flex-wrap items-center gap-2'>
         <button

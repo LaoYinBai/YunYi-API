@@ -6,11 +6,13 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
 )
 
@@ -19,6 +21,7 @@ const (
 	tavilyMaxResults     = 5
 	tavilyMaxQueryRunes  = 400
 	tavilyUserPerMinute  = 10
+	tavilyIPPerMinute    = 20
 	tavilyUserPerDay     = 50
 	tavilyRequestTimeout = 15 * time.Second
 )
@@ -46,20 +49,38 @@ type PlaygroundSearchResult struct {
 }
 
 type userSearchCounter struct {
-	mu      sync.Mutex
-	buckets map[int][]int64
+	mu        sync.Mutex
+	buckets   map[int][]int64
+	ipBuckets map[string][]int64
 }
 
 var playgroundSearchLimiter = &userSearchCounter{
-	buckets: make(map[int][]int64),
+	buckets:   make(map[int][]int64),
+	ipBuckets: make(map[string][]int64),
 }
 
-func (l *userSearchCounter) allow(userID int, isAdmin bool, nowUnix int64) (bool, string) {
+func (l *userSearchCounter) allow(userID int, clientIP string, isAdmin bool, nowUnix int64) (bool, string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	dayCutoff := nowUnix - 86400
 	minCutoff := nowUnix - 60
+
+	if clientIP != "" && !isAdmin {
+		ipPrev := l.ipBuckets[clientIP]
+		ipKept := make([]int64, 0, len(ipPrev)+1)
+		for _, ts := range ipPrev {
+			if ts > minCutoff {
+				ipKept = append(ipKept, ts)
+			}
+		}
+		if len(ipKept) >= tavilyIPPerMinute {
+			l.ipBuckets[clientIP] = ipKept
+			return false, "Too many web search requests from this IP, please wait a minute"
+		}
+		l.ipBuckets[clientIP] = append(ipKept, nowUnix)
+	}
+
 	prev := l.buckets[userID]
 	kept := make([]int64, 0, len(prev)+1)
 	recentMin := 0
@@ -82,6 +103,20 @@ func (l *userSearchCounter) allow(userID int, isAdmin bool, nowUnix int64) (bool
 	kept = append(kept, nowUnix)
 	l.buckets[userID] = kept
 	return true, ""
+}
+
+func checkRedisSearchLimit(ctx context.Context, key string, limit int64, window time.Duration) (bool, error) {
+	if !common.RedisEnabled || common.RDB == nil {
+		return true, nil
+	}
+	count, err := common.RDB.Incr(ctx, key).Result()
+	if err != nil {
+		return true, err
+	}
+	if count == 1 {
+		_ = common.RDB.Expire(ctx, key, window).Err()
+	}
+	return count <= limit, nil
 }
 
 // PlaygroundWebSearch executes a basic Tavily search for the authenticated
@@ -120,12 +155,56 @@ func PlaygroundWebSearch(c *gin.Context) {
 
 	userID := c.GetInt("id")
 	role := c.GetInt("role")
-	if ok, msg := playgroundSearchLimiter.allow(userID, role >= common.RoleAdminUser, time.Now().Unix()); !ok {
-		c.JSON(http.StatusTooManyRequests, gin.H{
-			"success": false,
-			"message": msg,
-		})
-		return
+	isAdmin := role >= common.RoleAdminUser
+
+	if userID > 0 {
+		userCache, err := model.GetUserCache(userID)
+		if err != nil || userCache == nil || userCache.Status != common.UserStatusEnabled {
+			c.JSON(http.StatusForbidden, gin.H{
+				"success": false,
+				"message": "Account is disabled or unavailable",
+			})
+			return
+		}
+		if !isAdmin && userCache.Quota <= 0 {
+			c.JSON(http.StatusForbidden, gin.H{
+				"success": false,
+				"message": "Balance must be greater than $0 to use web search",
+			})
+			return
+		}
+	}
+
+	clientIP := c.ClientIP()
+	if common.RedisEnabled && common.RDB != nil {
+		ctx := c.Request.Context()
+		now := time.Now()
+		minBucket := now.Unix() / 60
+		dayBucket := now.Format("20060102")
+		if ok, err := checkRedisSearchLimit(ctx, "pg:search:u:min:"+strconv.Itoa(userID)+":"+strconv.FormatInt(minBucket, 10), tavilyUserPerMinute, 2*time.Minute); err == nil && !ok {
+			c.JSON(http.StatusTooManyRequests, gin.H{"success": false, "message": "Too many web search requests, please wait a minute"})
+			return
+		}
+		if !isAdmin && clientIP != "" {
+			if ok, err := checkRedisSearchLimit(ctx, "pg:search:ip:min:"+clientIP+":"+strconv.FormatInt(minBucket, 10), tavilyIPPerMinute, 2*time.Minute); err == nil && !ok {
+				c.JSON(http.StatusTooManyRequests, gin.H{"success": false, "message": "Too many web search requests from this IP, please wait a minute"})
+				return
+			}
+		}
+		if !isAdmin {
+			if ok, err := checkRedisSearchLimit(ctx, "pg:search:u:day:"+strconv.Itoa(userID)+":"+dayBucket, tavilyUserPerDay, 25*time.Hour); err == nil && !ok {
+				c.JSON(http.StatusTooManyRequests, gin.H{"success": false, "message": "Daily web search quota reached for this account"})
+				return
+			}
+		}
+	} else {
+		if ok, msg := playgroundSearchLimiter.allow(userID, clientIP, isAdmin, time.Now().Unix()); !ok {
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"success": false,
+				"message": msg,
+			})
+			return
+		}
 	}
 
 	body, err := common.Marshal(tavilySearchPayload{

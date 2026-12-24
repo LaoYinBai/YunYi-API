@@ -64,9 +64,16 @@ func SetRelayRouter(router *gin.Engine) {
 	playgroundRouter := router.Group("/pg")
 	playgroundRouter.Use(middleware.RouteTag("relay"))
 	playgroundRouter.Use(middleware.SystemPerformanceCheck())
-	playgroundRouter.Use(middleware.UserAuth(), middleware.RequireLegalConsent(true), middleware.UserConcurrencyLimit(), middleware.Distribute())
+	playgroundRouter.Use(middleware.UserAuth(), middleware.RequireLegalConsent(true), middleware.UserConcurrencyLimit(), middleware.SafetyGuard())
 	{
-		playgroundRouter.POST("/chat/completions", controller.Playground)
+		pgChat := playgroundRouter.Group("")
+		pgChat.Use(middleware.PlaygroundGuard(false), middleware.Distribute())
+		pgChat.POST("/chat/completions", controller.Playground)
+
+		pgImage := playgroundRouter.Group("")
+		pgImage.Use(middleware.PlaygroundGuard(true), middleware.Distribute())
+		pgImage.POST("/images/generations", controller.Playground)
+		pgImage.POST("/images/edits", controller.Playground)
 	}
 	relayV1Router := router.Group("/v1")
 	relayV1Router.Use(middleware.RouteTag("relay"))
