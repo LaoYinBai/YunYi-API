@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, Terminal } from 'lucide-react'
+import { BookOpen, Check, Copy, ExternalLink, GraduationCap, Terminal } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { fetchPricing, type SystemStatus } from '../api'
@@ -13,6 +13,7 @@ import {
   DOC_VENDOR_GUIDES,
   type DocVendorGuide,
 } from './docsData'
+import { DocsTutorialSection } from './DocsTutorialSection'
 
 interface PricingItem {
   model_name: string
@@ -238,6 +239,13 @@ export function DocsPage({
   const [groupRatioMap, setGroupRatioMap] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [docTab, setDocTab] = useState<'tutorial' | 'api'>(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab')
+      if (tab === 'api') return 'api'
+    }
+    return 'tutorial'
+  })
   const [codeLang, setCodeLang] = useState<CodeLang>('curl')
   const [activeSection, setActiveSection] = useState('quickstart')
   const [wechatOpen, setWechatOpen] = useState(false)
@@ -463,8 +471,52 @@ export function DocsPage({
         </div>
       </div>
 
-      {/* Main 2-column layout */}
-      <div className='grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]'>
+      {/* Top-Level Priority Switcher: Visual Tutorial first -> API Reference */}
+      <div className='flex flex-wrap items-center gap-2 border-b border-[var(--ef-rule)] pb-4'>
+        <button
+          type='button'
+          onClick={() => {
+            setDocTab('tutorial')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          className={`ef-mono ef-cut-sm inline-flex items-center gap-2 px-4 py-2.5 text-xs font-extrabold transition-colors ${
+            docTab === 'tutorial'
+              ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+              : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+          }`}
+        >
+          <GraduationCap className='size-4' />
+          <span>{pick(lang, '01 // 新手图解教程（推荐先看）', '01 // Visual Tutorial')}</span>
+        </button>
+        <button
+          type='button'
+          onClick={() => {
+            setDocTab('api')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          className={`ef-mono ef-cut-sm inline-flex items-center gap-2 px-4 py-2.5 text-xs font-extrabold transition-colors ${
+            docTab === 'api'
+              ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+              : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+          }`}
+        >
+          <BookOpen className='size-4' />
+          <span>{pick(lang, '02 // API 接入文档与客户端下载', '02 // API Reference & Clients')}</span>
+        </button>
+      </div>
+
+      {docTab === 'tutorial' ? (
+        <DocsTutorialSection
+          lang={lang}
+          onNavigate={onNavigate}
+          onSwitchToApiDocs={() => {
+            setDocTab('api')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+        />
+      ) : (
+        /* Main 2-column layout (API Reference) */
+        <div className='grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]'>
         {/* Sticky Sidebar TOC */}
         <aside className='lg:sticky lg:top-[72px] lg:self-start'>
           <nav className='ef-panel space-y-1 p-3'>
@@ -1160,7 +1212,8 @@ export function DocsPage({
             </div>
           </section>
         </div>
-      </div>
+        </div>
+      )}
       <ContactAdminQrModal
         open={wechatOpen}
         lang={lang}

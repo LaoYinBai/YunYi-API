@@ -174,6 +174,10 @@ export function App() {
     const qIdx = next.indexOf('?')
     const query = qIdx >= 0 ? next.slice(qIdx) : ''
     const target = normalizePath(next)
+    if (target === '/docs' && typeof window !== 'undefined') {
+      window.open(`${target}${query}`, '_blank', 'noopener,noreferrer')
+      return
+    }
     if (target === '/wallet') {
       const tabParam = new URLSearchParams(query).get('tab')
       setWalletTab(tabParam === 'profile' ? 'profile' : 'wallet')
