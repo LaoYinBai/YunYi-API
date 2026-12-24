@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Check,
   ChevronDown,
   Copy,
@@ -960,6 +961,20 @@ export function KeysPage({ status, lang }: KeysPageProps) {
             {copiedEndpoint
               ? pick(lang, '已复制', 'Copied')
               : pick(lang, '复制', 'Copy')}
+          </span>
+        </button>
+
+        <button
+          type='button'
+          onClick={() => window.open('/docs', '_blank', 'noopener,noreferrer')}
+          className='inline-flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)]/80 px-3 py-2 text-xs text-[var(--ef-ink-2)] transition-colors hover:border-[var(--ef-signal)] hover:text-[var(--ef-ink)]'
+        >
+          <span>{pick(lang, '不会接？点击右上角', 'New here? Click')}</span>
+          <span className='inline-flex size-5 items-center justify-center border border-[var(--ef-rule-strong)] bg-white/5 text-[var(--ef-ink)]'>
+            <BookOpen className='size-3' />
+          </span>
+          <span>
+            {pick(lang, '图标查看接入教程', 'at top right for the visual guide')}
           </span>
         </button>
       </div>
