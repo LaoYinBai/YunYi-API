@@ -468,7 +468,9 @@ export function PricingPage({
                   <div className='flex flex-wrap gap-1.5'>
                     {meta.contextWindow && (
                       <span className='ef-mono border border-[var(--ef-blue)]/40 bg-[var(--ef-blue)]/10 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-blue)]'>
-                        {meta.contextWindow}
+                        {meta.specKind === 'img'
+                          ? pick(lang, `${meta.contextWindow} 出图`, `${meta.contextWindow} IMG`)
+                          : pick(lang, `${meta.contextWindow} 上下文`, `${meta.contextWindow} CTX`)}
                       </span>
                     )}
                     {meta.tags.map((tag) => (
