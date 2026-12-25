@@ -464,7 +464,7 @@ export function AdminPricingTab({
             onChange={(e) => setNewGroupRatio(e.target.value)}
           />
           <input
-            className='ef-input min-w-[200px] flex-1 py-1.5'
+            className='ef-input w-full min-w-0 flex-1 py-1.5 sm:min-w-[200px]'
             placeholder={pick(lang, '分组说明（如 国模 1元=1元）', 'Group description')}
             value={newGroupDesc}
             onChange={(e) => setNewGroupDesc(e.target.value)}
@@ -566,7 +566,7 @@ export function AdminPricingTab({
         </div>
 
         <div className='max-h-[520px] overflow-auto'>
-          <table className='w-full text-left text-xs'>
+          <table className='w-full min-w-[640px] text-left text-xs'>
             <thead className='sticky top-0 z-10'>
               <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                 <th className='ef-eyebrow px-4 py-3'>{pick(lang, '模型 ID', 'MODEL')}</th>

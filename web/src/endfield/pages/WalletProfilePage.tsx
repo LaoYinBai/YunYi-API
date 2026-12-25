@@ -614,12 +614,40 @@ export function WalletProfilePage({
 
           {/* Top-up History */}
           <div className='ef-panel overflow-x-auto'>
-            <div className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-5 py-3'>
+            <div className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-4 py-3 sm:px-5'>
               <span className='ef-eyebrow text-[var(--ef-ink)]'>
                 {pick(lang, '// TOPUP_HISTORY · 充值与兑换记录', '// TOPUP_HISTORY')}
               </span>
             </div>
-            <table className='w-full text-left text-xs'>
+            {/* Mobile Top-up Cards */}
+            <div className='divide-y divide-[var(--ef-rule)] md:hidden'>
+              {topups.length === 0 ? (
+                <div className='ef-mono px-4 py-8 text-center text-xs text-[var(--ef-ink-2)]'>
+                  {pick(lang, '暂无充值记录', 'No top-up records yet')}
+                </div>
+              ) : (
+                topups.map((t) => (
+                  <div key={t.id} className='space-y-1.5 px-4 py-3 text-xs'>
+                    <div className='flex items-center justify-between gap-2'>
+                      <span className='ef-mono font-extrabold text-[var(--ef-ink)]'>
+                        ${Number(t.amount || 0).toFixed(2)}
+                      </span>
+                      <span className='ef-mono bg-[var(--ef-chip)] px-2 py-0.5 text-[11px] font-bold'>
+                        {t.status || 'completed'}
+                      </span>
+                    </div>
+                    <div className='ef-mono flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ef-ink-2)]'>
+                      <span>{t.payment_method || 'voucher'}</span>
+                      <span>{formatTime(t.create_time)}</span>
+                    </div>
+                    <div className='ef-mono break-all text-[11px] text-[var(--ef-ink-3)]'>
+                      {t.trade_no || `#${t.id}`}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            <table className='hidden w-full min-w-[540px] text-left text-xs md:table'>
               <thead>
                 <tr className='border-b border-[var(--ef-rule)]'>
                   <th className='ef-eyebrow px-4 py-2.5'>{tr(lang, 'colTime')}</th>

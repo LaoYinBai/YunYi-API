@@ -232,24 +232,24 @@ export function OverviewPage({
       </div>
 
       {/* Row 1: 4 Compact KPI Blocks */}
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+      <div className='grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4'>
         <div
           onMouseEnter={() => scrambleElement(kpi1Ref.current, 360)}
-          className='ef-panel ef-corner-box ef-assemble min-w-0 p-5'
+          className='ef-panel ef-corner-box ef-assemble min-w-0 p-3.5 sm:p-5'
           style={{ animationDelay: '40ms' }}
         >
-          <div className='flex items-center justify-between gap-2'>
+          <div className='flex flex-wrap items-center justify-between gap-1.5 sm:gap-2'>
             <div className='ef-eyebrow'>REMAINING_QUOTA</div>
             <button
               type='button'
               onClick={() => onNavigate('/wallet')}
-              className='ef-btn-signal ef-cut-sm inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold uppercase'
+              className='ef-btn-signal ef-cut-sm inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-[11px] font-bold uppercase sm:px-2.5'
             >
               <Wallet className='size-3' />
               <span>{pick(lang, '充值', 'Top Up')}</span>
             </button>
           </div>
-          <div ref={kpi1Ref} className='ef-mono mt-2 text-2xl font-extrabold'>
+          <div ref={kpi1Ref} className='ef-mono mt-2 truncate text-lg font-extrabold sm:text-2xl'>
             {formatQuota(user.quota, quotaPerUnit)}
           </div>
           <div className='mt-3 grid grid-cols-16 gap-0.5'>
@@ -279,11 +279,11 @@ export function OverviewPage({
 
         <div
           onMouseEnter={() => scrambleElement(kpi2Ref.current, 360)}
-          className='ef-panel ef-assemble min-w-0 p-5'
+          className='ef-panel ef-assemble min-w-0 p-3.5 sm:p-5'
           style={{ animationDelay: '90ms' }}
         >
           <div className='ef-eyebrow'>
-            {isAdmin && scopeAll ? 'GLOBAL_SPEND & LATENCY' : 'USED_QUOTA & LATENCY'}
+            {isAdmin && scopeAll ? 'GLOBAL_SPEND' : 'USED_QUOTA'}
           </div>
           {(() => {
             const rawQuota = isAdmin && scopeAll ? telemetry.totalQuotaAgg : user.used_quota
@@ -297,7 +297,7 @@ export function OverviewPage({
                 <div className='mt-2 flex min-w-0 flex-nowrap items-baseline justify-between gap-2'>
                   <div
                     ref={kpi2Ref}
-                    className='ef-mono min-w-0 truncate text-2xl font-extrabold text-[var(--ef-blue)] tabular-nums'
+                    className='ef-mono min-w-0 truncate text-lg font-extrabold text-[var(--ef-blue)] tabular-nums sm:text-2xl'
                   >
                     {formatQuota(rawQuota, quotaPerUnit)}
                   </div>
@@ -477,7 +477,7 @@ export function OverviewPage({
               </div>
 
               <div className='w-full overflow-x-auto'>
-                <table className='w-full text-left text-xs'>
+                <table className='w-full min-w-[420px] text-left text-xs'>
                   <thead>
                     <tr className='border-b border-[var(--ef-rule)] text-[var(--ef-ink-2)]'>
                       <th className='ef-eyebrow pb-2'>{tr(lang, 'colModel')}</th>
@@ -578,8 +578,47 @@ export function OverviewPage({
               {tr(lang, 'fullLogs')}
             </button>
           </div>
-          <div className='overflow-x-auto'>
-            <table className='w-full text-left text-xs'>
+          {/* Mobile Recent Logs Cards */}
+          <div className='divide-y divide-[var(--ef-rule)] md:hidden'>
+            {logs.length === 0 ? (
+              <div className='ef-mono px-4 py-6 text-center text-xs text-[var(--ef-ink-2)]'>
+                {tr(lang, 'noLogs')}
+              </div>
+            ) : (
+              logs.slice(0, 4).map((l) => {
+                const { actualRmb, savedRmb } = calcCostSavings(
+                  l.quota,
+                  quotaPerUnit,
+                  status.usd_exchange_rate
+                )
+                return (
+                  <div key={l.id} className='space-y-1 px-4 py-3 text-xs'>
+                    <div className='flex items-center justify-between gap-2'>
+                      <span className='ef-mono truncate font-bold text-[var(--ef-ink)]'>
+                        {l.model_name || '—'}
+                      </span>
+                      <span className='ef-mono shrink-0 font-extrabold'>
+                        {formatQuota(l.quota, quotaPerUnit)}
+                      </span>
+                    </div>
+                    <div className='ef-mono flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ef-ink-2)]'>
+                      <span>
+                        {l.use_time}s · {formatTime(l.created_at)}
+                      </span>
+                      {l.quota > 0 && (
+                        <span className='text-[var(--ef-green)]'>
+                          {formatRmb(actualRmb)} ({pick(lang, `省${formatRmb(savedRmb)}`, `-${formatRmb(savedRmb)}`)})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+
+          <div className='hidden overflow-x-auto md:block'>
+            <table className='w-full min-w-[580px] text-left text-xs'>
               <thead>
                 <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                   <th className='ef-eyebrow px-3 py-2'>{tr(lang, 'colModel')}</th>

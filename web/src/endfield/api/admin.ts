@@ -187,3 +187,82 @@ export async function fetchModelPricingConfig(): Promise<ModelPricingSnapshotEnt
     return []
   }
 }
+
+export interface LedgerDaySummary {
+  day: string
+  calls: number
+  user_calls: number
+  test_calls: number
+  user_revenue_usd: number
+  user_cost_usd: number
+  test_cost_usd: number
+  est_cost_usd: number
+  actual_cost_usd: number
+  cost_eff_usd: number
+  net_profit_usd: number
+  reconcile_diff_usd: number
+  has_actual: boolean
+}
+
+export interface LedgerChannelRow {
+  day: string
+  channel_id: number
+  group_name: string
+  calls: number
+  user_calls: number
+  test_calls: number
+  prompt_tokens: number
+  completion_tokens: number
+  cache_tokens: number
+  user_revenue_usd: number
+  user_cost_usd: number
+  test_cost_usd: number
+  est_cost_usd: number
+  actual_cost_usd: number | null
+  cost_eff_usd: number
+  reconcile_diff_usd: number | null
+  net_profit_usd: number
+  reconciled_at: string
+}
+
+export interface LedgerCostRule {
+  channel_id: number
+  model_name: string
+  cost_mode: 'ratio' | 'per_call'
+  cost_value: number
+  note: string
+  updated_at: string
+}
+
+export interface AdminLedgerSummaryResponse {
+  available: boolean
+  selected_day: string
+  days: LedgerDaySummary[]
+  channels: LedgerChannelRow[]
+  rules: LedgerCostRule[]
+}
+
+export async function fetchAdminLedgerSummary(day?: string, days = 14) {
+  const res = await api.get('/api/admin/ledger/summary', {
+    params: { ...(day ? { day } : {}), days },
+  })
+  return res.data as { success: boolean; data?: AdminLedgerSummaryResponse; message?: string }
+}
+
+export async function updateAdminLedgerRule(payload: {
+  channel_id: number
+  model_name: string
+  cost_mode: 'ratio' | 'per_call'
+  cost_value: number
+  note: string
+}) {
+  const res = await api.put('/api/admin/ledger/rule', payload)
+  return res.data as { success: boolean; message?: string }
+}
+
+export async function reconcileAdminLedger(day?: string) {
+  const res = await api.post('/api/admin/ledger/reconcile', null, {
+    params: day ? { day } : undefined,
+  })
+  return res.data as { success: boolean; data?: AdminLedgerSummaryResponse; message?: string }
+}

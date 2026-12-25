@@ -936,7 +936,7 @@ export function KeysPage({ status, lang }: KeysPageProps) {
         </SheetContent>
       </Sheet>
 
-      <div className='flex flex-wrap items-center gap-2'>
+      <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
         <button
           type='button'
           title={pick(lang, '点击可复制此端点', 'Click to copy this endpoint')}
@@ -945,42 +945,195 @@ export function KeysPage({ status, lang }: KeysPageProps) {
             setCopiedEndpoint(true)
             window.setTimeout(() => setCopiedEndpoint(false), 1600)
           }}
-          className='ef-mono inline-flex items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3 py-2 text-xs text-[var(--ef-ink)] transition-colors hover:border-[var(--ef-rule-strong)]'
+          className='ef-mono inline-flex max-w-full flex-wrap items-center gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-3 py-2 text-left text-xs text-[var(--ef-ink)] transition-colors hover:border-[var(--ef-rule-strong)]'
         >
-          <span className='font-bold'>{pick(lang, 'API 端点', 'API ENDPOINT')}</span>
-          <span className='bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
+          <span className='shrink-0 font-bold'>{pick(lang, 'API 端点', 'API ENDPOINT')}</span>
+          <span className='shrink-0 bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
             {pick(lang, '默认', 'DEFAULT')}
           </span>
-          <span className='text-[var(--ef-green)]'>{baseUrl}</span>
-          {copiedEndpoint ? (
-            <Check className='size-3.5 text-[var(--ef-green)]' />
-          ) : (
-            <Copy className='size-3.5 text-[var(--ef-ink-2)]' />
-          )}
-          <span className='text-[var(--ef-ink-2)]'>
-            {copiedEndpoint
-              ? pick(lang, '已复制', 'Copied')
-              : pick(lang, '复制', 'Copy')}
+          <span className='break-all text-[var(--ef-green)]'>{baseUrl}</span>
+          <span className='inline-flex shrink-0 items-center gap-1 text-[var(--ef-ink-2)]'>
+            {copiedEndpoint ? (
+              <Check className='size-3.5 text-[var(--ef-green)]' />
+            ) : (
+              <Copy className='size-3.5' />
+            )}
+            <span>
+              {copiedEndpoint
+                ? pick(lang, '已复制', 'Copied')
+                : pick(lang, '复制', 'Copy')}
+            </span>
           </span>
         </button>
 
         <button
           type='button'
-          onClick={() => window.open('/docs', '_blank', 'noopener,noreferrer')}
-          className='inline-flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)]/80 px-3 py-2 text-xs text-[var(--ef-ink-2)] transition-colors hover:border-[var(--ef-signal)] hover:text-[var(--ef-ink)]'
+          onClick={() => {
+            if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+              window.open('/docs', '_blank', 'noopener,noreferrer')
+            } else if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/docs')
+              window.dispatchEvent(new PopStateEvent('popstate'))
+            }
+          }}
+          className='inline-flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)]/80 px-3 py-2 text-left text-xs text-[var(--ef-ink-2)] transition-colors hover:border-[var(--ef-signal)] hover:text-[var(--ef-ink)]'
         >
-          <span>{pick(lang, '不会接？点击右上角', 'New here? Click')}</span>
-          <span className='inline-flex size-5 items-center justify-center border border-[var(--ef-rule-strong)] bg-white/5 text-[var(--ef-ink)]'>
-            <BookOpen className='size-3' />
-          </span>
+          <BookOpen className='size-3.5 shrink-0 text-[var(--ef-signal)]' />
           <span>
-            {pick(lang, '图标查看接入教程', 'at top right for the visual guide')}
+            {pick(lang, '不会接？点击查看新手图解接入教程', 'New here? Open the visual setup guide')}
           </span>
         </button>
       </div>
 
-      <div className='ef-panel overflow-x-auto'>
-        <table className='w-full text-left text-xs'>
+      {/* Mobile Key Cards */}
+      <div className='space-y-3 md:hidden'>
+        {loading && (
+          <div className='ef-panel ef-mono px-4 py-8 text-center text-xs text-[var(--ef-ink-2)]'>
+            LOADING_TOKENS...
+          </div>
+        )}
+        {!loading && tokens.length === 0 && (
+          <div className='ef-panel ef-mono px-4 py-10 text-center text-xs text-[var(--ef-ink-2)]'>
+            {pick(lang, '暂无密钥，点击右上角「签发新密钥」创建。', 'No keys yet. Click "New Key" to issue one.')}
+          </div>
+        )}
+        {!loading &&
+          tokens.map((tok) => {
+            const rawKey = revealedKeys[tok.id] || tok.key || ''
+            let displayKey = 'sk-••••••••'
+            if (rawKey) {
+              displayKey = rawKey.startsWith('sk-') ? rawKey : `sk-${rawKey}`
+            }
+            const limitCount =
+              tok.model_limits_enabled && tok.model_limits
+                ? tok.model_limits.split(',').filter(Boolean).length
+                : 0
+            return (
+              <div key={tok.id} className='ef-panel space-y-3 p-3.5'>
+                <div className='flex items-start justify-between gap-2'>
+                  <div className='min-w-0'>
+                    <div className='truncate text-sm font-bold text-[var(--ef-ink)]'>{tok.name}</div>
+                    <div className='ef-mono mt-0.5 text-[11px] text-[var(--ef-ink-2)]'>
+                      {formatTime(tok.created_time)}
+                    </div>
+                  </div>
+                  <span
+                    className={`ef-mono shrink-0 px-2 py-0.5 text-[11px] font-bold ${
+                      tok.status === 1
+                        ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
+                        : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                    }`}
+                  >
+                    {tok.status === 1 ? 'ENABLED' : 'DISABLED'}
+                  </span>
+                </div>
+
+                <div className='flex flex-wrap gap-1.5'>
+                  <span className='ef-mono inline-flex items-center gap-1 bg-[var(--ef-chip)] px-2 py-0.5 text-[11px]'>
+                    <ProviderIcon hints={[tok.group, groups[tok.group || '']?.desc]} size={12} />
+                    <span>{tok.group || 'default'}</span>
+                  </span>
+                  {limitCount > 0 && (
+                    <span className='ef-mono bg-[var(--ef-signal)]/15 px-2 py-0.5 text-[11px] text-[var(--ef-ink)]'>
+                      {pick(lang, `${limitCount} 模型白名单`, `${limitCount} models`)}
+                    </span>
+                  )}
+                  {tok.allow_ips && (
+                    <span className='ef-mono bg-[var(--ef-chip)] px-2 py-0.5 text-[11px] text-[var(--ef-ink-2)]'>
+                      IP
+                    </span>
+                  )}
+                </div>
+
+                <div className='ef-mono flex items-center justify-between gap-2 border-y border-[var(--ef-rule)] py-2 text-xs'>
+                  <span>
+                    {formatQuota(tok.used_quota, quotaPerUnit)} /{' '}
+                    {tok.unlimited_quota ? '∞' : formatQuota(tok.remain_quota, quotaPerUnit)}
+                  </span>
+                  <span className='text-[11px] text-[var(--ef-ink-2)]'>
+                    {tok.expired_time > 0 ? formatTime(tok.expired_time) : pick(lang, '永久', 'Never')}
+                  </span>
+                </div>
+
+                <div className='flex items-center justify-between gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 px-2.5 py-2'>
+                  <span className='ef-mono min-w-0 flex-1 truncate text-xs'>{displayKey}</span>
+                  <div className='flex shrink-0 items-center gap-1'>
+                    <button
+                      type='button'
+                      aria-label={pick(lang, '查看完整密钥', 'Reveal Key')}
+                      onClick={() => void handleReveal(tok)}
+                      className='ef-btn-outline p-1.5'
+                    >
+                      <Eye className='size-3.5' />
+                    </button>
+                    <button
+                      type='button'
+                      aria-label={pick(lang, '复制密钥', 'Copy Key')}
+                      onClick={() => void handleCopy(tok)}
+                      className='ef-btn-outline p-1.5'
+                    >
+                      {copiedId === tok.id ? (
+                        <Check className='size-3.5 text-[var(--ef-green)]' />
+                      ) : (
+                        <Copy className='size-3.5' />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className='flex items-center gap-1.5'>
+                  <button
+                    type='button'
+                    onClick={() => setCcSwitchToken(tok)}
+                    className='ef-btn-signal ef-cut-sm ef-mono inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 px-3 text-xs uppercase'
+                  >
+                    <Zap className='size-3.5' />
+                    <span>CC Switch</span>
+                  </button>
+                  <button
+                    type='button'
+                    aria-label={pick(lang, '编辑配置', 'Edit')}
+                    onClick={() => openEdit(tok)}
+                    className='ef-btn-outline flex min-h-[38px] min-w-[38px] items-center justify-center'
+                  >
+                    <Pencil className='size-3.5' />
+                  </button>
+                  <button
+                    type='button'
+                    aria-label={pick(lang, '复制 cURL 测试命令', 'Copy cURL')}
+                    onClick={() => void handleCopyCurl(tok)}
+                    className='ef-btn-outline flex min-h-[38px] min-w-[38px] items-center justify-center'
+                  >
+                    {copiedCurlId === tok.id ? (
+                      <Check className='size-3.5 text-[var(--ef-green)]' />
+                    ) : (
+                      <Terminal className='size-3.5' />
+                    )}
+                  </button>
+                  <button
+                    type='button'
+                    aria-label={tok.status === 1 ? pick(lang, '禁用', 'Disable') : pick(lang, '启用', 'Enable')}
+                    onClick={() => void handleToggle(tok)}
+                    className='ef-btn-outline flex min-h-[38px] min-w-[38px] items-center justify-center'
+                  >
+                    <Power className='size-3.5' />
+                  </button>
+                  <button
+                    type='button'
+                    aria-label={pick(lang, '删除', 'Delete')}
+                    onClick={() => setPendingDelete(tok)}
+                    className='ef-btn-outline flex min-h-[38px] min-w-[38px] items-center justify-center text-[var(--ef-red)]'
+                  >
+                    <Trash2 className='size-3.5' />
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+      </div>
+
+      <div className='ef-panel hidden overflow-x-auto md:block'>
+        <table className='w-full min-w-[760px] text-left text-xs'>
           <thead>
             <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
               <th className='ef-eyebrow px-4 py-3'>{tr(lang, 'colName')}</th>

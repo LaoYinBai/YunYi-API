@@ -76,15 +76,15 @@ export function EndfieldModal({
   return createPortal(
     <div
       onClick={closeOnBackdrop ? onClose : undefined}
-      className={`fixed inset-0 ${LAYER_CLASSES[layer]} flex items-center justify-center ${overlayBg} p-4 sm:backdrop-blur-xs`}
+      className={`fixed inset-0 ${LAYER_CLASSES[layer]} flex items-center justify-center ${overlayBg} p-3 sm:p-4 sm:backdrop-blur-xs`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`ef-cut-panel ef-panel ef-assemble max-h-[90dvh] w-full ${SIZE_CLASSES[size]} overflow-y-auto border ${borderCls} shadow-2xl ${panelClassName}`}
+        className={`ef-cut-panel ef-panel ef-assemble flex max-h-[86dvh] w-full ${SIZE_CLASSES[size]} flex-col overflow-hidden border ${borderCls} shadow-2xl ${panelClassName}`}
       >
-        <div className={`h-1 w-full ${accentBg}`} />
+        <div className={`h-1 w-full shrink-0 ${accentBg}`} />
         {!hideHeader && (
-          <div className='flex items-center justify-between border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-5 py-3.5 sm:px-6'>
+          <div className='flex shrink-0 items-center justify-between gap-2 border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-4 py-3 sm:px-6 sm:py-3.5'>
             <div className='flex min-w-0 items-center gap-3'>
               {leading}
               <div className='min-w-0'>
@@ -117,9 +117,9 @@ export function EndfieldModal({
             </div>
           </div>
         )}
-        <div className={bodyClassName}>{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName}`}>{children}</div>
         {footer && (
-          <div className='flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-5 py-3.5 sm:px-6'>
+          <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] px-4 py-3 sm:px-6 sm:py-3.5'>
             {footer}
           </div>
         )}

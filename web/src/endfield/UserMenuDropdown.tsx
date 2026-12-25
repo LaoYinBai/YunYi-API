@@ -63,7 +63,7 @@ export function UserMenuDropdown(props: UserMenuDropdownProps) {
         aria-expanded={open}
         title={props.user.username}
         onClick={() => setOpen((v) => !v)}
-        className={`ef-mono flex max-w-[144px] items-center gap-1.5 border bg-white/5 px-2.5 py-1.5 text-xs font-bold transition xl:max-w-[168px] ${
+        className={`ef-mono flex max-w-[112px] items-center gap-1.5 border bg-white/5 px-2 py-1.5 text-xs font-bold transition sm:max-w-[144px] sm:px-2.5 xl:max-w-[168px] ${
           open
             ? 'border-[var(--ef-signal)] text-[var(--ef-signal)]'
             : 'border-white/15 text-[#ededed] hover:border-white/40'

@@ -190,44 +190,44 @@ export function PricingPage({
                 )}
           </p>
         </div>
-        <div className='flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           <button
             type='button'
             onClick={() => onNavigate?.('/quality')}
-            className='inline-flex items-center gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3 py-2 text-xs font-bold text-[var(--ef-ink-2)] hover:border-[var(--ef-ink)] hover:text-[var(--ef-ink)]'
+            className='inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3 py-2 text-xs font-bold text-[var(--ef-ink-2)] hover:border-[var(--ef-ink)] hover:text-[var(--ef-ink)]'
           >
-            <ShieldCheck className='size-3.5 text-[var(--ef-green)]' />
+            <ShieldCheck className='size-3.5 shrink-0 text-[var(--ef-green)]' />
             <span>{pick(lang, '质量报告', 'Quality Report')}</span>
           </button>
-          <div className='flex border border-[var(--ef-rule)] bg-[var(--ef-panel)]'>
+          <div className='hidden border border-[var(--ef-rule)] bg-[var(--ef-panel)] md:flex'>
             <button
               type='button'
               onClick={() => setViewMode('cards')}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 text-xs font-bold ${
                 viewMode === 'cards'
                   ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
                   : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
               }`}
             >
-              <LayoutGrid className='size-3.5' />
+              <LayoutGrid className='size-3.5 shrink-0' />
               <span>{pick(lang, '卡片', 'Cards')}</span>
             </button>
             <button
               type='button'
               onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1.5 border-l border-[var(--ef-rule)] px-3 py-2 text-xs font-bold ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-[var(--ef-rule)] px-3 py-2 text-xs font-bold ${
                 viewMode === 'table'
                   ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
                   : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
               }`}
             >
-              <List className='size-3.5' />
+              <List className='size-3.5 shrink-0' />
               <span>{pick(lang, '表格', 'Table')}</span>
             </button>
           </div>
-          <div className='ef-cut-sm border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-4 py-2'>
+          <div className='ef-cut-sm shrink-0 whitespace-nowrap border border-[var(--ef-rule)] bg-[var(--ef-panel)] px-3 py-1.5 sm:px-4 sm:py-2'>
             <span className='ef-eyebrow mr-2'>ACTIVE_MODELS</span>
-            <span className='ef-mono text-lg font-extrabold'>{filtered.length}</span>
+            <span className='ef-mono text-base font-extrabold sm:text-lg'>{filtered.length}</span>
           </div>
         </div>
       </div>
@@ -240,20 +240,20 @@ export function PricingPage({
             <input
               type='text'
               className='ef-input ef-mono pl-9'
-              placeholder={tr(lang, 'searchModelPh')}
+              placeholder={pick(lang, '搜索模型 ID (如 gpt / claude)', 'Search model ID...')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
 
-          <div className='flex flex-wrap gap-1.5'>
+          <div className='flex max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:pb-0 [&::-webkit-scrollbar]:hidden'>
             <button
               type='button'
               onClick={() => {
                 setSelectedCategory('ALL')
                 setSelectedGroup('ALL')
               }}
-              className={`ef-mono ef-cut-sm inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold uppercase ${
+              className={`ef-mono ef-cut-sm inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 text-xs font-bold uppercase ${
                 selectedCategory === 'ALL'
                   ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
                   : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
@@ -272,7 +272,7 @@ export function PricingPage({
                     setSelectedCategory(cat.id)
                     setSelectedGroup('ALL')
                   }}
-                  className={`ef-mono ef-cut-sm inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold ${
+                  className={`ef-mono ef-cut-sm inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2 text-xs font-bold ${
                     active
                       ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
                       : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
@@ -724,9 +724,9 @@ export function PricingPage({
           })}
         </div>
       ) : (
-        /* Table View */
-        <div className='ef-panel overflow-x-auto'>
-          <table className='w-full text-left text-xs'>
+        /* Table View (Desktop only; mobile always uses readable cards) */
+        <div className='ef-panel hidden overflow-x-auto md:block'>
+          <table className='w-full min-w-[680px] text-left text-xs'>
             <thead>
               <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                 <th className='ef-eyebrow px-4 py-3'>{pick(lang, '模型名称', 'Model')}</th>

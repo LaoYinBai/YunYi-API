@@ -63,7 +63,7 @@ function renderUsersTab() {
 
 async function openEditForMember() {
   renderUsersTab()
-  await screen.findByText('invitee1')
+  await screen.findAllByText('invitee1')
   fireEvent.click(screen.getByTitle('编辑额度 / 分组 / 密码'))
   await screen.findByLabelText(/邀请码/)
 }

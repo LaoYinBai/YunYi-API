@@ -458,5 +458,14 @@ func SetApiRouter(router *gin.Engine) {
 			deploymentsRoute.POST("/:id/extend", controller.ExtendDeployment)
 			deploymentsRoute.DELETE("/:id", controller.DeleteDeployment)
 		}
+
+		// Owner-only billing ledger (reads independent SQLite ledger.db)
+		ledgerRoute := apiRouter.Group("/admin/ledger")
+		ledgerRoute.Use(middleware.RootAuth())
+		{
+			ledgerRoute.GET("/summary", controller.GetAdminLedgerSummary)
+			ledgerRoute.PUT("/rule", controller.UpdateAdminLedgerRule)
+			ledgerRoute.POST("/reconcile", controller.ReconcileAdminLedger)
+		}
 	}
 }

@@ -12,7 +12,7 @@ export function LegalFooter(props: LegalFooterProps) {
   const version = props.legalVersion || 'V1.0'
   return (
     <footer className='relative z-10 border-t border-[var(--ef-rule)] bg-[var(--ef-panel)]/70'>
-      <div className='mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-[var(--ef-ink-2)] sm:px-6'>
+      <div className='ef-safe-bottom mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 pb-6 text-xs text-[var(--ef-ink-2)] sm:px-6'>
         <div className='flex flex-wrap items-center gap-x-4 gap-y-1.5'>
           <span className='ef-mono font-bold text-[var(--ef-ink)]'>
             {'云驿 · YunYi API'}

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { SystemStatus, UserInfo } from '../api'
 import { pick, tr, type Lang } from '../i18n'
 import { AdminChannelsTab } from './admin/AdminChannelsTab'
+import { AdminLedgerTab } from './admin/AdminLedgerTab'
 import { AdminOptionsTab } from './admin/AdminOptionsTab'
 import { AdminPricingTab } from './admin/AdminPricingTab'
 import { AdminRedemptionsTab } from './admin/AdminRedemptionsTab'
@@ -16,7 +17,7 @@ interface AdminPageProps {
   onRefreshStatus?: () => Promise<void>
 }
 
-type AdminSubTab = 'channels' | 'users' | 'pricing' | 'redemptions' | 'options'
+type AdminSubTab = 'channels' | 'users' | 'pricing' | 'redemptions' | 'ledger' | 'options'
 
 export function AdminPage({
   user,
@@ -39,12 +40,17 @@ export function AdminPage({
         >)
       : []),
     ['redemptions', tr(lang, 'tabRedemptions')],
+    ...(isRoot
+      ? ([['ledger', pick(lang, '账单利润', 'Ledger')]] as Array<
+          [AdminSubTab, string]
+        >)
+      : []),
     ...(isRoot ? ([['options', tr(lang, 'tabOptions')]] as Array<[AdminSubTab, string]>) : []),
   ]
 
   return (
     <div className='space-y-6'>
-      <div className='flex flex-wrap items-end justify-between gap-4 border-b border-[var(--ef-rule)] pb-5'>
+      <div className='flex flex-col gap-4 border-b border-[var(--ef-rule)] pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between'>
         <div>
           <div className='ef-eyebrow'>{'// 07 · ADMIN_DISPATCH'}</div>
           <h1 className='mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl'>
@@ -52,7 +58,7 @@ export function AdminPage({
           </h1>
         </div>
 
-        <div className='flex flex-wrap border border-[var(--ef-rule)] bg-[var(--ef-panel)]'>
+        <div className='flex max-w-full overflow-x-auto border border-[var(--ef-rule)] bg-[var(--ef-panel)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
           {tabs.map(([key, label], idx) => (
             <button
               key={key}
@@ -61,7 +67,7 @@ export function AdminPage({
                 setNotice('')
                 setSubTab(key)
               }}
-              className={`ef-mono px-4 py-2 text-xs font-bold uppercase ${
+              className={`ef-mono shrink-0 whitespace-nowrap px-3.5 py-2 text-xs font-bold uppercase sm:px-4 ${
                 idx > 0 ? 'border-l border-[var(--ef-rule)]' : ''
               } ${
                 subTab === key
@@ -77,11 +83,11 @@ export function AdminPage({
 
       {notice && (
         <div className='ef-mono flex items-center justify-between gap-3 border border-[var(--ef-ink)] bg-[var(--ef-signal)]/20 px-4 py-2.5 text-xs font-bold'>
-          <span>{notice}</span>
+          <span className='min-w-0 break-words'>{notice}</span>
           <button
             type='button'
             onClick={() => setNotice('')}
-            className='text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+            className='shrink-0 text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
           >
             ✕
           </button>
@@ -116,6 +122,10 @@ export function AdminPage({
           lang={lang}
           onNotify={setNotice}
         />
+      )}
+
+      {subTab === 'ledger' && isRoot && (
+        <AdminLedgerTab lang={lang} onNotify={setNotice} />
       )}
 
       {subTab === 'options' && isRoot && (

@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Copy, FileText, Terminal } from 'lucide-react'
+import { ArrowRight, Check, Copy, FileText, Smartphone, Terminal } from 'lucide-react'
 import { useState } from 'react'
 
 import type { SystemStatus, UserInfo } from '../api'
@@ -11,6 +11,8 @@ interface LandingPageProps {
   lang: Lang
   onNavigate: (path: string) => void
   onOpenNotice: () => void
+  showMobileAppDownload?: boolean
+  onOpenMobileDownload?: () => void
 }
 
 const SNIPPETS = {
@@ -70,7 +72,15 @@ const SNIPPETS = {
 
 type ProtoKey = keyof typeof SNIPPETS
 
-export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: LandingPageProps) {
+export function LandingPage({
+  status,
+  user,
+  lang,
+  onNavigate,
+  onOpenNotice,
+  showMobileAppDownload,
+  onOpenMobileDownload,
+}: LandingPageProps) {
   const [proto, setProto] = useState<ProtoKey>('openai')
   const [copied, setCopied] = useState(false)
   const origin =
@@ -125,12 +135,12 @@ export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: La
             </p>
 
             {/* Action Bar */}
-            <div className='mt-8 flex flex-wrap items-center gap-3'>
+            <div className='mt-7 grid grid-cols-2 gap-2.5 sm:mt-8 sm:flex sm:flex-wrap sm:items-center sm:gap-3'>
               {user ? (
                 <button
                   type='button'
                   onClick={() => onNavigate('/dashboard')}
-                  className='ef-btn-signal ef-cut-btn inline-flex h-11 items-center gap-2 px-6 text-sm tracking-wide uppercase'
+                  className='ef-btn-signal ef-cut-btn col-span-2 inline-flex h-11 items-center justify-center gap-2 px-6 text-sm tracking-wide uppercase sm:col-span-1'
                 >
                   <span>{tr(lang, 'enterConsole')}</span>
                   <ArrowRight className='size-4' />
@@ -140,7 +150,7 @@ export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: La
                   <button
                     type='button'
                     onClick={() => onNavigate('/sign-up')}
-                    className='ef-btn-signal ef-cut-btn inline-flex h-11 items-center gap-2 px-6 text-sm tracking-wide uppercase'
+                    className='ef-btn-signal ef-cut-btn col-span-2 inline-flex h-11 items-center justify-center gap-2 px-6 text-sm tracking-wide uppercase sm:col-span-1'
                   >
                     <span>{tr(lang, 'registerGetKey')}</span>
                     <ArrowRight className='size-4' />
@@ -148,7 +158,7 @@ export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: La
                   <button
                     type='button'
                     onClick={() => onNavigate('/sign-in')}
-                    className='ef-btn-ink ef-cut-btn inline-flex h-11 items-center px-5 text-sm'
+                    className='ef-btn-ink ef-cut-btn inline-flex h-11 items-center justify-center px-4 text-sm sm:px-5'
                   >
                     {tr(lang, 'accountLogin')}
                   </button>
@@ -157,23 +167,33 @@ export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: La
               <button
                 type='button'
                 onClick={() => onNavigate('/pricing')}
-                className='ef-btn-outline ef-cut-btn inline-flex h-11 items-center px-5 text-sm'
+                className='ef-btn-outline ef-cut-btn inline-flex h-11 items-center justify-center px-4 text-sm sm:px-5'
               >
                 {tr(lang, 'modelPricing')}
               </button>
               <button
                 type='button'
                 onClick={onOpenNotice}
-                className='ef-btn-outline ef-cut-btn inline-flex h-11 items-center gap-1.5 px-4 text-sm'
+                className='ef-btn-outline ef-cut-btn inline-flex h-11 items-center justify-center gap-1.5 px-4 text-sm'
               >
                 <FileText className='size-4 text-[var(--ef-signal)]' />
                 <span>{pick(lang, '进站须知', 'Notice')}</span>
               </button>
+              {showMobileAppDownload && onOpenMobileDownload && (
+                <button
+                  type='button'
+                  onClick={onOpenMobileDownload}
+                  className='ef-btn-outline ef-cut-btn inline-flex h-11 items-center justify-center gap-1.5 border-[var(--ef-signal)]/50 px-4 text-sm text-[var(--ef-signal)]'
+                >
+                  <Smartphone className='size-4' />
+                  <span>{pick(lang, '下载手机端', 'Mobile App')}</span>
+                </button>
+              )}
             </div>
 
             {/* Real Telemetry Strip */}
-            <div className='mt-12 grid grid-cols-3 border border-[var(--ef-rule)] bg-[var(--ef-panel)]'>
-              <div className='border-r border-[var(--ef-rule)] p-4'>
+            <div className='mt-10 grid grid-cols-1 border border-[var(--ef-rule)] bg-[var(--ef-panel)] sm:mt-12 sm:grid-cols-3'>
+              <div className='border-b border-[var(--ef-rule)] p-3.5 sm:border-r sm:border-b-0 sm:p-4'>
                 <div className='ef-eyebrow'>OVERSEAS</div>
                 <div className='ef-mono mt-1.5 text-lg font-bold text-[var(--ef-signal)]'>
                   {pick(lang, '¥1 = $1', '¥1 = $1')}
@@ -182,7 +202,7 @@ export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: La
                   {pick(lang, '外模 1 元等值 1 美元', 'Overseas 1:1 USD')}
                 </div>
               </div>
-              <div className='border-r border-[var(--ef-rule)] p-4'>
+              <div className='border-b border-[var(--ef-rule)] p-3.5 sm:border-r sm:border-b-0 sm:p-4'>
                 <div className='ef-eyebrow'>DOMESTIC</div>
                 <div className='ef-mono mt-1.5 text-lg font-bold text-[var(--ef-green)]'>
                   {pick(lang, '¥1 = ¥1', '¥1 = ¥1')}
@@ -191,7 +211,7 @@ export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: La
                   {pick(lang, '国模 1 元等值 1 元', 'Domestic 1:1 CNY')}
                 </div>
               </div>
-              <div className='p-4'>
+              <div className='p-3.5 sm:p-4'>
                 <div className='ef-eyebrow'>ENDPOINT</div>
                 <div className='ef-mono mt-1.5 truncate text-sm font-bold' title={origin}>
                   {origin.replace(/^https?:\/\//, '')}
@@ -230,28 +250,30 @@ export function LandingPage({ status, user, lang, onNavigate, onOpenNotice }: La
               </div>
 
               {/* Protocol Tabs */}
-              <div className='flex border-b border-white/10 bg-[#1c1d21]'>
+              <div className='grid grid-cols-3 border-b border-white/10 bg-[#1c1d21] sm:flex'>
                 {(Object.keys(SNIPPETS) as ProtoKey[]).map((key) => {
                   const active = proto === key
+                  const shortLabel = SNIPPETS[key].label.split(' // ')[0]
                   return (
                     <button
                       key={key}
                       type='button'
                       onClick={() => setProto(key)}
-                      className={`ef-mono px-4 py-2.5 text-xs font-bold tracking-wider transition-colors ${
+                      className={`ef-mono whitespace-nowrap px-2 py-2.5 text-center text-xs font-bold tracking-wider transition-colors sm:px-4 ${
                         active
                           ? 'bg-[#fffa00] text-[#161616]'
                           : 'text-[#a3a3a3] hover:bg-white/5 hover:text-white'
                       }`}
                     >
-                      {SNIPPETS[key].label}
+                      <span className='sm:hidden'>{shortLabel}</span>
+                      <span className='hidden sm:inline'>{SNIPPETS[key].label}</span>
                     </button>
                   )
                 })}
               </div>
 
               {/* Code & Response */}
-              <div className='space-y-4 p-4'>
+              <div className='space-y-3 p-3 sm:space-y-4 sm:p-4'>
                 <div>
                   <div className='ef-mono mb-1.5 text-[10px] tracking-widest text-[#737373] uppercase'>
                     {'// REQUEST_PAYLOAD'}

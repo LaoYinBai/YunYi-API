@@ -243,9 +243,27 @@ export function DocsTutorialSection({
           </div>
         </div>
 
-        {/* Group -> Recommended Client Cheat Sheet */}
-        <div className='overflow-x-auto border border-[var(--ef-rule)]'>
-          <table className='w-full text-left text-xs'>
+        {/* Mobile Group -> Recommended Client Cards */}
+        <div className='space-y-2.5 md:hidden'>
+          {GROUP_GUIDE_ROWS.map((row) => (
+            <div key={row.catEn} className='space-y-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/40 p-3 text-xs'>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <span className='ef-mono font-extrabold text-[var(--ef-ink)]'>
+                  {pick(lang, row.catZh, row.catEn)}
+                </span>
+                <span className='ef-mono border border-[var(--ef-signal)]/50 bg-[var(--ef-signal)]/15 px-2 py-0.5 text-[11px] font-bold text-[var(--ef-signal)]'>
+                  {row.clients}
+                </span>
+              </div>
+              <div className='ef-mono text-[11px] text-[var(--ef-ink)]'>{row.groups}</div>
+              <div className='text-[11px] text-[var(--ef-ink-2)]'>{pick(lang, row.noteZh, row.noteEn)}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Group -> Recommended Client Cheat Sheet */}
+        <div className='hidden overflow-x-auto border border-[var(--ef-rule)] md:block'>
+          <table className='w-full min-w-[520px] text-left text-xs'>
             <thead>
               <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                 <th className='ef-eyebrow px-3 py-2.5'>{pick(lang, '板块', 'Category')}</th>

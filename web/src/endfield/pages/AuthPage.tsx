@@ -688,10 +688,10 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
       </div>
 
       {/* Right Auth Panel */}
-      <div className='relative z-10 flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-6'>
+      <div className='relative z-10 flex items-center justify-center px-2.5 py-5 sm:px-8 sm:py-10 lg:col-span-6'>
         <div className='ef-cut-panel ef-panel ef-assemble w-full max-w-[440px] shadow-xl'>
           <div className='h-1 w-full bg-[var(--ef-signal)]' />
-          <div className='flex items-center justify-between border-b border-[var(--ef-rule)] px-6 py-3'>
+          <div className='flex items-center justify-between gap-2 border-b border-[var(--ef-rule)] px-4 py-2.5 sm:px-6 sm:py-3'>
             <span className='ef-eyebrow text-[var(--ef-ink)]'>{eyebrowMap[mode]}</span>
             <button
               type='button'
@@ -703,8 +703,8 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
             </button>
           </div>
 
-          <div className='p-7 sm:p-8'>
-            <h1 className='text-2xl font-extrabold tracking-tight'>{titleMap[mode]}</h1>
+          <div className='p-4 sm:p-8'>
+            <h1 className='text-xl font-extrabold tracking-tight sm:text-2xl'>{titleMap[mode]}</h1>
 
             {error && (
               <div className='mt-4 flex items-start gap-2 border border-[var(--ef-red)] bg-[var(--ef-red)]/10 p-3 text-xs text-[var(--ef-red)]'>
@@ -720,7 +720,7 @@ export function AuthPage({ mode, status, lang, onSuccess, onNavigate }: AuthPage
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className='mt-6 space-y-4'>
+            <form onSubmit={handleSubmit} className='mt-4 space-y-3.5 sm:mt-6 sm:space-y-4'>
               {twoFAFlowToken ? (
                 <div>
                   <label className='ef-eyebrow mb-1.5 block'>

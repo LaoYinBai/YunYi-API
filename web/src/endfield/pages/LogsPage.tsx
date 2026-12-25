@@ -423,7 +423,74 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
           )
         })()}
         {subTab === 'usage' ? (
-          <table className='w-full text-left text-xs'>
+          <>
+          {/* Mobile Usage Log Cards */}
+          <div className='divide-y divide-[var(--ef-rule)] md:hidden'>
+            {loading ? (
+              <div className='ef-mono px-4 py-8 text-center text-xs text-[var(--ef-ink-2)]'>
+                LOADING_LOGS...
+              </div>
+            ) : logs.length === 0 ? (
+              <div className='ef-mono px-4 py-10 text-center text-xs text-[var(--ef-ink-2)]'>
+                {tr(lang, 'noLogs')}
+              </div>
+            ) : (
+              logs.map((l) => {
+                const expanded = expandedId === l.id
+                const meta = parseLogCacheMeta(l.other)
+                const { actualRmb, savedRmb } = calcCostSavings(
+                  l.quota,
+                  quotaPerUnit,
+                  status.usd_exchange_rate
+                )
+                return (
+                  <div key={l.id} className='p-3.5 text-xs'>
+                    <button
+                      type='button'
+                      onClick={() => setExpandedId(expanded ? null : l.id)}
+                      className='w-full space-y-1.5 text-left'
+                    >
+                      <div className='flex items-start justify-between gap-2'>
+                        <span className='ef-mono min-w-0 truncate font-bold text-[var(--ef-ink)]'>
+                          {l.model_name || '—'}
+                        </span>
+                        <span className='ef-mono shrink-0 font-extrabold text-[var(--ef-ink)]'>
+                          {formatQuota(l.quota, quotaPerUnit)}
+                        </span>
+                      </div>
+                      <div className='ef-mono flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ef-ink-2)]'>
+                        <span>
+                          {l.use_time}s · {formatTime(l.created_at)}
+                        </span>
+                        <span>
+                          {formatCompactTokens(l.prompt_tokens)}→{formatCompactTokens(l.completion_tokens)}
+                          {meta.cacheRead > 0 ? ` · C:${formatCompactTokens(meta.cacheRead)}` : ''}
+                        </span>
+                      </div>
+                      {l.quota > 0 && (
+                        <div className='ef-mono text-[11px] text-[var(--ef-green)]'>
+                          {formatRmb(actualRmb)} ({pick(lang, `省${formatRmb(savedRmb)}`, `-${formatRmb(savedRmb)}`)})
+                        </div>
+                      )}
+                    </button>
+                    {expanded && (
+                      <div className='mt-2.5 space-y-1.5 border-t border-[var(--ef-rule)] pt-2.5 text-[11px]'>
+                        <div className='ef-mono flex flex-wrap gap-x-3 gap-y-1 text-[var(--ef-ink-2)]'>
+                          {useAdminEndpoint && <span>{pick(lang, '用户', 'User')}: {l.username || '—'}</span>}
+                          <span>{pick(lang, '密钥', 'Key')}: {l.token_name || '—'}</span>
+                          {useAdminEndpoint && l.channel ? <span>ch#{l.channel}</span> : null}
+                        </div>
+                        {l.content && (
+                          <div className='break-all text-[var(--ef-ink)]'>{l.content}</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            )}
+          </div>
+          <table className='hidden w-full min-w-[780px] text-left text-xs md:table'>
             <thead>
               <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                 <th className='w-8 px-2 py-3' />
@@ -646,8 +713,33 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
               )}
             </tbody>
           </table>
+          </>
         ) : (
-          <table className='w-full text-left text-xs'>
+          <>
+          {/* Mobile Audit Log Cards */}
+          <div className='divide-y divide-[var(--ef-rule)] md:hidden'>
+            {loading ? (
+              <div className='ef-mono px-4 py-8 text-center text-xs text-[var(--ef-ink-2)]'>
+                LOADING_AUDIT...
+              </div>
+            ) : audits.length === 0 ? (
+              <div className='ef-mono px-4 py-10 text-center text-xs text-[var(--ef-ink-2)]'>
+                {pick(lang, '暂无审计记录', 'No audit logs yet')}
+              </div>
+            ) : (
+              audits.map((a) => (
+                <div key={a.id} className='space-y-1 p-3.5 text-xs'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <span className='ef-mono font-bold text-[var(--ef-ink)]'>{a.action || '—'}</span>
+                    <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>{a.username || '—'}</span>
+                  </div>
+                  <div className='break-all text-[var(--ef-ink-2)]'>{a.content || '—'}</div>
+                  <div className='ef-mono text-[11px] text-[var(--ef-ink-3)]'>{formatTime(a.created_at)}</div>
+                </div>
+              ))
+            )}
+          </div>
+          <table className='hidden w-full min-w-[600px] text-left text-xs md:table'>
             <thead>
               <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                 <th className='ef-eyebrow px-4 py-3'>{tr(lang, 'colTime')}</th>
@@ -683,6 +775,7 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
               )}
             </tbody>
           </table>
+          </>
         )}
       </div>
 

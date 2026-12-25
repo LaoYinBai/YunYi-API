@@ -328,9 +328,9 @@ export function AdminOptionsTab({
             return (
               <div
                 key={item.key}
-                className='flex items-center justify-between gap-4 border-b border-[var(--ef-rule)] px-5 py-3.5'
+                className='flex items-center justify-between gap-3 border-b border-[var(--ef-rule)] px-4 py-3.5 sm:gap-4 sm:px-5'
               >
-                <div>
+                <div className='min-w-0'>
                   <div className='text-sm font-semibold'>{item.label}</div>
                   <div className='text-xs text-[var(--ef-ink-2)]'>
                     {item.hint}{' '}

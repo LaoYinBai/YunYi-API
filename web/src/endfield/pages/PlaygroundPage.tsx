@@ -975,7 +975,16 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   )
 
   return (
-    <div className='ef-corner-box relative flex min-h-[calc(100vh-140px)] overflow-hidden border border-[var(--ef-rule)] bg-[var(--ef-paper)]/60'>
+    <div className='ef-corner-box relative flex min-h-[calc(100dvh-52px)] overflow-hidden border-y border-[var(--ef-rule)] bg-[var(--ef-paper)]/60 sm:min-h-[calc(100vh-140px)] sm:border'>
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <button
+          type='button'
+          aria-label={pick(lang, '收起侧栏', 'Close sidebar')}
+          onClick={() => setSidebarOpen(false)}
+          className='absolute inset-0 z-10 cursor-default bg-black/45 lg:hidden'
+        />
+      )}
       {/* Left Sidebar (Desktop collapsible / Mobile drawer) */}
       <AnimatePresence initial={false}>
         {sidebarOpen && (
@@ -985,7 +994,7 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
             animate={{ width: 256, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ duration: 0.2, ease: 'easeInOut' }}
-            className='z-20 flex shrink-0 flex-col overflow-hidden border-r border-[var(--ef-rule)] bg-[var(--ef-panel)] max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-2xl'
+            className='z-20 flex max-w-[85vw] shrink-0 flex-col overflow-hidden border-r border-[var(--ef-rule)] bg-[var(--ef-panel)] max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-2xl'
           >
             {/* Sidebar Top: Mode Switcher Dropdown (ChatGPT style) */}
             <div className='flex items-center justify-between gap-2 px-3 pt-3 pb-2'>

@@ -1,4 +1,4 @@
-import { BookOpen, Check, Copy, ExternalLink, GraduationCap, Terminal } from 'lucide-react'
+import { BookOpen, Check, Copy, ExternalLink, GraduationCap, Smartphone, Terminal } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { fetchPricing, type SystemStatus } from '../api'
@@ -230,10 +230,14 @@ export function DocsPage({
   status,
   lang,
   onNavigate,
+  showMobileAppDownload,
+  onOpenMobileDownload,
 }: {
   status: SystemStatus
   lang: Lang
   onNavigate: (path: string) => void
+  showMobileAppDownload?: boolean
+  onOpenMobileDownload?: () => void
 }) {
   const [models, setModels] = useState<PricingItem[]>([])
   const [groupRatioMap, setGroupRatioMap] = useState<Record<string, number>>({})
@@ -516,9 +520,33 @@ export function DocsPage({
         />
       ) : (
         /* Main 2-column layout (API Reference) */
-        <div className='grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]'>
-        {/* Sticky Sidebar TOC */}
-        <aside className='lg:sticky lg:top-[72px] lg:self-start'>
+        <div className='grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[220px_minmax(0,1fr)]'>
+        {/* Mobile Horizontal Section Pills */}
+        <div className='flex max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden'>
+          {[
+            { id: 'quickstart', zh: '01 快速开始', en: '01 Quickstart' },
+            { id: 'clients', zh: '02 客户端', en: '02 Clients' },
+            { id: 'reference', zh: '03 接口参考', en: '03 Endpoints' },
+            { id: 'errors', zh: '04 错误码', en: '04 Errors' },
+            { id: 'faq', zh: '05 问答', en: '05 FAQ' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type='button'
+              onClick={() => scrollTo(item.id)}
+              className={`ef-mono shrink-0 whitespace-nowrap border px-3 py-1.5 text-xs font-bold ${
+                activeSection === item.id
+                  ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                  : 'border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)]'
+              }`}
+            >
+              {pick(lang, item.zh, item.en)}
+            </button>
+          ))}
+        </div>
+
+        {/* Sticky Sidebar TOC (Desktop) */}
+        <aside className='hidden lg:sticky lg:top-[72px] lg:block lg:self-start'>
           <nav className='ef-panel space-y-1 p-3'>
             <div className='ef-eyebrow px-2 pb-1.5 text-[11px]'>
               {pick(lang, '目录', 'CONTENTS')}
@@ -568,7 +596,7 @@ export function DocsPage({
         {/* Content */}
         <div className='min-w-0 space-y-8'>
           {/* 01 Quickstart */}
-          <section id='doc-quickstart' className='ef-panel scroll-mt-20 space-y-5 p-6'>
+          <section id='doc-quickstart' className='ef-panel scroll-mt-20 space-y-5 p-4 sm:p-6'>
             <div className='flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ef-rule)] pb-3'>
               <div>
                 <div className='ef-eyebrow'>{'// 01 · QUICKSTART'}</div>
@@ -693,7 +721,7 @@ export function DocsPage({
           </section>
 
           {/* 02 Clients */}
-          <section id='doc-clients' className='ef-panel scroll-mt-20 space-y-4 p-6'>
+          <section id='doc-clients' className='ef-panel scroll-mt-20 space-y-4 p-4 sm:p-6'>
             <div className='border-b border-[var(--ef-rule)] pb-3'>
               <div className='ef-eyebrow'>{'// 02 · OFFICIAL_CLIENTS'}</div>
               <h2 className='mt-0.5 text-lg font-extrabold'>
@@ -708,9 +736,44 @@ export function DocsPage({
               </p>
             </div>
 
+            {showMobileAppDownload && onOpenMobileDownload && (
+              <div className='flex flex-col gap-3 border border-[var(--ef-signal)]/70 bg-[var(--ef-panel-muted)] p-4 sm:flex-row sm:items-center sm:justify-between'>
+                <div className='flex min-w-0 items-start gap-3'>
+                  <div className='flex size-9 shrink-0 items-center justify-center border border-[var(--ef-signal)]/50 bg-[var(--ef-signal)]/15 text-[var(--ef-signal)]'>
+                    <Smartphone className='size-4' />
+                  </div>
+                  <div className='min-w-0 space-y-0.5'>
+                    <div className='flex flex-wrap items-center gap-2'>
+                      <span className='ef-mono bg-[var(--ef-signal)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--ef-on-signal)] uppercase'>
+                        {pick(lang, '官方', 'OFFICIAL')}
+                      </span>
+                      <span className='text-sm font-extrabold'>
+                        {pick(lang, '云驿手机客户端', 'YunYi Mobile App')}
+                      </span>
+                    </div>
+                    <p className='text-xs text-[var(--ef-ink-2)]'>
+                      {pick(
+                        lang,
+                        '专为手机端重排的 WebView 客户端，支持查余额、看账单、管密钥与手机对话生图。',
+                        'Dedicated mobile WebView client for managing keys, logs, and chatting on the go.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type='button'
+                  onClick={onOpenMobileDownload}
+                  className='ef-btn-signal ef-cut-btn ef-mono inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 px-4 py-2 text-xs uppercase'
+                >
+                  <Smartphone className='size-3.5' />
+                  <span>{pick(lang, '下载手机端', 'Download App')}</span>
+                </button>
+              </div>
+            )}
+
             {featuredClient && (
-              <div className='flex flex-wrap items-center justify-between gap-4 border border-[var(--ef-signal)] bg-[var(--ef-signal)]/10 p-4'>
-                <div className='min-w-0 flex-1 space-y-1'>
+              <div className='flex flex-col gap-4 border border-[var(--ef-signal)] bg-[var(--ef-signal)]/10 p-4 sm:flex-row sm:items-center sm:justify-between'>
+                <div className='min-w-0 flex-1 space-y-1.5'>
                   <div className='flex flex-wrap items-center gap-2'>
                     <span className='ef-mono bg-[var(--ef-signal)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--ef-on-signal)] uppercase'>
                       {pick(lang, '必备', 'REQUIRED')}
@@ -731,12 +794,12 @@ export function DocsPage({
                     {pick(lang, featuredClient.descZh, featuredClient.descEn)}
                   </p>
                 </div>
-                <div className='flex shrink-0 flex-wrap items-center gap-2'>
+                <div className='grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center'>
                   <a
                     href={featuredClient.url}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='ef-btn-signal ef-cut-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold'
+                    className='ef-btn-signal ef-cut-btn inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold'
                   >
                     <span>
                       {pick(
@@ -752,7 +815,7 @@ export function DocsPage({
                       href={featuredClient.secondaryUrl}
                       target='_blank'
                       rel='noopener noreferrer'
-                      className='ef-btn-outline inline-flex items-center gap-1.5 px-3 py-2 text-xs'
+                      className='ef-btn-outline inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-2 text-xs'
                     >
                       <span>
                         {pick(
@@ -965,7 +1028,7 @@ export function DocsPage({
           </section>
 
           {/* 03 API Reference */}
-          <section id='doc-reference' className='ef-panel scroll-mt-20 space-y-4 p-6'>
+          <section id='doc-reference' className='ef-panel scroll-mt-20 space-y-4 p-4 sm:p-6'>
             <div className='border-b border-[var(--ef-rule)] pb-3'>
               <div className='ef-eyebrow'>{'// 03 · API_ENDPOINTS'}</div>
               <h2 className='mt-0.5 text-lg font-extrabold'>
@@ -973,8 +1036,67 @@ export function DocsPage({
               </h2>
             </div>
 
-            <div className='overflow-x-auto border border-[var(--ef-rule)]'>
-              <table className='w-full text-left text-xs'>
+            {/* Mobile Endpoint Cards */}
+            <div className='space-y-2.5 md:hidden'>
+              {[
+                {
+                  method: 'POST',
+                  path: '/v1/responses',
+                  auth: 'Authorization: Bearer <KEY>',
+                  desc: pick(lang, 'OpenAI Responses API（推荐 GPT 系列 / Codex；支持 WS 与 /compact）', 'OpenAI Responses API (GPT / Codex)'),
+                },
+                {
+                  method: 'POST',
+                  path: '/v1/chat/completions',
+                  auth: 'Authorization: Bearer <KEY>',
+                  desc: pick(lang, 'OpenAI 兼容对话补全（支持 SSE 流式与 Tool Use）', 'OpenAI-compatible chat completions'),
+                },
+                {
+                  method: 'POST',
+                  path: '/v1/responses/compact',
+                  auth: 'Authorization: Bearer <KEY>',
+                  desc: pick(lang, 'Responses 上下文压缩（Codex 常用）', 'Responses context compaction (Codex)'),
+                },
+                {
+                  method: 'POST',
+                  path: '/v1/messages',
+                  auth: 'x-api-key: <KEY>',
+                  desc: pick(lang, 'Anthropic 原生消息协议（推荐 Claude Code / ccmax）', 'Native Anthropic Messages API'),
+                },
+                {
+                  method: 'POST',
+                  path: '/v1/images/generations',
+                  auth: 'Authorization: Bearer <KEY>',
+                  desc: pick(lang, '文生图接口（Image 分组）', 'Text-to-image generation'),
+                },
+                {
+                  method: 'POST',
+                  path: '/v1/images/edits',
+                  auth: 'Authorization: Bearer <KEY>',
+                  desc: pick(lang, '图像编辑接口（multipart/form-data）', 'Image editing (multipart)'),
+                },
+                {
+                  method: 'GET',
+                  path: '/v1/models',
+                  auth: 'Authorization: Bearer <KEY>',
+                  desc: pick(lang, '获取当前密钥分组下可用的模型列表', 'List models enabled for the key group'),
+                },
+              ].map((ep) => (
+                <div key={ep.path} className='space-y-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/40 p-3 text-xs'>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <span className={`ef-mono font-extrabold ${ep.method === 'GET' ? 'text-[var(--ef-blue)]' : 'text-[var(--ef-green)]'}`}>
+                      {ep.method}
+                    </span>
+                    <span className='ef-mono break-all font-bold text-[var(--ef-ink)]'>{ep.path}</span>
+                  </div>
+                  <div className='text-[var(--ef-ink-2)]'>{ep.desc}</div>
+                  <div className='ef-mono break-all text-[11px] text-[var(--ef-ink-3)]'>{ep.auth}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className='hidden overflow-x-auto border border-[var(--ef-rule)] md:block'>
+              <table className='w-full min-w-[520px] text-left text-xs'>
                 <thead className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                   <tr>
                     <th className='ef-eyebrow px-3 py-2.5'>METHOD</th>
@@ -1128,8 +1250,21 @@ export function DocsPage({
               </h2>
             </div>
 
-            <div className='overflow-x-auto border border-[var(--ef-rule)]'>
-              <table className='w-full text-left text-xs'>
+            {/* Mobile Error Code Cards */}
+            <div className='space-y-2.5 md:hidden'>
+              {DOC_ERROR_CODES.map((ec) => (
+                <div key={ec.code} className='space-y-1 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/40 p-3 text-xs'>
+                  <div className='flex items-center gap-2'>
+                    <span className='ef-mono font-extrabold text-[var(--ef-red)]'>{ec.code}</span>
+                    <span className='font-bold text-[var(--ef-ink)]'>{pick(lang, ec.zh, ec.en)}</span>
+                  </div>
+                  <div className='text-[var(--ef-ink-2)]'>{pick(lang, ec.fixZh, ec.fixEn)}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className='hidden overflow-x-auto border border-[var(--ef-rule)] md:block'>
+              <table className='w-full min-w-[520px] text-left text-xs'>
                 <thead className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
                   <tr>
                     <th className='ef-eyebrow px-3 py-2.5'>HTTP</th>

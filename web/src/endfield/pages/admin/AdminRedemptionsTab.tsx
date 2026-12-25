@@ -262,8 +262,47 @@ export function AdminRedemptionsTab({
         </div>
       </div>
 
-      <div className='ef-panel overflow-x-auto'>
-        <table className='w-full text-left text-xs'>
+      {/* Mobile Redemption Cards */}
+      <div className='space-y-3 md:hidden'>
+        {loading ? (
+          <div className='ef-panel ef-mono px-4 py-8 text-center text-xs'>LOADING...</div>
+        ) : items.length === 0 ? (
+          <div className='ef-panel ef-mono px-4 py-10 text-center text-xs text-[var(--ef-ink-2)]'>
+            {pick(lang, '暂无兑换码记录', 'No redemption codes')}
+          </div>
+        ) : (
+          items.map((r) => (
+            <div key={r.id} className='ef-panel space-y-2 p-3.5 text-xs'>
+              <div className='flex items-start justify-between gap-2'>
+                <div className='min-w-0'>
+                  <div className='truncate font-bold'>
+                    <span className='ef-mono mr-1.5 text-[var(--ef-ink-2)]'>#{r.id}</span>
+                    {r.name}
+                  </div>
+                  <div className='ef-mono mt-0.5 text-[var(--ef-signal)] font-bold'>
+                    {formatQuota(r.quota, quotaPerUnit)}
+                  </div>
+                </div>
+                <span
+                  className={`ef-mono shrink-0 px-2 py-0.5 text-[10px] font-bold ${
+                    r.status === 1
+                      ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
+                      : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                  }`}
+                >
+                  {r.status === 1 ? 'UNUSED' : 'USED'}
+                </span>
+              </div>
+              <div className='ef-mono break-all border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 px-2.5 py-2 text-[11px] select-all'>
+                {r.key}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className='ef-panel hidden overflow-x-auto md:block'>
+        <table className='w-full min-w-[640px] text-left text-xs'>
           <thead>
             <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
               <th className='ef-eyebrow px-4 py-3'>ID</th>

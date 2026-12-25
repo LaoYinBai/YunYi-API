@@ -640,8 +640,83 @@ export function AdminChannelsTab({ lang, onNotify }: AdminChannelsTabProps) {
         </form>
       )}
 
-      <div className='ef-panel overflow-x-auto'>
-        <table className='w-full text-left text-xs'>
+      {/* Mobile Channel Cards */}
+      <div className='space-y-3 md:hidden'>
+        {loading ? (
+          <div className='ef-panel ef-mono px-4 py-8 text-center text-xs'>LOADING...</div>
+        ) : channels.length === 0 ? (
+          <div className='ef-panel ef-mono px-4 py-10 text-center text-xs text-[var(--ef-ink-2)]'>
+            {pick(lang, '暂无上游渠道，点击右上角「新增渠道」配置。', 'No channels yet. Click "Add Channel" above.')}
+          </div>
+        ) : (
+          channels.map((c) => (
+            <div key={c.id} className='ef-panel space-y-2.5 p-3.5 text-xs'>
+              <div className='flex items-start justify-between gap-2'>
+                <div className='flex min-w-0 items-center gap-2'>
+                  <ProviderIcon
+                    hints={[c.name, c.group, ...(c.models ? c.models.split(',').slice(0, 3) : []), getChannelTypeLabel(c.type)]}
+                    size={18}
+                  />
+                  <div className='min-w-0'>
+                    <div className='truncate font-bold'>
+                      <span className='ef-mono mr-1.5 text-[var(--ef-ink-2)]'>#{c.id}</span>
+                      {c.name}
+                    </div>
+                    <div className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
+                      {getChannelTypeLabel(c.type)} · {c.group || 'default'}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`ef-mono shrink-0 px-2 py-0.5 text-[11px] font-bold ${
+                    c.status === 1
+                      ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
+                      : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                  }`}
+                >
+                  {c.status === 1 ? 'ONLINE' : 'DISABLED'}
+                </span>
+              </div>
+              <div className='ef-mono flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ef-rule)] pt-2 text-[11px] text-[var(--ef-ink-2)]'>
+                <span>RTT: {c.response_time || 0}ms</span>
+                <span>BAL: ${Number(c.balance || 0).toFixed(2)}</span>
+                <span>{c.models ? `${c.models.split(',').filter(Boolean).length} models` : '0 models'}</span>
+              </div>
+              <div className='flex flex-wrap items-center gap-1.5'>
+                <button type='button' onClick={() => openEdit(c)} className='ef-btn-outline inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 px-2 text-xs'>
+                  <Pencil className='size-3.5' />
+                  <span>{pick(lang, '编辑', 'Edit')}</span>
+                </button>
+                <button type='button' disabled={busyId === c.id} onClick={() => void handleTest(c.id)} className='ef-btn-outline flex min-h-[36px] min-w-[36px] items-center justify-center'>
+                  <Play className='size-3.5' />
+                </button>
+                <button type='button' disabled={busyId === c.id} onClick={() => void handleBalance(c.id)} className='ef-btn-outline flex min-h-[36px] min-w-[36px] items-center justify-center'>
+                  <Wallet className='size-3.5' />
+                </button>
+                <button type='button' disabled={busyId === c.id} onClick={() => void handleFetchModels(c)} className='ef-btn-outline flex min-h-[36px] min-w-[36px] items-center justify-center'>
+                  <Download className='size-3.5' />
+                </button>
+                <button
+                  type='button'
+                  onClick={async () => {
+                    await updateChannel({ id: c.id, status: c.status === 1 ? 2 : 1 })
+                    await load(page)
+                  }}
+                  className='ef-btn-outline flex min-h-[36px] min-w-[36px] items-center justify-center'
+                >
+                  <Power className='size-3.5' />
+                </button>
+                <button type='button' onClick={() => setPendingDelete(c)} className='ef-btn-outline flex min-h-[36px] min-w-[36px] items-center justify-center text-[var(--ef-red)]'>
+                  <Trash2 className='size-3.5' />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className='ef-panel hidden overflow-x-auto md:block'>
+        <table className='w-full min-w-[780px] text-left text-xs'>
           <thead>
             <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
               <th className='ef-eyebrow px-3 py-3'>ID</th>

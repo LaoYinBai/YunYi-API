@@ -520,8 +520,91 @@ export function AdminUsersTab({
         </form>
       )}
 
-      <div className='ef-panel overflow-x-auto'>
-        <table className='w-full text-left text-xs'>
+      {/* Mobile User Cards */}
+      <div className='space-y-3 md:hidden'>
+        {loading ? (
+          <div className='ef-panel ef-mono px-4 py-8 text-center text-xs'>LOADING...</div>
+        ) : users.length === 0 ? (
+          <div className='ef-panel ef-mono px-4 py-10 text-center text-xs text-[var(--ef-ink-2)]'>
+            {pick(lang, '未找到匹配用户', 'No users found')}
+          </div>
+        ) : (
+          users.map((u) => (
+            <div key={u.id} className='ef-panel space-y-2.5 p-3.5 text-xs'>
+              <div className='flex items-start justify-between gap-2'>
+                <div className='min-w-0'>
+                  <div className='truncate font-bold'>
+                    <span className='ef-mono mr-1.5 text-[var(--ef-ink-2)]'>#{u.id}</span>
+                    {u.username}
+                  </div>
+                  <div className='ef-mono mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ef-ink-2)]'>
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] font-bold ${
+                        u.role >= 100
+                          ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                          : u.role >= 10
+                            ? 'bg-[var(--ef-blue)]/20 text-[var(--ef-blue)]'
+                            : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                      }`}
+                    >
+                      {u.role >= 100 ? 'ROOT' : u.role >= 10 ? 'ADMIN' : 'USER'}
+                    </span>
+                    <span>{u.group || 'default'}</span>
+                  </div>
+                </div>
+                <span
+                  className={`ef-mono shrink-0 px-2 py-0.5 text-[11px] font-bold ${
+                    u.status === 1
+                      ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
+                      : 'bg-[var(--ef-red)]/15 text-[var(--ef-red)]'
+                  }`}
+                >
+                  {u.status === 1 ? 'ACTIVE' : 'BANNED'}
+                </span>
+              </div>
+              <div className='ef-mono grid grid-cols-3 gap-2 border-y border-[var(--ef-rule)] py-2 text-[11px]'>
+                <div>
+                  <div className='text-[var(--ef-ink-3)]'>{pick(lang, '余额', 'Bal')}</div>
+                  <div className='font-bold'>{formatQuota(u.quota, quotaPerUnit)}</div>
+                </div>
+                <div>
+                  <div className='text-[var(--ef-ink-3)]'>{pick(lang, '已用', 'Used')}</div>
+                  <div className='font-bold text-[var(--ef-blue)]'>{formatQuota(u.used_quota, quotaPerUnit)}</div>
+                </div>
+                <div>
+                  <div className='text-[var(--ef-ink-3)]'>{pick(lang, '调用', 'Req')}</div>
+                  <div className='font-bold'>{u.request_count || 0}</div>
+                </div>
+              </div>
+              <div className='flex flex-wrap items-center gap-1.5'>
+                <button type='button' onClick={() => openEdit(u)} className='ef-btn-outline inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 px-2 text-xs'>
+                  <Pencil className='size-3.5' />
+                  <span>{pick(lang, '编辑', 'Edit')}</span>
+                </button>
+                <button
+                  type='button'
+                  onClick={() => onNavigate(`/logs?username=${encodeURIComponent(u.username)}`)}
+                  className='ef-btn-outline inline-flex min-h-[36px] items-center justify-center px-3 text-xs'
+                >
+                  {pick(lang, '日志', 'Logs')}
+                </button>
+                {u.role < 100 && (
+                  <button
+                    type='button'
+                    onClick={() => void handleManage(u, u.status === 1 ? 'disable' : 'enable')}
+                    className='ef-btn-outline inline-flex min-h-[36px] items-center justify-center px-3 text-xs'
+                  >
+                    {u.status === 1 ? pick(lang, '封禁', 'Ban') : pick(lang, '解封', 'Unban')}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className='ef-panel hidden overflow-x-auto md:block'>
+        <table className='w-full min-w-[720px] text-left text-xs'>
           <thead>
             <tr className='border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
               <th className='ef-eyebrow px-3 py-3'>ID</th>

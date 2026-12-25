@@ -1,5 +1,5 @@
-import { BookOpen, Languages, LifeBuoy, Megaphone, Moon, Sun } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { BookOpen, Languages, LifeBuoy, Megaphone, Menu, Moon, Smartphone, Sun, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import brandLogo from './brand-logo.png'
 
@@ -22,6 +22,7 @@ import {
   isContentSeen,
   markContentSeen,
 } from './announcements'
+import { isYunYiMobileAppShell } from './clientEnv'
 import { ContactAdminQrModal } from './ContactAdminCard'
 import { ContextMenu } from './ContextMenu'
 import { EndfieldBackdrop } from './EndfieldBackdrop'
@@ -29,6 +30,7 @@ import { scrambleElement, toggleThemeWithReveal } from './fx'
 import { pick, setSiteTextOverrides, tr, type Lang } from './i18n'
 import { LegalConsentModal } from './LegalConsentModal'
 import { LegalFooter } from './LegalFooter'
+import { MobileAppDownloadModal } from './MobileAppDownloadModal'
 import { NoticeModal } from './NoticeModal'
 import { TicketModal } from './TicketModal'
 import { UserMenuDropdown } from './UserMenuDropdown'
@@ -92,9 +94,12 @@ export function App() {
   const [announcementsOpen, setAnnouncementsOpen] = useState(false)
   const [ticketOpen, setTicketOpen] = useState(false)
   const [wechatOpen, setWechatOpen] = useState(false)
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [walletTab, setWalletTab] = useState<'wallet' | 'profile' | null>(null)
   const [legalMeta, setLegalMeta] = useState<LegalDocumentsMeta | null>(null)
   const [needsLegalReconsent, setNeedsLegalReconsent] = useState(false)
+  const isAppShell = useMemo(() => isYunYiMobileAppShell(), [])
 
   useEffect(() => {
     void fetchLegalDocuments().then((meta) => setLegalMeta(meta))
@@ -171,10 +176,16 @@ export function App() {
   }, [dark])
 
   const navigate = useCallback((next: string) => {
+    setMobileNavOpen(false)
     const qIdx = next.indexOf('?')
     const query = qIdx >= 0 ? next.slice(qIdx) : ''
     const target = normalizePath(next)
-    if (target === '/docs' && typeof window !== 'undefined') {
+    if (
+      target === '/docs' &&
+      typeof window !== 'undefined' &&
+      !isAppShell &&
+      window.innerWidth >= 1024
+    ) {
       window.open(`${target}${query}`, '_blank', 'noopener,noreferrer')
       return
     }
@@ -191,13 +202,22 @@ export function App() {
     }
     setPath(target)
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
-  }, [])
+  }, [isAppShell])
 
   useEffect(() => {
     const onPop = () => setPath(normalizePath(window.location.pathname))
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
+
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileNavOpen])
 
   const refreshUser = useCallback(async () => {
     const u = await fetchSelf()
@@ -224,6 +244,23 @@ export function App() {
     }
     void boot()
   }, [navigate])
+
+  // Silently recover session when mobile WebView/tab returns from background
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const onResume = () => {
+      if (document.visibilityState !== 'visible') return
+      void restoreSession().then((u) => {
+        if (u) setUser(u)
+      })
+    }
+    document.addEventListener('visibilitychange', onResume)
+    window.addEventListener('pageshow', onResume)
+    return () => {
+      document.removeEventListener('visibilitychange', onResume)
+      window.removeEventListener('pageshow', onResume)
+    }
+  }, [])
 
   const handleAuthSuccess = useCallback(
     async (nextPath: string) => {
@@ -295,20 +332,20 @@ export function App() {
     <div className='relative flex min-h-dvh flex-col bg-[var(--ef-paper)] text-[var(--ef-ink)]'>
       <EndfieldBackdrop />
       {/* Constant Dark Endfield Command Bar */}
-      <header className='sticky top-0 z-50 border-b border-white/10 bg-[var(--ef-cmd)] text-[var(--ef-cmd-text)]'>
-        <div className='mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6'>
+      <header className='ef-safe-top sticky top-0 z-50 border-b border-white/10 bg-[var(--ef-cmd)] text-[var(--ef-cmd-text)]'>
+        <div className='mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6'>
           {/* Brand */}
           <button
             type='button'
             onClick={() => navigate('/')}
-            className='flex shrink-0 items-center gap-2.5 text-left'
+            className='flex min-w-0 shrink items-center gap-2 text-left sm:gap-2.5'
           >
             <img
               src={brandLogo}
               alt={systemName}
               className='size-7 shrink-0 object-contain'
             />
-            <span className='ef-mono text-sm font-extrabold tracking-wider uppercase'>
+            <span className='ef-mono truncate text-xs font-extrabold tracking-wider uppercase sm:text-sm'>
               {systemName}
             </span>
           </button>
@@ -358,13 +395,26 @@ export function App() {
               </div>
             )}
 
+            {!isAppShell && (
+              <button
+                type='button'
+                title={pick(lang, '下载手机客户端', 'Download Mobile App')}
+                aria-label={pick(lang, '下载手机客户端', 'Download Mobile App')}
+                onClick={() => setDownloadModalOpen(true)}
+                className='ef-mono hidden h-8 items-center gap-1 border border-[var(--ef-signal)]/50 bg-[var(--ef-signal)]/10 px-2 text-[11px] font-bold text-[var(--ef-signal)] hover:bg-[var(--ef-signal)]/20 sm:flex'
+              >
+                <Smartphone className='size-3.5' />
+                <span className='hidden xl:inline'>{pick(lang, '手机端', 'App')}</span>
+              </button>
+            )}
+
             {user && (
               <button
                 type='button'
                 title={pick(lang, '接入文档', 'API Docs')}
                 aria-label={pick(lang, '接入文档', 'API Docs')}
                 onClick={() => navigate('/docs')}
-                className={`flex size-8 items-center justify-center border bg-white/5 hover:border-white/40 ${
+                className={`hidden size-8 items-center justify-center border bg-white/5 hover:border-white/40 sm:flex ${
                   effectivePath === '/docs'
                     ? 'border-[var(--ef-signal)] text-[var(--ef-signal)]'
                     : 'border-white/15 text-[#ededed] hover:text-[var(--ef-signal)]'
@@ -378,7 +428,7 @@ export function App() {
               type='button'
               title={tr(lang, 'toLang')}
               onClick={() => setLang((l) => (l === 'zh' ? 'en' : 'zh'))}
-              className='ef-mono flex h-8 items-center gap-1 border border-white/15 bg-white/5 px-2 text-[11px] font-bold text-[#ededed] hover:border-white/40 hover:text-[var(--ef-signal)]'
+              className='ef-mono hidden h-8 items-center gap-1 border border-white/15 bg-white/5 px-2 text-[11px] font-bold text-[#ededed] hover:border-white/40 hover:text-[var(--ef-signal)] sm:flex'
             >
               <Languages className='size-3.5' />
               <span>{lang === 'zh' ? 'ZH' : 'EN'}</span>
@@ -388,7 +438,7 @@ export function App() {
               type='button'
               title={dark ? tr(lang, 'toLight') : tr(lang, 'toDark')}
               onClick={(e) => toggleThemeWithReveal(e, () => setDark((d) => !d))}
-              className='flex size-8 items-center justify-center border border-white/15 bg-white/5 text-[#ededed] hover:border-white/40'
+              className='hidden size-8 items-center justify-center border border-white/15 bg-white/5 text-[#ededed] hover:border-white/40 sm:flex'
             >
               {dark ? <Sun className='size-4' /> : <Moon className='size-4' />}
             </button>
@@ -408,32 +458,145 @@ export function App() {
               <button
                 type='button'
                 onClick={() => navigate('/sign-in')}
-                className='ef-btn-signal ef-cut-sm px-4 py-1.5 text-xs uppercase'
+                className='ef-btn-signal ef-cut-sm px-3 py-1.5 text-xs uppercase sm:px-4'
               >
                 {tr(lang, 'signIn')}
               </button>
             )}
+
+            {/* Mobile Hamburger Menu Button */}
+            <button
+              type='button'
+              aria-label={mobileNavOpen ? pick(lang, '关闭导航菜单', 'Close menu') : pick(lang, '展开导航菜单', 'Open menu')}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((open) => !open)}
+              className={`flex size-9 items-center justify-center border bg-white/5 transition-colors lg:hidden ${
+                mobileNavOpen
+                  ? 'border-[var(--ef-signal)] text-[var(--ef-signal)]'
+                  : 'border-white/15 text-[#ededed] hover:border-white/40'
+              }`}
+            >
+              {mobileNavOpen ? <X className='size-4.5' /> : <Menu className='size-4.5' />}
+            </button>
           </div>
         </div>
 
-        {/* Mobile Nav Strip */}
-        <div className='flex overflow-x-auto border-t border-white/10 px-3 lg:hidden'>
-          {navItems.map((item) => {
-            const active = effectivePath === item.to
-            return (
-              <button
-                key={item.to}
-                type='button'
-                onClick={() => navigate(item.to)}
-                className={`ef-mono shrink-0 px-3 py-2 text-[11px] font-bold uppercase ${
-                  active ? 'text-[var(--ef-signal)]' : 'text-[#a3a3a3]'
-                }`}
-              >
-                {item.num} // {item.label}
-              </button>
-            )
-          })}
-        </div>
+        {/* Mobile Dropdown Nav Panel */}
+        {mobileNavOpen && (
+          <>
+            <button
+              type='button'
+              aria-label={pick(lang, '关闭菜单遮罩', 'Close menu overlay')}
+              onClick={() => setMobileNavOpen(false)}
+              className='fixed inset-x-0 top-[52px] bottom-0 z-40 cursor-default bg-black/55 backdrop-blur-[1px] lg:hidden'
+            />
+            <nav className='ef-safe-bottom absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-52px)] overflow-y-auto border-t border-white/10 bg-[var(--ef-cmd)] px-3 py-3 shadow-2xl lg:hidden'>
+              {user && (
+                <div className='ef-mono mb-3 flex items-center justify-between border border-white/15 bg-white/5 px-3 py-2 text-xs'>
+                  <span className='text-[#a3a3a3]'>{pick(lang, '当前余额', 'BALANCE')}</span>
+                  <span className='font-bold text-[var(--ef-signal)]'>
+                    {formatQuota(user.quota, quotaPerUnit)}
+                  </span>
+                </div>
+              )}
+
+              <div className='flex flex-col gap-1'>
+                {navItems.map((item) => {
+                  const active = effectivePath === item.to
+                  return (
+                    <button
+                      key={item.to}
+                      type='button'
+                      onClick={() => navigate(item.to)}
+                      className={`ef-mono flex min-h-[44px] w-full items-center justify-between border-l-2 px-3 py-2.5 text-left text-xs font-bold tracking-wider uppercase transition-colors ${
+                        active
+                          ? 'border-[var(--ef-signal)] bg-white/10 text-[var(--ef-signal)]'
+                          : 'border-transparent text-[#d4d4d4] hover:bg-white/5 hover:text-[var(--ef-signal)]'
+                      }`}
+                    >
+                      <span>
+                        <span className='mr-2 opacity-55'>{item.num} //</span>
+                        {item.label}
+                      </span>
+                      {active && <span className='text-[10px]'>ACTIVE</span>}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className='mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3 sm:hidden'>
+                <button
+                  type='button'
+                  onClick={() => {
+                    setMobileNavOpen(false)
+                    setTicketOpen(true)
+                  }}
+                  className='ef-mono flex min-h-[40px] items-center justify-center gap-1.5 border border-white/15 bg-white/5 px-2 text-xs font-bold text-[#ededed]'
+                >
+                  <LifeBuoy className='size-3.5 text-[var(--ef-signal)]' />
+                  <span>{pick(lang, '发送工单', 'Ticket')}</span>
+                </button>
+                <button
+                  type='button'
+                  onClick={() => {
+                    setMobileNavOpen(false)
+                    openAnnouncements()
+                  }}
+                  className='ef-mono relative flex min-h-[40px] items-center justify-center gap-1.5 border border-white/15 bg-white/5 px-2 text-xs font-bold text-[#ededed]'
+                >
+                  <Megaphone className='size-3.5 text-[var(--ef-signal)]' />
+                  <span>{pick(lang, '最近通知', 'Notices')}</span>
+                  {hasUnseenAnnouncements && !announcementsOpen && (
+                    <span className='absolute top-1.5 right-1.5 size-2 rounded-full bg-red-500' />
+                  )}
+                </button>
+              </div>
+
+              {!isAppShell && (
+                <button
+                  type='button'
+                  onClick={() => {
+                    setMobileNavOpen(false)
+                    setDownloadModalOpen(true)
+                  }}
+                  className='ef-btn-signal ef-cut-sm ef-mono mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-2 px-3 py-2 text-xs uppercase'
+                >
+                  <Smartphone className='size-4' />
+                  <span>{pick(lang, '下载手机客户端', 'Download Mobile App')}</span>
+                </button>
+              )}
+
+              <div className='mt-2.5 flex items-center gap-2 border-t border-white/10 pt-2.5 sm:hidden'>
+                {user && (
+                  <button
+                    type='button'
+                    onClick={() => navigate('/docs')}
+                    className='ef-mono flex min-h-[40px] flex-1 items-center justify-center gap-1.5 border border-white/15 bg-white/5 px-2 text-xs font-bold text-[#ededed]'
+                  >
+                    <BookOpen className='size-3.5 text-[var(--ef-signal)]' />
+                    <span>{pick(lang, '文档', 'Docs')}</span>
+                  </button>
+                )}
+                <button
+                  type='button'
+                  onClick={() => setLang((l) => (l === 'zh' ? 'en' : 'zh'))}
+                  className='ef-mono flex min-h-[40px] flex-1 items-center justify-center gap-1.5 border border-white/15 bg-white/5 px-2 text-xs font-bold text-[#ededed]'
+                >
+                  <Languages className='size-3.5 text-[var(--ef-signal)]' />
+                  <span>{lang === 'zh' ? 'ZH' : 'EN'}</span>
+                </button>
+                <button
+                  type='button'
+                  onClick={(e) => toggleThemeWithReveal(e, () => setDark((d) => !d))}
+                  className='ef-mono flex min-h-[40px] flex-1 items-center justify-center gap-1.5 border border-white/15 bg-white/5 px-2 text-xs font-bold text-[#ededed]'
+                >
+                  {dark ? <Sun className='size-3.5 text-[var(--ef-signal)]' /> : <Moon className='size-3.5 text-[var(--ef-signal)]' />}
+                  <span>{dark ? pick(lang, '浅色', 'Light') : pick(lang, '深色', 'Dark')}</span>
+                </button>
+              </div>
+            </nav>
+          </>
+        )}
       </header>
 
       {/* Main Content */}
@@ -449,6 +612,8 @@ export function App() {
           lang={lang}
           onNavigate={navigate}
           onOpenNotice={() => setNoticeOpen(true)}
+          showMobileAppDownload={!isAppShell}
+          onOpenMobileDownload={() => setDownloadModalOpen(true)}
         />
       ) : effectivePath === '/setup' ? (
         <AuthPage
@@ -483,13 +648,26 @@ export function App() {
           onNavigate={navigate}
         />
       ) : (
-        <main key={effectivePath} className='ef-wipe-in relative z-10 mx-auto max-w-7xl px-4 py-8 pb-28 sm:px-6'>
+        <main
+          key={effectivePath}
+          className={`ef-wipe-in relative z-10 mx-auto w-full max-w-7xl ${
+            effectivePath === '/playground'
+              ? 'px-0 py-0 pb-0 sm:px-6 sm:py-8 sm:pb-28'
+              : 'px-3 py-5 pb-12 sm:px-6 sm:py-8 sm:pb-28'
+          }`}
+        >
           {effectivePath === '/pricing' && <PricingPage lang={lang} onNavigate={navigate} />}
           {effectivePath === '/quality' && (
             <QualityReportPage lang={lang} onNavigate={navigate} />
           )}
           {effectivePath === '/docs' && (
-            <DocsPage status={status} lang={lang} onNavigate={navigate} />
+            <DocsPage
+              status={status}
+              lang={lang}
+              onNavigate={navigate}
+              showMobileAppDownload={!isAppShell}
+              onOpenMobileDownload={() => setDownloadModalOpen(true)}
+            />
           )}
           {legalDocKey && (
             <LegalPage
@@ -536,14 +714,16 @@ export function App() {
         </main>
       )}
       </div>
-      <LegalFooter
-        lang={lang}
-        onNavigate={navigate}
-        onOpenWechat={() => setWechatOpen(true)}
-        legalVersion={legalMeta?.version}
-        pendingReview={legalMeta?.pending_review}
-      />
-      <div className='fixed right-4 bottom-12 z-40 flex flex-col items-end gap-2 sm:bottom-14'>
+      <div className={effectivePath === '/playground' ? 'hidden sm:block' : undefined}>
+        <LegalFooter
+          lang={lang}
+          onNavigate={navigate}
+          onOpenWechat={() => setWechatOpen(true)}
+          legalVersion={legalMeta?.version}
+          pendingReview={legalMeta?.pending_review}
+        />
+      </div>
+      <div className='fixed right-4 bottom-14 z-40 hidden flex-col items-end gap-2 sm:flex'>
         <button
           type='button'
           onClick={() => setTicketOpen(true)}
@@ -566,6 +746,12 @@ export function App() {
           )}
         </button>
       </div>
+      <MobileAppDownloadModal
+        open={downloadModalOpen}
+        lang={lang}
+        downloadUrl={status.site_texts?.mobile_app_download_url}
+        onClose={() => setDownloadModalOpen(false)}
+      />
       <TicketModal
         open={ticketOpen}
         lang={lang}

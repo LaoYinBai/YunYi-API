@@ -120,16 +120,16 @@ function ModelCard({ model, lang, expired }: { model: ReportModel; lang: Lang; e
         {model.last_check ?? pick(lang, '未知', 'Unknown')}
       </p>
 
-      <div className='grid grid-cols-3 gap-2 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3'>
+      <div className='grid grid-cols-3 gap-1.5 border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-2.5 sm:gap-2 sm:p-3'>
         <div>
           <div className='ef-eyebrow text-[10px]'>{pick(lang, '30日可用率', '30D UPTIME')}</div>
-          <div className='ef-mono mt-1 text-base font-extrabold'>
+          <div className='ef-mono mt-1 text-sm font-extrabold sm:text-base'>
             {isExpired ? pick(lang, '未知', 'Unknown') : formatRate(model.availability_30d, lang)}
           </div>
         </div>
         <div>
           <div className='ef-eyebrow text-[10px]'>{pick(lang, '能力通过率', 'CAPABILITY')}</div>
-          <div className='ef-mono mt-1 text-base font-extrabold'>
+          <div className='ef-mono mt-1 text-sm font-extrabold sm:text-base'>
             {isExpired ? pick(lang, '未知', 'Unknown') : formatRate(model.capability_30d, lang)}
           </div>
         </div>

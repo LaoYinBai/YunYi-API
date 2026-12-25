@@ -3,8 +3,10 @@ import {
   applyAuthBundle,
   bootstrapAuthentication,
   clearAuthentication,
+  resolveAuthentication,
 } from '@/lib/api'
 
+import { isYunYiMobileAppShell, notifyAppShellAuthChanged } from '../clientEnv'
 import type { SessionItem, SystemStatus, TwoFAStatusData, UserInfo } from './types'
 
 export async function fetchStatus(): Promise<SystemStatus> {
@@ -48,6 +50,7 @@ export async function loginUser(
   })
   if (res.data?.success && res.data?.data && !res.data?.data?.require_verification) {
     applyAuthBundle(res.data.data)
+    notifyAppShellAuthChanged()
   }
   return res.data
 }
@@ -60,6 +63,7 @@ export async function verify2FALogin(flowToken: string, code: string) {
   })
   if (res.data?.success && res.data?.data) {
     applyAuthBundle(res.data.data)
+    notifyAppShellAuthChanged()
   }
   return res.data
 }
@@ -198,13 +202,20 @@ export async function logoutUser() {
     await api.post('/api/user/auth/logout', undefined, { skipErrorHandler: true })
   } finally {
     clearAuthentication()
+    notifyAppShellAuthChanged()
   }
 }
 
 export async function restoreSession(): Promise<UserInfo | null> {
   try {
-    const outcome = await bootstrapAuthentication()
+    // Inside the mobile WebView shell, always contact the refresh endpoint on cold
+    // boot so a persisted HttpOnly refresh cookie is honored even if the companion
+    // JS hint cookie was not yet mirrored into document.cookie.
+    const outcome = isYunYiMobileAppShell()
+      ? await resolveAuthentication()
+      : await bootstrapAuthentication()
     if (outcome.kind !== 'authenticated') return null
+    notifyAppShellAuthChanged()
     const res = await api.get('/api/user/self', { skipErrorHandler: true })
     if (res.data?.success && res.data?.data) {
       return res.data.data as UserInfo
