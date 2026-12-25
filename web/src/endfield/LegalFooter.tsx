@@ -61,13 +61,6 @@ export function LegalFooter(props: LegalFooterProps) {
           )}
         </div>
       </div>
-      <div className='border-t border-[var(--ef-rule)]/50 px-4 py-2 text-center text-[11px] text-[var(--ef-ink-2)]/80'>
-        {pick(
-          props.lang,
-          '继续使用本站服务即视为已阅读并同意最新《用户服务协议》《隐私政策》及《服务免责声明》（依法需单独同意的事项除外）。',
-          'Continued use of this service constitutes agreement to the latest Terms of Service, Privacy Policy, and Disclaimer (except matters requiring separate consent).'
-        )}
-      </div>
     </footer>
   )
 }
