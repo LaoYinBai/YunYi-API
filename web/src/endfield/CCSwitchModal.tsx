@@ -8,6 +8,7 @@ import {
   type SystemStatus,
   type TokenItem,
 } from './api'
+import { getGroupCategory } from './catalog'
 import { EndfieldModal } from './EndfieldModal'
 import { EndfieldSelect } from './EndfieldSelect'
 import { pick, type Lang } from './i18n'
@@ -257,6 +258,47 @@ function buildUsageScript(quotaPerUnit: number): string {
 })`
 }
 
+function getRecommendedApp(group?: string): CCSwitchApp {
+  if (!group) return 'codex'
+  const cat = getGroupCategory(group)
+  if (cat === 'openai') return 'codex'
+  if (cat === 'anthropic') return 'claude-desktop'
+  if (cat === 'gemini') return 'agy'
+  return 'opencode'
+}
+
+function getAppMismatchWarning(
+  group: string | undefined,
+  app: CCSwitchApp,
+  appLabel: string,
+  lang: Lang
+): string | null {
+  if (!group) return null
+  const cat = getGroupCategory(group)
+  if (cat === 'openai' && (app === 'claude' || app === 'claude-desktop' || app === 'gemini' || app === 'agy')) {
+    return pick(
+      lang,
+      `当前密钥属于 GPT / OpenAI 分组（${group}），推荐接入 Codex；导入「${appLabel}」将无法正常调用。`,
+      `This key belongs to a GPT / OpenAI group (${group}). Use Codex instead—"${appLabel}" will fail.`
+    )
+  }
+  if (cat === 'anthropic' && (app === 'codex' || app === 'gemini' || app === 'agy')) {
+    return pick(
+      lang,
+      `当前密钥属于 Claude 分组（${group}），推荐接入 Claude Desktop（或 Claude Code）；导入「${appLabel}」将无法正常调用。`,
+      `This key belongs to a Claude group (${group}). Use Claude Desktop (or Claude Code)—"${appLabel}" will fail.`
+    )
+  }
+  if (cat === 'gemini' && (app === 'codex' || app === 'claude' || app === 'claude-desktop')) {
+    return pick(
+      lang,
+      `当前密钥属于 Gemini 分组（${group}），推荐接入 Antigravity CLI（或 Gemini CLI）；导入「${appLabel}」将无法正常调用。`,
+      `This key belongs to a Gemini group (${group}). Use Antigravity CLI (or Gemini CLI)—"${appLabel}" will fail.`
+    )
+  }
+  return null
+}
+
 interface CCSwitchModalProps {
   open: boolean
   token: TokenItem | null
@@ -312,7 +354,7 @@ export function CCSwitchModal({
     if (!open || !token) return
     setErr('')
     setCopiedLink(false)
-    setApp('claude')
+    setApp(getRecommendedApp(token.group))
     setProviderName(`${token.name} · ${siteName}`)
     setModel('')
     setHaikuModel('')
@@ -353,6 +395,7 @@ export function CCSwitchModal({
   const preset = APP_PRESETS.find((p) => p.id === app) || APP_PRESETS[0]
   const endpoint = preset.includeV1 ? `${rawOrigin}/v1` : rawOrigin
   const modelList = groupModels ?? availableModels
+  const mismatchWarning = getAppMismatchWarning(token.group, app, preset.label, lang)
 
   const isNonHttpsNonLocal = (() => {
     try {
@@ -561,6 +604,11 @@ export function CCSwitchModal({
               {lang === 'zh' ? preset.hintZh : preset.hintEn} ·{' '}
               <span className='ef-mono'>{endpoint}</span>
             </div>
+            {mismatchWarning && (
+              <div className='mt-2 border border-[var(--ef-red)] bg-[var(--ef-red)]/10 px-3 py-2 text-xs font-semibold text-[var(--ef-red)]'>
+                {mismatchWarning}
+              </div>
+            )}
           </div>
 
           <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
