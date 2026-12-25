@@ -749,7 +749,22 @@ export function App() {
       <MobileAppDownloadModal
         open={downloadModalOpen}
         lang={lang}
-        downloadUrl={status.site_texts?.mobile_app_download_url}
+        downloadUrl={(() => {
+          const raw = status.site_texts
+          if (!raw) return undefined
+          if (typeof raw === 'string') {
+            try {
+              const parsed = JSON.parse(raw) as Record<string, unknown>
+              return typeof parsed.mobile_app_download_url === 'string'
+                ? parsed.mobile_app_download_url
+                : undefined
+            } catch {
+              return undefined
+            }
+          }
+          const val = (raw as Record<string, unknown>).mobile_app_download_url
+          return typeof val === 'string' ? val : undefined
+        })()}
         onClose={() => setDownloadModalOpen(false)}
       />
       <TicketModal
