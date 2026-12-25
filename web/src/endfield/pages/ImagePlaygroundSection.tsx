@@ -1,6 +1,8 @@
 import { Download, ImagePlus, Sparkles, Trash2, Upload, X, ZoomIn } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 
+import { getFreshAuthHeaders } from '@/lib/api'
+
 import {
   fetchPricing,
   fetchUserModelsByGroup,
@@ -283,6 +285,7 @@ export function ImagePlaygroundSection({
     setRunning(true)
     try {
       let resp: Response
+      const directAuthHeaders = isDirect ? await getFreshAuthHeaders() : null
       if (mode === 'edit' && refFile) {
         const fd = new FormData()
         fd.append('model', model.trim())
@@ -297,7 +300,12 @@ export function ImagePlaygroundSection({
           method: 'POST',
           credentials: isDirect ? 'include' : 'same-origin',
           headers: isDirect
-            ? { 'X-Playground-Group': IMAGE_GROUP }
+            ? {
+                ...(directAuthHeaders?.Authorization
+                  ? { Authorization: directAuthHeaders.Authorization }
+                  : {}),
+                'X-Playground-Group': IMAGE_GROUP,
+              }
             : { Authorization: `Bearer ${apiKey}` },
           body: fd,
         })
@@ -318,6 +326,7 @@ export function ImagePlaygroundSection({
             credentials: isDirect ? 'include' : 'same-origin',
             headers: isDirect
               ? {
+                  ...directAuthHeaders,
                   'Content-Type': 'application/json',
                   'X-Playground-Group': IMAGE_GROUP,
                 }

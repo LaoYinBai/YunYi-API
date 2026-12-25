@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent } from 'react'
 
+import { getFreshAuthHeaders } from '@/lib/api'
+
 import {
   fetchPricing,
   fetchTokens,
@@ -362,7 +364,11 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       const isDirect = !apiKey
       const endpoint = isDirect ? '/pg/chat/completions' : `${baseUrl}/chat/completions`
       const headers: Record<string, string> = isDirect
-        ? { 'Content-Type': 'application/json', 'X-Playground-Group': targetGroup }
+        ? {
+            ...(await getFreshAuthHeaders()),
+            'Content-Type': 'application/json',
+            'X-Playground-Group': targetGroup,
+          }
         : { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` }
       const payload: Record<string, unknown> = {
         model: activeModel,
@@ -686,7 +692,11 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
     try {
       const endpoint = isDirect ? '/pg/chat/completions' : `${baseUrl}/chat/completions`
       const reqHeaders: Record<string, string> = isDirect
-        ? { 'Content-Type': 'application/json', 'X-Playground-Group': targetGroup }
+        ? {
+            ...(await getFreshAuthHeaders()),
+            'Content-Type': 'application/json',
+            'X-Playground-Group': targetGroup,
+          }
         : { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` }
       const resp = await fetch(endpoint, {
         method: 'POST',
