@@ -1,13 +1,12 @@
 import {
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   Download,
   Search,
   Zap,
 } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
+import { EndfieldPagination } from '../EndfieldPagination'
 import { EndfieldSelect } from '../EndfieldSelect'
 
 import {
@@ -101,6 +100,8 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const pageSize = 20
   const [expandedId, setExpandedId] = useState<number | null>(null)
 
   const [modelFilter, setModelFilter] = useState('')
@@ -143,17 +144,21 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
       if (subTab === 'usage') {
         const res = await fetchLogs(useAdminEndpoint, {
           page: targetPage,
-          size: 20,
+          size: pageSize,
           ...buildFilterParams(),
         })
         if (seq !== reqSeqRef.current) return
         const list = res?.data?.items ?? res?.data ?? []
-        setLogs(Array.isArray(list) ? list : [])
+        const items = Array.isArray(list) ? list : []
+        setLogs(items)
+        setTotal(typeof res?.data?.total === 'number' ? res.data.total : items.length)
       } else {
-        const res = await fetchAuditLogs(useAdminEndpoint, targetPage, 20)
+        const res = await fetchAuditLogs(useAdminEndpoint, targetPage, pageSize)
         if (seq !== reqSeqRef.current) return
         const list = res?.data?.items ?? res?.data ?? []
-        setAudits(Array.isArray(list) ? list : [])
+        const items = Array.isArray(list) ? list : []
+        setAudits(items)
+        setTotal(typeof res?.data?.total === 'number' ? res.data.total : items.length)
       }
     } finally {
       if (seq === reqSeqRef.current) {
@@ -779,27 +784,23 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
         )}
       </div>
 
-      <div className='flex items-center justify-end gap-2'>
-        <button
-          type='button'
-          disabled={page <= 1}
-          onClick={() => setPage((p) => Math.max(1, p - 1))}
-          className='ef-btn-outline inline-flex h-8 items-center gap-1 px-3 text-xs disabled:opacity-40'
-        >
-          <ChevronLeft className='size-3.5' />
-          <span>{tr(lang, 'prevPage')}</span>
-        </button>
-        <span className='ef-mono px-2 text-xs'>PAGE {page}</span>
-        <button
-          type='button'
-          disabled={(subTab === 'usage' ? logs.length : audits.length) < 20}
-          onClick={() => setPage((p) => p + 1)}
-          className='ef-btn-outline inline-flex h-8 items-center gap-1 px-3 text-xs disabled:opacity-40'
-        >
-          <span>{tr(lang, 'nextPage')}</span>
-          <ChevronRight className='size-3.5' />
-        </button>
-      </div>
+      <EndfieldPagination
+        page={page}
+        totalPages={Math.max(1, Math.ceil(total / pageSize))}
+        totalItems={total}
+        summaryText={
+          total > 0
+            ? pick(
+                lang,
+                `共 ${total.toLocaleString('en-US')} 条`,
+                `${total.toLocaleString('en-US')} records`
+              )
+            : undefined
+        }
+        loading={loading}
+        lang={lang}
+        onPageChange={(next) => setPage(next)}
+      />
     </div>
   )
 }

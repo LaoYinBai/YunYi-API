@@ -22,6 +22,7 @@ import {
   type UserInfo,
 } from '../../api'
 import { ConfirmModal } from '../../ConfirmModal'
+import { EndfieldPagination } from '../../EndfieldPagination'
 import { pick, tr, type Lang } from '../../i18n'
 
 interface AdminUsersTabProps {
@@ -749,39 +750,19 @@ export function AdminUsersTab({
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className='flex items-center justify-between text-xs'>
-          <span className='ef-mono text-[var(--ef-ink-2)]'>
-            {pick(lang, `共 ${total} 名用户`, `${total} users`)} · PAGE {page} / {totalPages}
-          </span>
-          <div className='flex gap-2'>
-            <button
-              type='button'
-              disabled={page <= 1}
-              onClick={() => {
-                const next = page - 1
-                setPage(next)
-                void load(next, keyword)
-              }}
-              className='ef-btn-outline px-3 py-1.5 disabled:opacity-40'
-            >
-              {tr(lang, 'prevPage')}
-            </button>
-            <button
-              type='button'
-              disabled={page >= totalPages}
-              onClick={() => {
-                const next = page + 1
-                setPage(next)
-                void load(next, keyword)
-              }}
-              className='ef-btn-outline px-3 py-1.5 disabled:opacity-40'
-            >
-              {tr(lang, 'nextPage')}
-            </button>
-          </div>
-        </div>
-      )}
+      <EndfieldPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        summaryText={pick(lang, `共 ${total} 名用户`, `${total} users`)}
+        loading={loading}
+        hideOnSinglePage
+        lang={lang}
+        onPageChange={(next) => {
+          setPage(next)
+          void load(next, keyword)
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(pendingDelete)}

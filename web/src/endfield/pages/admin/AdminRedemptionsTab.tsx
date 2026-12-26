@@ -9,7 +9,8 @@ import {
   formatQuota,
 } from '../../api'
 import { ConfirmModal } from '../../ConfirmModal'
-import { pick, tr, type Lang } from '../../i18n'
+import { EndfieldPagination } from '../../EndfieldPagination'
+import { pick, type Lang } from '../../i18n'
 
 interface RedemptionItem {
   id: number
@@ -375,39 +376,19 @@ export function AdminRedemptionsTab({
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className='flex items-center justify-between text-xs'>
-          <span className='ef-mono text-[var(--ef-ink-2)]'>
-            PAGE {page} / {totalPages}
-          </span>
-          <div className='flex gap-2'>
-            <button
-              type='button'
-              disabled={page <= 1}
-              onClick={() => {
-                const next = page - 1
-                setPage(next)
-                void load(next, keyword)
-              }}
-              className='ef-btn-outline px-3 py-1.5 disabled:opacity-40'
-            >
-              {tr(lang, 'prevPage')}
-            </button>
-            <button
-              type='button'
-              disabled={page >= totalPages}
-              onClick={() => {
-                const next = page + 1
-                setPage(next)
-                void load(next, keyword)
-              }}
-              className='ef-btn-outline px-3 py-1.5 disabled:opacity-40'
-            >
-              {tr(lang, 'nextPage')}
-            </button>
-          </div>
-        </div>
-      )}
+      <EndfieldPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        summaryText={pick(lang, `共 ${total} 个兑换码`, `${total} codes`)}
+        loading={loading}
+        hideOnSinglePage
+        lang={lang}
+        onPageChange={(next) => {
+          setPage(next)
+          void load(next, keyword)
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(pendingDelete)}

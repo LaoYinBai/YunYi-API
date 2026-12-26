@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { EndfieldPagination } from '../../EndfieldPagination'
 import { EndfieldSelect } from '../../EndfieldSelect'
 import { ProviderIcon } from '../../ProviderIcon'
 
@@ -869,39 +870,19 @@ export function AdminChannelsTab({ lang, onNotify }: AdminChannelsTabProps) {
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className='flex items-center justify-between text-xs'>
-          <span className='ef-mono text-[var(--ef-ink-2)]'>
-            PAGE {page} / {totalPages}
-          </span>
-          <div className='flex gap-2'>
-            <button
-              type='button'
-              disabled={page <= 1}
-              onClick={() => {
-                const next = page - 1
-                setPage(next)
-                void load(next)
-              }}
-              className='ef-btn-outline px-3 py-1.5 disabled:opacity-40'
-            >
-              {tr(lang, 'prevPage')}
-            </button>
-            <button
-              type='button'
-              disabled={page >= totalPages}
-              onClick={() => {
-                const next = page + 1
-                setPage(next)
-                void load(next)
-              }}
-              className='ef-btn-outline px-3 py-1.5 disabled:opacity-40'
-            >
-              {tr(lang, 'nextPage')}
-            </button>
-          </div>
-        </div>
-      )}
+      <EndfieldPagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={total}
+        summaryText={pick(lang, `共 ${total} 条渠道`, `${total} channels`)}
+        loading={loading}
+        hideOnSinglePage
+        lang={lang}
+        onPageChange={(next) => {
+          setPage(next)
+          void load(next)
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(pendingDelete)}
