@@ -81,5 +81,5 @@ func applyRankingQuotaTimeRange(query *gorm.DB, startTime int64, endTime int64) 
 	if endTime > 0 {
 		query = query.Where("created_at <= ?", endTime)
 	}
-	return query
+	return applyExcludeSmokeTokens(query)
 }
