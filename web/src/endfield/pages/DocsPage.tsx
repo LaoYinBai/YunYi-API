@@ -355,7 +355,7 @@ export function DocsPage({
 
   const renderFaqAnswer = (text: string): ReactNode[] => {
     const tokenRe =
-      /(《用户服务协议》|《隐私政策》|《服务免责声明》|「04 \/\/ 调试」|站内调试台|「02 · 客户端下载」|「密钥」页|「05 \/\/ 日志」|钱包页|站长微信|yunyi@silvite\.cn|Terms of Service|Privacy Policy|04 \/\/ Playground|05 \/\/ Logs|section 02|Wallet|admin on WeChat|admin WeChat QR)/g
+      /(《用户服务协议》|《隐私政策》|《服务免责声明》|「04 \/\/ 对话」|「04 \/\/ 调试」|站内调试台|「02 · 客户端下载」|「密钥」页|「05 \/\/ 日志」|钱包页|站长微信|yunyi@silvite\.cn|Terms of Service|Privacy Policy|04 \/\/ Chat|04 \/\/ Playground|05 \/\/ Logs|section 02|Wallet|admin on WeChat|admin WeChat QR)/g
     const linkCls =
       'font-bold text-[var(--ef-ink)] underline underline-offset-4 transition-colors hover:text-[var(--ef-signal)]'
     return text.split(tokenRe).filter(Boolean).map((part, idx) => {
@@ -380,7 +380,13 @@ export function DocsPage({
           </button>
         )
       }
-      if (part === '「04 // 调试」' || part === '站内调试台' || part === '04 // Playground') {
+      if (
+        part === '「04 // 对话」' ||
+        part === '「04 // 调试」' ||
+        part === '站内调试台' ||
+        part === '04 // Chat' ||
+        part === '04 // Playground'
+      ) {
         return (
           <button key={idx} type='button' onClick={() => onNavigate('/playground')} className={linkCls}>
             {part}
@@ -640,8 +646,8 @@ export function DocsPage({
                 <p className='text-[11px] text-[var(--ef-ink-2)]'>
                   {pick(
                     lang,
-                    '不用先下客户端或配环境：直接打开站内「04 // 调试」，选好模型就能立刻对话验证通不通。',
-                    'Skip installers for now: open 04 // Playground, pick a model, and test live.'
+                    '不用先下客户端或配环境：直接打开站内「04 // 对话」，选好模型就能立刻对话验证通不通。',
+                    'Skip installers for now: open 04 // Chat, pick a model, and test live.'
                   )}
                 </p>
               </div>
@@ -650,7 +656,7 @@ export function DocsPage({
                 onClick={() => onNavigate('/playground')}
                 className='ef-btn-signal ef-cut-sm inline-flex shrink-0 items-center gap-1.5 px-3.5 py-2 text-xs font-bold'
               >
-                <span>{pick(lang, '去 04 // 调试', 'Open Playground')}</span>
+                <span>{pick(lang, '去 04 // 对话', 'Open Chat')}</span>
                 <ExternalLink className='size-3' />
               </button>
             </div>

@@ -27,7 +27,7 @@ const GROUP_GUIDE_ROWS = [
   {
     catZh: 'OpenAI',
     catEn: 'OpenAI',
-    groups: 'GPT Plus / GPT Pro / GPT企业分组',
+    groups: 'GPT Plus / GPT企业分组',
     clients: 'Codex、OpenCode、Cherry Studio、ChatBox',
     noteZh: '写代码与日常对话首选（注意：Codex 不支持 Claude Key）',
     noteEn: 'Coding & daily chat (Note: Codex does not support Claude keys)',
@@ -51,7 +51,7 @@ const GROUP_GUIDE_ROWS = [
   {
     catZh: '国产模型',
     catEn: 'Domestic',
-    groups: 'DeepSeek / 国模分组 / 福利分组 / 豆包号池',
+    groups: 'DeepSeek / 国模分组 / 豆包号池',
     clients: 'DeepSeek Harness、MiniMax Code、Kimi Code、OpenCode',
     noteZh: '涵盖 DeepSeek V4、GLM 5.4、Kimi K3.1、MiniMax M4、豆包 2.x',
     noteEn: 'DeepSeek V4, GLM 5.4, Kimi K3.1, MiniMax M4 & Doubao 2.x',
@@ -92,14 +92,14 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     bodyZh: [
       '红框 1：填写密钥名称（例如：Codex 开发）；',
       '红框 2：选择板块（本例选 OpenAI）；',
-      '红框 3：选择具体令牌分组（本例选 GPT Pro，必选）；',
+      '红框 3：选择具体令牌分组（如 GPT Plus / GPT企业分组，截图以历史分组作演示，必选）；',
       '额度默认「不限额（跟随账号余额）」，需要控费可关闭开关设置上限；',
       '红框 4：点击右下角「确认签发」。',
     ],
     bodyEn: [
       'Box 1: Enter a clear key name (e.g. Codex Dev);',
       'Box 2: Choose the provider category (OpenAI in this example);',
-      'Box 3: Pick the exact token group (GPT Pro, required);',
+      'Box 3: Pick the exact token group (e.g. GPT Plus / Enterprise, required);',
       'Quota defaults to Unlimited (account balance); toggle off to cap USD;',
       'Box 4: Click "Issue Key".',
     ],
@@ -215,7 +215,7 @@ export function DocsTutorialSection({
       <div className='ef-panel ef-corner-box space-y-4 p-5 sm:p-6'>
         <div className='flex flex-wrap items-start justify-between gap-4'>
           <div className='space-y-1.5'>
-            <div className='ef-eyebrow'>{'// START_HERE · VISUAL_GUIDE'}</div>
+            <div className='ef-eyebrow'>// START_HERE · VISUAL_GUIDE</div>
             <h2 className='text-xl font-extrabold tracking-tight sm:text-2xl'>
               {pick(lang, '3 分钟图解快速上手（CC Switch 一键导入）', '3-Minute Visual Quickstart (CC Switch)')}
             </h2>
@@ -322,8 +322,8 @@ export function DocsTutorialSection({
 
               <div className='space-y-4 p-5'>
                 <ul className='space-y-1.5 text-xs leading-relaxed text-[var(--ef-ink-2)] sm:text-sm'>
-                  {bodies.map((line, i) => (
-                    <li key={i} className='flex items-start gap-2'>
+                  {bodies.map((line) => (
+                    <li key={`${step.num}-${line}`} className='flex items-start gap-2'>
                       <span className='mt-1.5 size-1.5 shrink-0 bg-[var(--ef-signal)]' />
                       <span>{line}</span>
                     </li>
@@ -363,7 +363,7 @@ export function DocsTutorialSection({
 
       {/* Daily Usage Callout: Direct vs Aggregate & Auto-start */}
       <div className='ef-panel border-l-4 border-l-[var(--ef-signal)] p-5'>
-        <div className='ef-eyebrow'>{'// DAILY_TIP · CC_SWITCH'}</div>
+        <div className='ef-eyebrow'>// DAILY_TIP · CC_SWITCH</div>
         <h3 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
           {pick(
             lang,
@@ -439,7 +439,7 @@ export function DocsTutorialSection({
           open={Boolean(zoomImg)}
           title={zoomImg.title}
           onClose={() => setZoomImg(null)}
-          maxWidthClass='max-w-6xl'
+          panelClassName='max-w-6xl'
         >
           <div className='overflow-auto bg-black/50 p-2'>
             <img

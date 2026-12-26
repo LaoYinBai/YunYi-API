@@ -469,10 +469,10 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                         </span>
                         <span>
                           {formatCompactTokens(l.prompt_tokens)}→{formatCompactTokens(l.completion_tokens)}
-                          {meta.cacheRead > 0 ? ` · C:${formatCompactTokens(meta.cacheRead)}` : ''}
+                          {meta.cacheTokens > 0 ? ` · C:${formatCompactTokens(meta.cacheTokens)}` : ''}
                         </span>
                       </div>
-                      {l.quota > 0 && (
+                      {l.type === 2 && l.quota > 0 && (
                         <div className='ef-mono text-[11px] text-[var(--ef-green)]'>
                           {formatRmb(actualRmb)} ({pick(lang, `省${formatRmb(savedRmb)}`, `-${formatRmb(savedRmb)}`)})
                         </div>

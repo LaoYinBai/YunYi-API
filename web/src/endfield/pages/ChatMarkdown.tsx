@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify'
 import { Check, Copy } from 'lucide-react'
 import { marked } from 'marked'
 import { useMemo, useState } from 'react'
@@ -24,6 +25,19 @@ function sanitizeHref(href?: string | null): string {
   return ''
 }
 
+function sanitizeImageSrc(href?: string | null): string {
+  if (!href) return ''
+  const trimmed = href.trim()
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('data:image/')
+  ) {
+    return escapeHtml(trimmed)
+  }
+  return ''
+}
+
 interface ContentSegment {
   type: 'html' | 'code'
   content: string
@@ -38,6 +52,24 @@ markdownRenderer.link = ({ href, tokens }) => {
   if (!safe) return label
   return `<a href="${safe}" target="_blank" rel="noreferrer noopener" class="text-[var(--ef-blue)] underline underline-offset-2 hover:opacity-80">${label}</a>`
 }
+markdownRenderer.image = ({ href, title, text }) => {
+  const safe = sanitizeImageSrc(href)
+  const alt = escapeHtml(text || '')
+  if (!safe) return alt
+  const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
+  return `<img src="${safe}" alt="${alt}"${titleAttr} loading="lazy" referrerpolicy="no-referrer" class="my-2 max-w-full border border-[var(--ef-rule)]" />`
+}
+
+function renderSafeMarkdown(md: string): string {
+  const rawHtml = marked.parse(md, {
+    gfm: true,
+    breaks: true,
+    renderer: markdownRenderer,
+  }) as string
+  return DOMPurify.sanitize(rawHtml, {
+    ADD_ATTR: ['target', 'rel', 'loading', 'referrerpolicy'],
+  })
+}
 
 function splitCodeSegments(raw: string): ContentSegment[] {
   const segments: ContentSegment[] = []
@@ -48,12 +80,7 @@ function splitCodeSegments(raw: string): ContentSegment[] {
   while ((match = fence.exec(raw)) !== null) {
     if (match.index > lastIndex) {
       const md = raw.slice(lastIndex, match.index)
-      const html = marked.parse(md, {
-        gfm: true,
-        breaks: true,
-        renderer: markdownRenderer,
-      }) as string
-      segments.push({ type: 'html', content: html })
+      segments.push({ type: 'html', content: renderSafeMarkdown(md) })
     }
     segments.push({
       type: 'code',
@@ -65,12 +92,7 @@ function splitCodeSegments(raw: string): ContentSegment[] {
 
   if (lastIndex < raw.length) {
     const tail = raw.slice(lastIndex)
-    const html = marked.parse(tail, {
-      gfm: true,
-      breaks: true,
-      renderer: markdownRenderer,
-    }) as string
-    segments.push({ type: 'html', content: html })
+    segments.push({ type: 'html', content: renderSafeMarkdown(tail) })
   }
   return segments
 }

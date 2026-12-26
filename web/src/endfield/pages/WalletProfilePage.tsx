@@ -173,6 +173,8 @@ export function WalletProfilePage({
       setMsg(pick(lang, '额度兑换成功！', 'Voucher redeemed successfully.'))
       setCode('')
       await Promise.all([onRefreshUser(), loadWalletExtras()])
+    } catch {
+      setErr(pick(lang, '兑换请求失败，请检查网络后重试', 'Redemption failed. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -207,6 +209,8 @@ export function WalletProfilePage({
       }
       setMsg(pick(lang, '邀请奖励已划转至可用余额', 'Referral rewards transferred to balance'))
       await onRefreshUser()
+    } catch {
+      setErr(pick(lang, '划转请求失败，请稍后重试', 'Transfer failed. Please try again.'))
     } finally {
       setBusy(false)
     }
@@ -231,6 +235,8 @@ export function WalletProfilePage({
       setOriginalPassword('')
       setNewPassword('')
       await onRefreshUser()
+    } catch {
+      setErr(pick(lang, '更新资料失败，请稍后重试', 'Profile update failed. Please try again.'))
     } finally {
       setBusy(false)
     }

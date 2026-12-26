@@ -69,7 +69,9 @@ describe('EndfieldPagination', () => {
     fireEvent.click(trigger)
     const input2 = screen.getByRole('spinbutton', { name: '目标页码' })
     fireEvent.change(input2, { target: { value: '0' } })
-    fireEvent.submit(input2.closest('form')!)
+    const form = input2.closest('form')
+    expect(form).not.toBeNull()
+    if (form) fireEvent.submit(form)
     expect(onPageChange).toHaveBeenCalledWith(1)
   })
 

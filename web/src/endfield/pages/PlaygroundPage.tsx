@@ -38,6 +38,7 @@ import {
   type SystemStatus,
   type TokenItem,
 } from '../api'
+import { isPerCallGroup } from '../catalog'
 import { EndfieldSelect } from '../EndfieldSelect'
 import { pick, type Lang } from '../i18n'
 import { ProviderIcon } from '../ProviderIcon'
@@ -130,8 +131,13 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const imageInputRef = useRef<HTMLInputElement | null>(null)
+  const pendingDeepLinkModelRef = useRef<string | null>(
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('model')?.trim() || null
+      : null
+  )
 
-  const baseUrl = `${status.server_address || window.location.origin}/v1`
+  const baseUrl = `${(status.server_address || window.location.origin).replace(/\/+$/, '')}/v1`
 
   const llmTokens = useMemo(
     () => tokens.filter((t) => (t.group || '').trim() !== 'Image'),
@@ -260,8 +266,8 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   // Strictly scope models to the active non-Image group
   useEffect(() => {
     const group = effectiveGroup.trim()
+    setScopedModels(null)
     if (!group) {
-      setScopedModels(null)
       return
     }
     let cancelled = false
@@ -285,10 +291,22 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
   }, [scopedModels, effectiveGroup, pricingItems, models])
 
   useEffect(() => {
-    if (visibleModels.length > 0 && model && !visibleModels.includes(model)) {
+    if (visibleModels.length === 0) return
+    const pending = pendingDeepLinkModelRef.current
+    if (pending) {
+      if (visibleModels.includes(pending)) {
+        pendingDeepLinkModelRef.current = null
+        if (model !== pending) setModel(pending)
+        return
+      }
+      // Wait for group-scoped models before overwriting a deep-linked model
+      if (effectiveGroup.trim() && scopedModels === null) return
+      pendingDeepLinkModelRef.current = null
+    }
+    if (model && !visibleModels.includes(model)) {
       setModel(visibleModels[0])
     }
-  }, [visibleModels, model])
+  }, [visibleModels, model, effectiveGroup, scopedModels])
 
   // Persist current conversation into localStorage
   const commitMessagesToSession = (sessionId: string, nextMsgs: ChatMsg[], titleHint?: string) => {
@@ -349,6 +367,16 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
       saveChatSessions(updated)
       return updated
     })
+  }
+
+  const shouldGenerateAutoTitle = (groupName: string, modelName: string): boolean => {
+    if (isPerCallGroup(groupName)) return false
+    const info = pricingItems.find((p) => p.model_name === modelName)
+    if (!info) return false
+    if (info.quota_type === 1) return false
+    const groupPrice = info.group_model_price?.[groupName]
+    if (typeof groupPrice === 'number' && groupPrice > 0) return false
+    return true
   }
 
   const generateAutoTitle = async (
@@ -792,7 +820,11 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           commitMessagesToSession(sessionId, finalMsgs, text)
           return finalMsgs
         })
-        if (nextMessages.length === 1 && finalParsed.content.trim()) {
+        if (
+          nextMessages.length === 1 &&
+          finalParsed.content.trim() &&
+          shouldGenerateAutoTitle(targetGroup, activeModel)
+        ) {
           void generateAutoTitle(sessionId, targetGroup, apiKey, activeModel, text, finalParsed.content)
         }
       } else {
@@ -829,7 +861,11 @@ export function PlaygroundPage({ status, lang }: PlaygroundPageProps) {
           commitMessagesToSession(sessionId, finalMsgs, text)
           return finalMsgs
         })
-        if (nextMessages.length === 1 && finalParsed.content.trim()) {
+        if (
+          nextMessages.length === 1 &&
+          finalParsed.content.trim() &&
+          shouldGenerateAutoTitle(targetGroup, activeModel)
+        ) {
           void generateAutoTitle(sessionId, targetGroup, apiKey, activeModel, text, finalParsed.content)
         }
       }

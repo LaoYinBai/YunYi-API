@@ -50,14 +50,16 @@ export function OverviewStatusStrip({
     }
   }
 
-  const pingBadge =
-    pingMs === null
-      ? null
-      : pingMs < 150
-        ? { text: `${pingMs}ms · ${pick(lang, '流畅', 'Fast')}`, cls: 'text-[var(--ef-green)]' }
-        : pingMs < 400
-          ? { text: `${pingMs}ms · ${pick(lang, '正常', 'Good')}`, cls: 'text-[var(--ef-blue)]' }
-          : { text: `${pingMs}ms · ${pick(lang, '偏慢', 'Slow')}`, cls: 'text-[var(--ef-signal)]' }
+  let pingBadge: { text: string; cls: string } | null = null
+  if (pingMs !== null) {
+    if (pingMs < 150) {
+      pingBadge = { text: `${pingMs}ms · ${pick(lang, '流畅', 'Fast')}`, cls: 'text-[var(--ef-green)]' }
+    } else if (pingMs < 400) {
+      pingBadge = { text: `${pingMs}ms · ${pick(lang, '正常', 'Good')}`, cls: 'text-[var(--ef-blue)]' }
+    } else {
+      pingBadge = { text: `${pingMs}ms · ${pick(lang, '偏慢', 'Slow')}`, cls: 'text-[var(--ef-signal)]' }
+    }
+  }
 
   const qualityModels = qualityReport?.models ?? []
   const healthyModels = qualityModels.filter((m) => m.overall === 'HEALTHY').length
@@ -69,7 +71,7 @@ export function OverviewStatusStrip({
   return (
     <div className='ef-panel ef-assemble flex flex-col gap-3.5 p-4 sm:p-5' style={{ animationDelay: '210ms' }}>
       <div className='border-b border-[var(--ef-rule)] pb-3'>
-        <div className='ef-eyebrow'>{'// QUICK_CONNECT & STATUS'}</div>
+        <div className='ef-eyebrow'>// QUICK_CONNECT & STATUS</div>
         <h2 className='mt-0.5 text-base font-extrabold tracking-tight text-[var(--ef-ink)]'>
           {pick(lang, '快速接入与服务状态', 'Quick Connect & Status')}
         </h2>

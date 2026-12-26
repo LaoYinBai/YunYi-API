@@ -27,7 +27,20 @@ export function AdminPage({
   onRefreshStatus,
 }: AdminPageProps) {
   const isRoot = user.role >= 100
-  const [subTab, setSubTab] = useState<AdminSubTab>('channels')
+  const allowedTabs: AdminSubTab[] = [
+    'channels',
+    'users',
+    ...(isRoot ? (['pricing'] as AdminSubTab[]) : []),
+    'redemptions',
+    ...(isRoot ? (['ledger', 'options'] as AdminSubTab[]) : []),
+  ]
+  const [subTab, setSubTab] = useState<AdminSubTab>(() => {
+    if (typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search).get('tab') as AdminSubTab | null
+      if (q && allowedTabs.includes(q)) return q
+    }
+    return 'channels'
+  })
   const [notice, setNotice] = useState('')
   const quotaPerUnit = status.quota_per_unit || 500000
 

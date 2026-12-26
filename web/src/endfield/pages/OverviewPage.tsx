@@ -474,7 +474,7 @@ export function OverviewPage({
           {isRoot && (
             <button
               type='button'
-              onClick={() => onNavigate('/admin')}
+              onClick={() => onNavigate('/admin?tab=ledger')}
               className='ef-btn-outline ef-cut-sm inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold'
             >
               <ReceiptText className='size-3.5 text-[var(--ef-signal)]' />

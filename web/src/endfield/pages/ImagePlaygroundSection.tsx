@@ -215,8 +215,15 @@ export function ImagePlaygroundSection({
   const unitPrice = useMemo(() => {
     if (!model) return null
     const info = pricingItems.find((p) => p.model_name === model)
-    if (!info || typeof info.model_price !== 'number' || info.model_price <= 0) return null
-    return info.model_price * imageGroupRatio
+    if (!info) return null
+    const groupOverride = info.group_model_price?.[IMAGE_GROUP]
+    if (typeof groupOverride === 'number' && groupOverride > 0) {
+      return groupOverride
+    }
+    if (typeof info.model_price === 'number' && info.model_price > 0) {
+      return info.model_price * imageGroupRatio
+    }
+    return null
   }, [pricingItems, model, imageGroupRatio])
 
   const unitPriceText = unitPrice !== null ? `$${unitPrice.toFixed(2)}/${pick(lang, '张', 'img')}` : ''
@@ -296,17 +303,20 @@ export function ImagePlaygroundSection({
         if (size) fd.append('size', size)
         if (quality) fd.append('quality', quality)
         fd.append('image', refFile)
+        const directEditHeaders: Record<string, string> = {
+          'X-Playground-Group': IMAGE_GROUP,
+        }
+        if (directAuthHeaders) {
+          for (const [k, v] of Object.entries(directAuthHeaders)) {
+            if (k.toLowerCase() !== 'content-type' && v) {
+              directEditHeaders[k] = v
+            }
+          }
+        }
         resp = await fetch(isDirect ? '/pg/images/edits' : `${baseUrl}/images/edits`, {
           method: 'POST',
           credentials: isDirect ? 'include' : 'same-origin',
-          headers: isDirect
-            ? {
-                ...(directAuthHeaders?.Authorization
-                  ? { Authorization: directAuthHeaders.Authorization }
-                  : {}),
-                'X-Playground-Group': IMAGE_GROUP,
-              }
-            : { Authorization: `Bearer ${apiKey}` },
+          headers: isDirect ? directEditHeaders : { Authorization: `Bearer ${apiKey}` },
           body: fd,
         })
       } else {

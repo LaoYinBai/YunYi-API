@@ -98,6 +98,7 @@ export function App() {
   const [downloadModalOpen, setDownloadModalOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [walletTab, setWalletTab] = useState<'wallet' | 'profile' | null>(null)
+  const [navNonce, setNavNonce] = useState(0)
   const [legalMeta, setLegalMeta] = useState<LegalDocumentsMeta | null>(null)
   const [needsLegalReconsent, setNeedsLegalReconsent] = useState(false)
   const isAppShell = useMemo(() => isYunYiMobileAppShell(), [])
@@ -189,8 +190,8 @@ export function App() {
       !isAppShell &&
       window.innerWidth >= 1024
     ) {
-      window.open(`${target}${query}`, '_blank', 'noopener,noreferrer')
-      return
+      const opened = window.open(`${target}${query}`, '_blank', 'noopener,noreferrer')
+      if (opened) return
     }
     if (target === '/wallet') {
       const tabParam = new URLSearchParams(query).get('tab')
@@ -203,12 +204,23 @@ export function App() {
     ) {
       window.history.pushState({}, '', fullUrl)
     }
+    if (target === path && query.length > 0) {
+      setNavNonce((n) => n + 1)
+    }
     setPath(target)
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
-  }, [isAppShell])
+  }, [isAppShell, path])
 
   useEffect(() => {
-    const onPop = () => setPath(normalizePath(window.location.pathname))
+    const onPop = () => {
+      const nextPath = normalizePath(window.location.pathname)
+      setPath(nextPath)
+      if (nextPath === '/wallet') {
+        const tabParam = new URLSearchParams(window.location.search).get('tab')
+        setWalletTab(tabParam === 'profile' ? 'profile' : 'wallet')
+      }
+      setNavNonce((n) => n + 1)
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -303,7 +315,11 @@ export function App() {
   // Auth / setup routes guard
   const protectedPaths = ['/dashboard', '/keys', '/playground', '/logs', '/wallet', '/admin']
   const effectivePath =
-    !booting && !user && protectedPaths.includes(path) ? '/sign-in' : path
+    !booting && !user && protectedPaths.includes(path)
+      ? '/sign-in'
+      : !booting && user && !isAdmin && path === '/admin'
+        ? '/dashboard'
+        : path
 
   const navItems: Array<{ to: string; num: string; label: string; auth?: boolean; admin?: boolean }> =
     user
@@ -654,7 +670,7 @@ export function App() {
         />
       ) : (
         <main
-          key={effectivePath}
+          key={`${effectivePath}:${navNonce}`}
           className={`ef-wipe-in relative z-10 mx-auto w-full ${
             effectivePath === '/dashboard'
               ? 'max-w-[2400px] px-3 py-5 pb-12 sm:px-6 sm:py-8 sm:pb-28 lg:px-10 xl:px-14 2xl:px-[5%]'

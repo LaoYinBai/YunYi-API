@@ -41,7 +41,7 @@ export function OverviewTrendChart({
     <div className='ef-panel ef-assemble flex flex-col p-4 sm:p-5' style={{ animationDelay: '180ms' }}>
       <div className='mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--ef-rule)] pb-3'>
         <div>
-          <div className='ef-eyebrow'>{'// TREND_ANALYTICS'}</div>
+          <div className='ef-eyebrow'>// TREND_ANALYTICS</div>
           <h2 className='mt-0.5 text-base font-extrabold tracking-tight text-[var(--ef-ink)]'>
             {pick(lang, `${rangeLabel}用量与消耗趋势`, `${rangeLabel} Usage & Spend Trend`)}
           </h2>

@@ -30,6 +30,7 @@ export function AdminOptionsTab({
   const [showSiteTexts, setShowSiteTexts] = useState(false)
   const [siteTextQuery, setSiteTextQuery] = useState('')
   const [siteTextsDraft, setSiteTextsDraft] = useState<SiteTextOverrides>({})
+  const [siteTextRawStrings, setSiteTextRawStrings] = useState<Record<string, string>>({})
   const [customTextKey, setCustomTextKey] = useState('')
   const [savingSiteTexts, setSavingSiteTexts] = useState(false)
 
@@ -44,7 +45,18 @@ export function AdminOptionsTab({
         const noticeOpt = list.find((o) => o.key === 'Notice')
         setNoticeDraft(noticeOpt?.value || '')
         const textsOpt = list.find((o) => o.key === 'SiteTexts')
-        setSiteTextsDraft(parseSiteTextOverrides(textsOpt?.value))
+        const parsedAll = parseSiteTextOverrides(textsOpt?.value) as Record<string, unknown>
+        const nextOverrides: SiteTextOverrides = {}
+        const nextStrings: Record<string, string> = {}
+        for (const [k, v] of Object.entries(parsedAll)) {
+          if (typeof v === 'string') {
+            nextStrings[k] = v
+          } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+            nextOverrides[k] = v as { zh?: string; en?: string }
+          }
+        }
+        setSiteTextRawStrings(nextStrings)
+        setSiteTextsDraft(nextOverrides)
       })
       .finally(() => setLoading(false))
   }, [])
@@ -99,7 +111,7 @@ export function AdminOptionsTab({
     try {
       await saveOpt(
         'SiteTexts',
-        JSON.stringify(siteTextsDraft),
+        JSON.stringify({ ...siteTextRawStrings, ...siteTextsDraft }),
         pick(lang, '全站文案库', 'Site Texts')
       )
     } finally {
@@ -297,10 +309,23 @@ export function AdminOptionsTab({
                       onBlur={(e) => {
                         let next = e.target.value
                         if (item.percent) {
-                          next =
-                            e.target.value.trim() === ''
-                              ? '0'
-                              : String(Number(e.target.value) / 100)
+                          const raw = e.target.value.trim()
+                          if (raw === '') {
+                            next = '0'
+                          } else {
+                            const parsed = Number(raw)
+                            if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+                              onNotify(
+                                pick(
+                                  lang,
+                                  `「${item.label}」请输入 0–100 之间的有效数字`,
+                                  `"${item.label}" must be a number between 0 and 100`
+                                )
+                              )
+                              return
+                            }
+                            next = String(parsed / 100)
+                          }
                         }
                         if (next !== val) {
                           void saveOpt(item.key, next, item.label)
