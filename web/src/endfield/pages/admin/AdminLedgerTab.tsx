@@ -181,7 +181,7 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
   const maxBarValue = useMemo(() => {
     let maxVal = 0.5
     for (const d of chartDays) {
-      maxVal = Math.max(maxVal, d.user_revenue_usd, d.cost_eff_usd)
+      maxVal = Math.max(maxVal, d.user_revenue_usd, d.op_cost_usd ?? d.cost_eff_usd)
     }
     return maxVal
   }, [chartDays])
@@ -210,11 +210,19 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
   }
 
   const uRev = activeDaySummary?.user_revenue_usd ?? 0
-  const totalCost = activeDaySummary?.cost_eff_usd ?? 0
+  const opCost = activeDaySummary?.op_cost_usd ?? activeDaySummary?.cost_eff_usd ?? 0
   const userCost = activeDaySummary?.user_cost_usd ?? 0
   const testCost = activeDaySummary?.test_cost_usd ?? 0
+  const ownerCost = activeDaySummary?.owner_cost_usd ?? 0
+  const ownerCalls = activeDaySummary?.owner_calls ?? 0
   const netProfit = activeDaySummary?.net_profit_usd ?? 0
   const grossMargin = uRev > 0 ? (netProfit / uRev) * 100 : 0
+  const ps = data.period_stats
+  const avgDailyProfit = ps?.avg_daily_profit_usd ?? 0
+  const recent7AvgProfit = ps?.recent7_avg_daily_profit_usd ?? 0
+  const totalDays = ps?.total_days ?? 0
+  const totalNetProfit = ps?.total_net_profit_usd ?? 0
+  const totalOwnerExcl = ps?.total_owner_cost_usd ?? 0
 
   return (
     <div className='space-y-5'>
@@ -225,8 +233,8 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
           <p className='mt-1 text-xs text-[var(--ef-ink-2)]'>
             {pick(
               lang,
-              '净利润 = 真实用户收入 - 总成本（已将冒烟测试与自测计入总成本，不计为收入）',
-              'Net profit = real user revenue - total cost (smoke tests counted strictly as cost)'
+              '平台净利润 = 真实用户收入 - 经营成本（客户 + 冒烟）；站长个人自用开销单独统计并已从盈利计算中排除',
+              'Platform profit = real user revenue - operating cost (customer + smoke); owner personal spend is excluded'
             )}
           </p>
         </div>
@@ -260,55 +268,72 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-        <div className='ef-panel p-4'>
-          <div className='ef-eyebrow'>{pick(lang, '真实用户收入', 'USER REVENUE')}</div>
-          <div className='ef-mono mt-2 text-2xl font-extrabold text-[var(--ef-ink)]'>
+      {/* 5 KPI Cards */}
+      <div className='grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5'>
+        <div className='ef-panel p-3.5 sm:p-4'>
+          <div className='ef-eyebrow'>{pick(lang, '当日真实收入', 'USER REVENUE')}</div>
+          <div className='ef-mono mt-2 text-xl font-extrabold text-[var(--ef-ink)] sm:text-2xl'>
             {fmtUsd(uRev)}
           </div>
-          <div className='ef-mono mt-1 text-xs text-[var(--ef-ink-2)]'>
-            {pick(lang, '用户调用', 'User calls')}: {activeDaySummary?.user_calls ?? 0}
+          <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
+            {pick(lang, '客户调用', 'Customer')}: {activeDaySummary?.user_calls ?? 0}
           </div>
         </div>
 
-        <div className='ef-panel p-4'>
-          <div className='ef-eyebrow'>{pick(lang, '总成本（含冒烟测试）', 'TOTAL COST')}</div>
-          <div className='ef-mono mt-2 text-2xl font-extrabold text-[var(--ef-orange)]'>
-            {fmtUsd(totalCost)}
+        <div className='ef-panel p-3.5 sm:p-4'>
+          <div className='ef-eyebrow'>{pick(lang, '经营成本（含冒烟）', 'OPERATING COST')}</div>
+          <div className='ef-mono mt-2 text-xl font-extrabold text-[var(--ef-orange)] sm:text-2xl'>
+            {fmtUsd(opCost)}
           </div>
-          <div className='ef-mono mt-1 text-xs text-[var(--ef-ink-2)]'>
-            {pick(lang, '用户', 'User')} {fmtShortUsd(userCost)} + {pick(lang, '测试', 'Test')} {fmtShortUsd(testCost)}
+          <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
+            {pick(lang, '客', 'U')} {fmtShortUsd(userCost)} + {pick(lang, '测', 'T')} {fmtShortUsd(testCost)}
           </div>
         </div>
 
-        <div className='ef-panel p-4'>
-          <div className='ef-eyebrow'>{pick(lang, '当日净利润', 'NET PROFIT')}</div>
+        <div className='ef-panel p-3.5 sm:p-4'>
+          <div className='ef-eyebrow'>{pick(lang, '当日平台净利润', 'PLATFORM PROFIT')}</div>
           <div
-            className={`ef-mono mt-2 text-2xl font-extrabold ${
+            className={`ef-mono mt-2 text-xl font-extrabold sm:text-2xl ${
               netProfit >= 0 ? 'text-[var(--ef-green)]' : 'text-[var(--ef-red)]'
             }`}
           >
             {fmtUsd(netProfit)}
           </div>
-          <div className='ef-mono mt-1 text-xs text-[var(--ef-ink-2)]'>
-            {activeDaySummary?.has_actual
-              ? pick(lang, '已含上游实扣对账', 'Includes upstream actual cost')
-              : pick(lang, '按采购规则估算', 'Estimated by cost rules')}
+          <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
+            {uRev > 0 ? `${pick(lang, '毛利率', 'Margin')} ${grossMargin.toFixed(1)}%` : pick(lang, '无客户收入', 'No rev')}
+            {activeDaySummary?.has_actual ? ` · ${pick(lang, '已对账', 'Rec')}` : ''}
           </div>
         </div>
 
-        <div className='ef-panel p-4'>
-          <div className='ef-eyebrow'>{pick(lang, '净毛利率', 'NET MARGIN')}</div>
+        <div className='ef-panel p-3.5 sm:p-4'>
+          <div className='ef-eyebrow'>{pick(lang, '日均盈利', 'AVG DAILY PROFIT')}</div>
           <div
-            className={`ef-mono mt-2 text-2xl font-extrabold ${
-              grossMargin >= 0 ? 'text-[var(--ef-green)]' : 'text-[var(--ef-red)]'
+            className={`ef-mono mt-2 text-xl font-extrabold sm:text-2xl ${
+              avgDailyProfit >= 0 ? 'text-[var(--ef-green)]' : 'text-[var(--ef-red)]'
             }`}
           >
-            {uRev > 0 ? `${grossMargin.toFixed(1)}%` : '—'}
+            {fmtUsd(avgDailyProfit)}
           </div>
-          <div className='ef-mono mt-1 text-xs text-[var(--ef-ink-2)]'>
-            {pick(lang, '测试调用', 'Test calls')}: {activeDaySummary?.test_calls ?? 0}
+          <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
+            {pick(
+              lang,
+              `近7日 ${fmtShortUsd(recent7AvgProfit)}/天 · ${totalDays}天累计 ${fmtShortUsd(totalNetProfit)}`,
+              `7d ${fmtShortUsd(recent7AvgProfit)}/d · ${totalDays}d ${fmtShortUsd(totalNetProfit)}`
+            )}
+          </div>
+        </div>
+
+        <div className='ef-panel col-span-2 p-3.5 sm:col-span-1 sm:p-4'>
+          <div className='ef-eyebrow'>{pick(lang, '站长自用（已排除）', 'OWNER (EXCLUDED)')}</div>
+          <div className='ef-mono mt-2 text-xl font-extrabold text-[var(--ef-ink-2)] sm:text-2xl'>
+            {fmtUsd(ownerCost)}
+          </div>
+          <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
+            {pick(
+              lang,
+              `当日 ${ownerCalls} 次 · 累计排除 ${fmtShortUsd(totalOwnerExcl)}`,
+              `${ownerCalls} calls · total ${fmtShortUsd(totalOwnerExcl)}`
+            )}
           </div>
         </div>
       </div>
@@ -316,7 +341,7 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
       {/* Daily Trend Bar Chart */}
       <div className='ef-panel p-4 sm:p-5'>
         <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
-          <div className='ef-eyebrow'>{pick(lang, '近 14 日收支对比', '14-DAY REVENUE VS COST')}</div>
+          <div className='ef-eyebrow'>{pick(lang, '近 14 日经营收支对比（已排除站长自用）', '14-DAY OPERATING REVENUE VS COST')}</div>
           <div className='ef-mono flex flex-wrap items-center gap-3 text-xs text-[var(--ef-ink-2)]'>
             <span className='inline-flex items-center gap-1.5'>
               <span className='inline-block size-2.5 bg-[var(--ef-green)]' />
@@ -324,7 +349,7 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
             </span>
             <span className='inline-flex items-center gap-1.5'>
               <span className='inline-block size-2.5 bg-[var(--ef-orange)]' />
-              {pick(lang, '总成本(含测试)', 'Total Cost')}
+              {pick(lang, '经营成本(含冒烟)', 'Op Cost')}
             </span>
             <span className='inline-flex items-center gap-1.5'>
               <span className='inline-block size-2.5 bg-[var(--ef-red)]' />
@@ -336,8 +361,9 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
         <div className='ef-table-wrap'>
           <div className='flex min-w-[460px] items-end gap-2 pt-4' style={{ height: 190 }}>
             {chartDays.map((d) => {
+              const dOpCost = d.op_cost_usd ?? d.cost_eff_usd
               const revH = d.user_revenue_usd > 0 ? Math.max(2, Math.round((d.user_revenue_usd / maxBarValue) * 130)) : 0
-              const costH = d.cost_eff_usd > 0 ? Math.max(2, Math.round((d.cost_eff_usd / maxBarValue) * 130)) : 0
+              const costH = dOpCost > 0 ? Math.max(2, Math.round((dOpCost / maxBarValue) * 130)) : 0
               const testH = d.test_cost_usd > 0 ? Math.min(costH, Math.max(2, Math.round((d.test_cost_usd / maxBarValue) * 130))) : 0
               const isSelected = d.day === selectedDay
               return (
@@ -348,7 +374,7 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
                     setSelectedDay(d.day)
                     void loadSummary(d.day)
                   }}
-                  title={`${d.day}\nRev: ${fmtUsd(d.user_revenue_usd)}\nCost: ${fmtUsd(d.cost_eff_usd)} (Test: ${fmtUsd(d.test_cost_usd)})\nProfit: ${fmtUsd(d.net_profit_usd)}`}
+                  title={`${d.day}\nRev: ${fmtUsd(d.user_revenue_usd)}\nOpCost: ${fmtUsd(dOpCost)} (Smoke: ${fmtUsd(d.test_cost_usd)})\nOwner(excl): ${fmtUsd(d.owner_cost_usd ?? 0)}\nProfit: ${fmtUsd(d.net_profit_usd)}`}
                   className={`flex flex-1 flex-col items-center gap-1.5 border p-1.5 transition-colors ${
                     isSelected
                       ? 'border-[var(--ef-signal)] bg-[var(--ef-signal)]/10'
@@ -416,17 +442,20 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
                   <div className='font-bold'>{fmtUsd(row.user_revenue_usd)}</div>
                 </div>
                 <div>
-                  <div className='text-[var(--ef-ink-3)]'>{pick(lang, '成本', 'Cost')}</div>
-                  <div className='font-bold text-[var(--ef-orange)]'>{fmtUsd(row.cost_eff_usd)}</div>
+                  <div className='text-[var(--ef-ink-3)]'>{pick(lang, '经营成本', 'OpCost')}</div>
+                  <div className='font-bold text-[var(--ef-orange)]'>{fmtUsd(row.op_cost_usd ?? row.cost_eff_usd)}</div>
                 </div>
                 <div>
-                  <div className='text-[var(--ef-ink-3)]'>{pick(lang, '冒烟', 'Test')}</div>
+                  <div className='text-[var(--ef-ink-3)]'>{pick(lang, '冒烟', 'Smoke')}</div>
                   <div className='font-bold text-[var(--ef-red)]'>{fmtUsd(row.test_cost_usd)}</div>
                 </div>
               </div>
               <div className='ef-mono flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ef-ink-2)]'>
                 <span>
-                  {pick(lang, '调用', 'Calls')}: {row.calls} ({row.user_calls}/{row.test_calls})
+                  {pick(lang, '客/测/自', 'C/S/O')}: {row.user_calls}/{row.test_calls}/{row.owner_calls ?? 0}
+                </span>
+                <span>
+                  {pick(lang, '自用排除', 'Owner')}: {fmtUsd(row.owner_cost_usd ?? 0)}
                 </span>
                 <span>
                   {pick(lang, '实扣', 'Actual')}: {row.actual_cost_usd != null ? fmtUsd(row.actual_cost_usd) : '—'}
@@ -442,17 +471,17 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
         </div>
 
         <div className='ef-table-wrap hidden md:block'>
-          <table className='w-full min-w-[780px] border-collapse text-left text-xs'>
+          <table className='w-full min-w-[860px] border-collapse text-left text-xs'>
             <thead>
               <tr className='ef-mono border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] text-[11px] uppercase text-[var(--ef-ink-2)]'>
                 <th className='px-3 py-2.5'>{pick(lang, '渠道 / 分组', 'Channel / Group')}</th>
-                <th className='px-3 py-2.5 text-right'>{pick(lang, '调用 (用户/测)', 'Calls (U/T)')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '调用 (客/测/自)', 'Calls (C/S/O)')}</th>
                 <th className='px-3 py-2.5 text-right'>{pick(lang, '真实收入', 'User Rev')}</th>
-                <th className='px-3 py-2.5 text-right'>{pick(lang, '估算成本', 'Est Cost')}</th>
-                <th className='px-3 py-2.5 text-right'>{pick(lang, '冒烟成本', 'Test Cost')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '经营成本', 'Op Cost')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '冒烟成本', 'Smoke')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '站长自用(排)', 'Owner(Excl)')}</th>
                 <th className='px-3 py-2.5 text-right'>{pick(lang, '上游实扣', 'Actual')}</th>
-                <th className='px-3 py-2.5 text-right'>{pick(lang, '对账差', 'Diff')}</th>
-                <th className='px-3 py-2.5 text-right'>{pick(lang, '净利润', 'Profit')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '平台净利润', 'Profit')}</th>
               </tr>
             </thead>
             <tbody>
@@ -466,18 +495,17 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
                     <span className='ml-2 text-[var(--ef-ink-2)]'>{row.group_name}</span>
                   </td>
                   <td className='px-3 py-2.5 text-right'>
-                    {row.calls} <span className='text-[var(--ef-ink-2)]'>({row.user_calls}/{row.test_calls})</span>
+                    {row.calls}{' '}
+                    <span className='text-[var(--ef-ink-2)]'>
+                      ({row.user_calls}/{row.test_calls}/{row.owner_calls ?? 0})
+                    </span>
                   </td>
                   <td className='px-3 py-2.5 text-right font-bold'>{fmtUsd(row.user_revenue_usd)}</td>
-                  <td className='px-3 py-2.5 text-right text-[var(--ef-ink-2)]'>{fmtUsd(row.est_cost_usd)}</td>
+                  <td className='px-3 py-2.5 text-right text-[var(--ef-orange)]'>{fmtUsd(row.op_cost_usd ?? row.cost_eff_usd)}</td>
                   <td className='px-3 py-2.5 text-right text-[var(--ef-red)]'>{fmtUsd(row.test_cost_usd)}</td>
+                  <td className='px-3 py-2.5 text-right text-[var(--ef-ink-2)]'>{fmtUsd(row.owner_cost_usd ?? 0)}</td>
                   <td className='px-3 py-2.5 text-right'>
                     {row.actual_cost_usd != null ? fmtUsd(row.actual_cost_usd) : '—'}
-                  </td>
-                  <td className='px-3 py-2.5 text-right text-[var(--ef-ink-2)]'>
-                    {row.reconcile_diff_usd != null
-                      ? `${row.reconcile_diff_usd >= 0 ? '+' : ''}${row.reconcile_diff_usd.toFixed(4)}`
-                      : '—'}
                   </td>
                   <td
                     className={`px-3 py-2.5 text-right font-extrabold ${

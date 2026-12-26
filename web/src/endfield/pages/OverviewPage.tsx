@@ -59,6 +59,7 @@ export function OverviewPage({
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('day')
   const [hoveredCell, setHoveredCell] = useState<{ label: string; count: number } | null>(null)
   const [qrModalOpen, setQrModalOpen] = useState(false)
+  const [showAllModels, setShowAllModels] = useState(false)
 
   const kpi1Ref = useRef<HTMLDivElement>(null)
   const kpi2Ref = useRef<HTMLDivElement>(null)
@@ -368,7 +369,7 @@ export function OverviewPage({
             </button>
             {telemetry.cacheRead > 0 && (
               <span className='text-[var(--ef-green)]'>
-                CACHE {telemetry.cacheRead.toLocaleString()}
+                CACHE {telemetry.cacheRead.toLocaleString()} ({telemetry.cacheHitRate.toFixed(1)}%)
               </span>
             )}
           </div>
@@ -433,19 +434,32 @@ export function OverviewPage({
           )}
         </div>
 
-        <div className='ef-panel ef-assemble p-5 lg:col-span-7' style={{ animationDelay: '240ms' }}>
-          <div className='mb-4 flex items-center justify-between border-b border-[var(--ef-rule)] pb-3'>
+        <div className='ef-panel ef-assemble p-4 sm:p-5 lg:col-span-7' style={{ animationDelay: '240ms' }}>
+          <div className='mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] pb-3'>
             <span className='ef-eyebrow text-[var(--ef-ink)]'>{'// MODEL_DISTRIBUTION'}</span>
-            <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
-              {pick(lang, `聚合 ${modelDist.sumCalls} 次调用`, `${modelDist.sumCalls} calls aggregated`)}
-            </span>
+            <div className='flex items-center gap-2'>
+              <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
+                {pick(lang, `聚合 ${modelDist.sumCalls} 次调用`, `${modelDist.sumCalls} calls aggregated`)}
+              </span>
+              {modelDist.allItems.length > 6 && (
+                <button
+                  type='button'
+                  onClick={() => setShowAllModels((v) => !v)}
+                  className='ef-mono border border-[var(--ef-rule)] px-2 py-0.5 text-[10px] font-bold text-[var(--ef-ink-2)] hover:border-[var(--ef-ink)] hover:text-[var(--ef-ink)]'
+                >
+                  {showAllModels
+                    ? pick(lang, '收起', 'Show Top 6')
+                    : pick(lang, `展开全部 (${modelDist.allItems.length})`, `All (${modelDist.allItems.length})`)}
+                </button>
+              )}
+            </div>
           </div>
           {modelDist.items.length === 0 ? (
             <div className='ef-hatch ef-mono p-8 text-center text-xs text-[var(--ef-ink-2)]'>
               {tr(lang, 'noLogs')}
             </div>
           ) : (
-            <div className='flex flex-col items-center gap-6 sm:flex-row'>
+            <div className='flex flex-col items-center gap-5 sm:flex-row sm:items-start'>
               <div className='relative shrink-0'>
                 <svg viewBox='0 0 110 110' className='size-32 -rotate-90'>
                   <circle
@@ -476,35 +490,115 @@ export function OverviewPage({
                 </div>
               </div>
 
-              <div className='w-full overflow-x-auto'>
-                <table className='w-full min-w-[420px] text-left text-xs'>
+              {/* Mobile Model Cards with Cache Hit Rate */}
+              <div className='w-full divide-y divide-[var(--ef-rule)] md:hidden'>
+                {(showAllModels ? modelDist.allItems : modelDist.items).map((item) => {
+                  const hitColor =
+                    item.cacheHitRate >= 70
+                      ? 'text-[var(--ef-green)]'
+                      : item.cacheRead > 0
+                        ? 'text-[var(--ef-blue)]'
+                        : 'text-[var(--ef-ink-3)]'
+                  const hitBarColor =
+                    item.cacheHitRate >= 70 ? 'bg-[var(--ef-green)]' : 'bg-[var(--ef-blue)]'
+                  return (
+                    <div key={item.model} className='space-y-1.5 py-2.5 text-xs'>
+                      <div className='flex items-center justify-between gap-2'>
+                        <span className='ef-mono flex min-w-0 items-center font-semibold'>
+                          <span
+                            className='mr-2 inline-block size-2 shrink-0'
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <span className='truncate'>{item.model}</span>
+                        </span>
+                        <span className='ef-mono shrink-0 font-bold'>
+                          {formatQuota(item.quota, quotaPerUnit)}
+                        </span>
+                      </div>
+                      <div className='ef-mono flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ef-ink-2)]'>
+                        <span>
+                          {item.calls} {pick(lang, '次', 'req')} ({item.pct}%) · {item.tokens.toLocaleString()} tok
+                        </span>
+                        <span className={`font-bold ${hitColor}`}>
+                          {item.cacheRead > 0
+                            ? `${pick(lang, '缓存命中', 'Cache')} ${item.cacheHitRate.toFixed(1)}%`
+                            : `${pick(lang, '缓存命中', 'Cache')} —`}
+                        </span>
+                      </div>
+                      {item.cacheRead > 0 && (
+                        <div className='h-1 w-full bg-[var(--ef-chip)]'>
+                          <div
+                            className={`h-full ${hitBarColor}`}
+                            style={{ width: `${Math.max(2, item.cacheHitRate)}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className='hidden w-full overflow-x-auto md:block'>
+                <table className='w-full min-w-[500px] text-left text-xs'>
                   <thead>
                     <tr className='border-b border-[var(--ef-rule)] text-[var(--ef-ink-2)]'>
                       <th className='ef-eyebrow pb-2'>{tr(lang, 'colModel')}</th>
                       <th className='ef-eyebrow pb-2'>{pick(lang, '请求', 'Req')}</th>
                       <th className='ef-eyebrow pb-2'>Tokens</th>
+                      <th className='ef-eyebrow pb-2 text-right'>{pick(lang, '缓存命中率', 'Cache Hit')}</th>
                       <th className='ef-eyebrow pb-2 text-right'>{tr(lang, 'colCost')}</th>
                     </tr>
                   </thead>
                   <tbody className='divide-y divide-[var(--ef-rule)]'>
-                    {modelDist.items.map((item) => (
-                      <tr key={item.model}>
-                        <td className='ef-mono py-2 font-semibold'>
-                          <span
-                            className='mr-2 inline-block size-2'
-                            style={{ backgroundColor: item.color }}
-                          />
-                          {item.model}
-                        </td>
-                        <td className='ef-mono py-2'>{item.calls} ({item.pct}%)</td>
-                        <td className='ef-mono py-2 text-[var(--ef-ink-2)]'>
-                          {item.tokens.toLocaleString()}
-                        </td>
-                        <td className='ef-mono py-2 text-right font-bold'>
-                          {formatQuota(item.quota, quotaPerUnit)}
-                        </td>
-                      </tr>
-                    ))}
+                    {(showAllModels ? modelDist.allItems : modelDist.items).map((item) => {
+                      const hitColor =
+                        item.cacheHitRate >= 70
+                          ? 'text-[var(--ef-green)]'
+                          : item.cacheRead > 0
+                            ? 'text-[var(--ef-blue)]'
+                            : 'text-[var(--ef-ink-3)]'
+                      return (
+                        <tr key={item.model}>
+                          <td className='ef-mono py-2 font-semibold'>
+                            <span
+                              className='mr-2 inline-block size-2'
+                              style={{ backgroundColor: item.color }}
+                            />
+                            {item.model}
+                          </td>
+                          <td className='ef-mono py-2'>{item.calls} ({item.pct}%)</td>
+                          <td className='ef-mono py-2 text-[var(--ef-ink-2)]'>
+                            {item.tokens.toLocaleString()}
+                          </td>
+                          <td
+                            className={`ef-mono py-2 text-right font-bold ${hitColor}`}
+                            title={pick(
+                              lang,
+                              `缓存读取 ${item.cacheRead.toLocaleString()} / 总 Token ${item.tokens.toLocaleString()}${item.cacheWrite > 0 ? ` · 写入 ${item.cacheWrite.toLocaleString()}` : ''}`,
+                              `Cache read ${item.cacheRead.toLocaleString()} / Total ${item.tokens.toLocaleString()}${item.cacheWrite > 0 ? ` · Write ${item.cacheWrite.toLocaleString()}` : ''}`
+                            )}
+                          >
+                            {item.cacheRead > 0 ? (
+                              <div className='leading-tight'>
+                                <div>{item.cacheHitRate.toFixed(1)}%</div>
+                                <div className='text-[10px] font-normal text-[var(--ef-ink-2)]'>
+                                  {item.cacheRead >= 1_000_000
+                                    ? `${(item.cacheRead / 1_000_000).toFixed(1)}M`
+                                    : item.cacheRead >= 1_000
+                                      ? `${(item.cacheRead / 1_000).toFixed(1)}K`
+                                      : item.cacheRead}
+                                </div>
+                              </div>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className='ef-mono py-2 text-right font-bold'>
+                            {formatQuota(item.quota, quotaPerUnit)}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

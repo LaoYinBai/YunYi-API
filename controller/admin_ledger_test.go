@@ -39,6 +39,7 @@ func setupTestLedgerDB(t *testing.T) string {
 			calls               INTEGER NOT NULL DEFAULT 0,
 			user_calls          INTEGER NOT NULL DEFAULT 0,
 			test_calls          INTEGER NOT NULL DEFAULT 0,
+			owner_calls         INTEGER NOT NULL DEFAULT 0,
 			prompt_tokens       INTEGER NOT NULL DEFAULT 0,
 			completion_tokens   INTEGER NOT NULL DEFAULT 0,
 			cache_tokens        INTEGER NOT NULL DEFAULT 0,
@@ -46,6 +47,7 @@ func setupTestLedgerDB(t *testing.T) string {
 			user_revenue_usd    REAL NOT NULL DEFAULT 0,
 			user_cost_usd       REAL NOT NULL DEFAULT 0,
 			test_cost_usd       REAL NOT NULL DEFAULT 0,
+			owner_cost_usd      REAL NOT NULL DEFAULT 0,
 			est_cost_usd        REAL NOT NULL DEFAULT 0,
 			est_profit_usd      REAL NOT NULL DEFAULT 0,
 			actual_cost_usd     REAL,
@@ -57,13 +59,18 @@ func setupTestLedgerDB(t *testing.T) string {
 		INSERT INTO channel_cost_rules (channel_id, model_name, cost_mode, cost_value, note, updated_at)
 		VALUES (3, '*', 'ratio', 0.15, 'GPT Pro', '2026-12-25 12:00:00');
 		INSERT INTO daily_ledger (
-			day, channel_id, group_name, calls, user_calls, test_calls,
+			day, channel_id, group_name, calls, user_calls, test_calls, owner_calls,
 			prompt_tokens, completion_tokens, cache_tokens,
-			revenue_usd, user_revenue_usd, user_cost_usd, test_cost_usd, est_cost_usd, est_profit_usd,
+			revenue_usd, user_revenue_usd, user_cost_usd, test_cost_usd, owner_cost_usd, est_cost_usd, est_profit_usd,
 			actual_cost_usd, reconcile_diff_usd, reconciled_at, updated_at
 		) VALUES
-		('2026-12-25', 3, 'GPT Pro', 10, 7, 3, 1000, 500, 100, 2.50, 2.00, 0.80, 0.20, 1.00, 1.00, 0.90, -0.10, '2026-12-25 23:00:00', '2026-12-25 23:00:00'),
-		('2026-12-25', 13, 'Image', 5, 0, 5, 0, 0, 0, 0.70, 0.00, 0.00, 0.60, 0.60, -0.60, NULL, NULL, NULL, '2026-12-25 23:00:00');
+		-- Day 2026-12-25: ch#3 mixed (actual=1.20, owner=0.30 => op_cost=0.90), ch#13 smoke-only (op_cost=0.60)
+		('2026-12-25', 3, 'GPT Pro', 12, 7, 3, 2, 1000, 500, 100, 2.80, 2.00, 0.80, 0.20, 0.30, 1.30, 1.00, 1.20, -0.10, '2026-12-25 23:00:00', '2026-12-25 23:00:00'),
+		('2026-12-25', 13, 'Image', 5, 0, 5, 0, 0, 0, 0, 0.70, 0.00, 0.00, 0.60, 0.00, 0.60, -0.60, NULL, NULL, NULL, '2026-12-25 23:00:00'),
+		-- Day 2026-12-24: ch#3 100% owner personal use (actual=5.00, user+test=0 => op_cost=0.00)
+		('2026-12-24', 3, 'GPT Pro', 20, 0, 0, 20, 5000, 2000, 0, 10.00, 0.00, 0.00, 0.00, 5.00, 5.00, 0.00, 5.00, 0.00, '2026-12-24 23:00:00', '2026-12-24 23:00:00'),
+		-- Day 2026-12-24: ch#2 customer only (rev=3.00, op_cost=1.50 => profit=1.50)
+		('2026-12-24', 2, 'GPT Plus', 10, 10, 0, 0, 2000, 1000, 500, 3.00, 3.00, 1.50, 0.00, 0.00, 1.50, 1.50, NULL, NULL, NULL, '2026-12-24 23:00:00');
 	`)
 	require.NoError(t, err)
 	return dbPath
@@ -92,7 +99,7 @@ func TestAdminLedgerSummaryAndRuleUpsert(t *testing.T) {
 	assert.True(t, missingResp.Success)
 	assert.False(t, missingResp.Data.Available)
 
-	// Populated DB: smoke tests counted strictly as cost, not revenue
+	// Populated DB: smoke tests counted as cost, owner personal use excluded from operating cost & profit
 	dbPath := setupTestLedgerDB(t)
 	t.Setenv("YUNYI_LEDGER_DB", dbPath)
 
@@ -109,22 +116,46 @@ func TestAdminLedgerSummaryAndRuleUpsert(t *testing.T) {
 			Days        []LedgerDaySummary `json:"days"`
 			Channels    []LedgerChannelRow `json:"channels"`
 			Rules       []LedgerCostRule   `json:"rules"`
+			PeriodStats LedgerPeriodStats  `json:"period_stats"`
 		} `json:"data"`
 	}
 	require.NoError(t, common.Unmarshal(w.Body.Bytes(), &resp))
 	assert.True(t, resp.Success)
 	assert.True(t, resp.Data.Available)
 	assert.Equal(t, "2026-12-25", resp.Data.SelectedDay)
-	require.Len(t, resp.Data.Days, 1)
-	d := resp.Data.Days[0]
-	assert.InDelta(t, 2.00, d.UserRevenue, 1e-6)
-	assert.InDelta(t, 0.80, d.UserCost, 1e-6)
-	assert.InDelta(t, 0.80, d.TestCost, 1e-6)
-	// ch#3 uses actual_cost=0.90, ch#13 uses est_cost=0.60 => total cost_eff=1.50
-	assert.InDelta(t, 1.50, d.CostEff, 1e-6)
-	// net profit = user_rev (2.00) - cost_eff (1.50) = 0.50
-	assert.InDelta(t, 0.50, d.NetProfit, 1e-6)
-	assert.True(t, d.HasActual)
+	require.Len(t, resp.Data.Days, 2)
+
+	// 2026-12-25: rev=2.00, ch#3 op_cost=(1.20-0.30)=0.90, ch#13 op_cost=0.60 => op_cost=1.50, profit=0.50, owner=0.30
+	d25 := resp.Data.Days[0]
+	assert.Equal(t, "2026-12-25", d25.Day)
+	assert.InDelta(t, 2.00, d25.UserRevenue, 1e-6)
+	assert.InDelta(t, 0.80, d25.UserCost, 1e-6)
+	assert.InDelta(t, 0.80, d25.TestCost, 1e-6)
+	assert.InDelta(t, 0.30, d25.OwnerCost, 1e-6)
+	assert.Equal(t, int64(2), d25.OwnerCalls)
+	assert.InDelta(t, 1.50, d25.OpCost, 1e-6)
+	assert.InDelta(t, 0.50, d25.NetProfit, 1e-6)
+	assert.True(t, d25.HasActual)
+
+	// 2026-12-24: ch#3 is 100% owner (op_cost=0.00), ch#2 is customer (rev=3.00, op_cost=1.50) => profit=1.50
+	d24 := resp.Data.Days[1]
+	assert.Equal(t, "2026-12-24", d24.Day)
+	assert.InDelta(t, 3.00, d24.UserRevenue, 1e-6)
+	assert.InDelta(t, 1.50, d24.OpCost, 1e-6)
+	assert.InDelta(t, 5.00, d24.OwnerCost, 1e-6)
+	assert.InDelta(t, 1.50, d24.NetProfit, 1e-6)
+
+	// Period stats across 2 days: total_rev=5.00, total_op_cost=3.00, total_profit=2.00, avg_daily_profit=1.00
+	ps := resp.Data.PeriodStats
+	assert.Equal(t, 2, ps.TotalDays)
+	assert.InDelta(t, 5.00, ps.TotalUserRevenue, 1e-6)
+	assert.InDelta(t, 3.00, ps.TotalOpCost, 1e-6)
+	assert.InDelta(t, 0.80, ps.TotalSmokeCost, 1e-6)
+	assert.InDelta(t, 5.30, ps.TotalOwnerCost, 1e-6)
+	assert.InDelta(t, 2.00, ps.TotalNetProfit, 1e-6)
+	assert.InDelta(t, 1.00, ps.AvgDailyProfit, 1e-6)
+	assert.Equal(t, 2, ps.Recent7Days)
+	assert.InDelta(t, 1.00, ps.Recent7AvgDailyProfit, 1e-6)
 
 	// Invalid rule rejected
 	badBody := []byte(`{"channel_id":0,"model_name":"*","cost_mode":"ratio","cost_value":0.1}`)

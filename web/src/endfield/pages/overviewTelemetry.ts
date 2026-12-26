@@ -47,7 +47,9 @@ export function buildTelemetrySummary(quotaRows: QuotaDataItem[], logs: LogItem[
     totalTime += l.use_time || 0
   }
   const avgLatency = logs.length > 0 ? (totalTime / logs.length).toFixed(2) : '0.00'
-  return { totalTokens, totalCalls, totalQuotaAgg, cacheRead, avgLatency }
+  const cacheHitRate =
+    totalTokens > 0 && cacheRead > 0 ? Math.min(100, (cacheRead / totalTokens) * 100) : 0
+  return { totalTokens, totalCalls, totalQuotaAgg, cacheRead, cacheHitRate, avgLatency }
 }
 
 export function buildPlatformSplit(quotaRows: QuotaDataItem[]) {
@@ -73,26 +75,48 @@ export function buildPlatformSplit(quotaRows: QuotaDataItem[]) {
 }
 
 export function buildModelDistribution(quotaRows: QuotaDataItem[]) {
-  const map = new Map<string, { model: string; calls: number; tokens: number; quota: number }>()
+  const map = new Map<
+    string,
+    {
+      model: string
+      calls: number
+      tokens: number
+      quota: number
+      cacheRead: number
+      cacheWrite: number
+    }
+  >()
   let sumCalls = 0
   for (const q of quotaRows) {
     const name = q.model_name || 'unknown'
-    const prev = map.get(name) || { model: name, calls: 0, tokens: 0, quota: 0 }
+    const prev = map.get(name) || {
+      model: name,
+      calls: 0,
+      tokens: 0,
+      quota: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+    }
     prev.calls += q.count || 0
     prev.tokens += q.token_used || 0
     prev.quota += q.quota || 0
+    prev.cacheRead += q.cache_read_tokens || 0
+    prev.cacheWrite += q.cache_creation_tokens || 0
     map.set(name, prev)
     sumCalls += q.count || 0
   }
-  const sorted = Array.from(map.values())
+  const allItems = Array.from(map.values())
     .sort((a, b) => b.tokens - a.tokens || b.calls - a.calls)
-    .slice(0, 5)
     .map((item, idx) => ({
       ...item,
       color: DONUT_COLORS[idx % DONUT_COLORS.length],
       pct: sumCalls > 0 ? Math.round((item.calls / sumCalls) * 100) : 0,
+      cacheHitRate:
+        item.tokens > 0 && item.cacheRead > 0
+          ? Math.min(100, (item.cacheRead / item.tokens) * 100)
+          : 0,
     }))
-  return { items: sorted, sumCalls }
+  return { items: allItems.slice(0, 6), allItems, sumCalls }
 }
 
 export function buildHeatmapCells(

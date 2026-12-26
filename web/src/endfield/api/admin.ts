@@ -193,9 +193,12 @@ export interface LedgerDaySummary {
   calls: number
   user_calls: number
   test_calls: number
+  owner_calls: number
   user_revenue_usd: number
   user_cost_usd: number
   test_cost_usd: number
+  owner_cost_usd: number
+  op_cost_usd: number
   est_cost_usd: number
   actual_cost_usd: number
   cost_eff_usd: number
@@ -211,18 +214,36 @@ export interface LedgerChannelRow {
   calls: number
   user_calls: number
   test_calls: number
+  owner_calls: number
   prompt_tokens: number
   completion_tokens: number
   cache_tokens: number
   user_revenue_usd: number
   user_cost_usd: number
   test_cost_usd: number
+  owner_cost_usd: number
+  op_cost_usd: number
   est_cost_usd: number
   actual_cost_usd: number | null
   cost_eff_usd: number
   reconcile_diff_usd: number | null
   net_profit_usd: number
   reconciled_at: string
+}
+
+export interface LedgerPeriodStats {
+  total_days: number
+  total_user_revenue_usd: number
+  total_op_cost_usd: number
+  total_smoke_cost_usd: number
+  total_owner_cost_usd: number
+  total_net_profit_usd: number
+  avg_daily_revenue_usd: number
+  avg_daily_op_cost_usd: number
+  avg_daily_profit_usd: number
+  recent7_days: number
+  recent7_net_profit_usd: number
+  recent7_avg_daily_profit_usd: number
 }
 
 export interface LedgerCostRule {
@@ -240,6 +261,7 @@ export interface AdminLedgerSummaryResponse {
   days: LedgerDaySummary[]
   channels: LedgerChannelRow[]
   rules: LedgerCostRule[]
+  period_stats?: LedgerPeriodStats
 }
 
 export async function fetchAdminLedgerSummary(day?: string, days = 14) {
