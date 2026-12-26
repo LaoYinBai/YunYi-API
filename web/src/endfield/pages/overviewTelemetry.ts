@@ -506,10 +506,12 @@ export function buildHeatmapCells(
   cells: Array<{ label: string; count: number; level: 0 | 1 | 2 | 3 | 4 }>
   axisLabels: string[]
   maxCount: number
+  cols: number
 } {
   const now = new Date(nowMs)
   const rawCells: Array<{ label: string; count: number }> = []
   const axisLabels: string[] = []
+  const cols = heatmapMode === 'hour' ? 24 : 16
 
   if (heatmapMode === 'hour') {
     const counts = new Map<string, number>()
@@ -520,16 +522,16 @@ export function buildHeatmapCells(
       counts.set(key, (counts.get(key) || 0) + (q.token_used || 0))
     }
     const curHour = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours())
-    const startMs = curHour.getTime() - (24 * 7 - 1) * 3600_000
+    const startMs = curHour.getTime() - (cols * 7 - 1) * 3600_000
     for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < 24; c++) {
+      for (let c = 0; c < cols; c++) {
         const d = new Date(startMs + (c * 7 + r) * 3600_000)
         const label = `${fmtDate(d)} ${pad2(d.getHours())}:00`
         rawCells.push({ label, count: counts.get(label) || 0 })
       }
     }
     for (let i = 0; i < 5; i++) {
-      const col = Math.round((i / 4) * 23)
+      const col = Math.round((i / 4) * (cols - 1))
       const d = new Date(startMs + col * 7 * 3600_000)
       axisLabels.push(`${fmtShortDate(d)} ${pad2(d.getHours())}:00`)
     }
@@ -546,9 +548,9 @@ export function buildHeatmapCells(
       countsByWeek.set(key, (countsByWeek.get(key) || 0) + (q.token_used || 0))
     }
     const curWeekStart = getWeekStart(now)
-    const totalWeeks = 24 * 5
+    const totalWeeks = cols * 5
     for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 24; c++) {
+      for (let c = 0; c < cols; c++) {
         const offsetWeeks = totalWeeks - 1 - (c * 5 + r)
         const ws = new Date(curWeekStart)
         ws.setDate(curWeekStart.getDate() - offsetWeeks * 7)
@@ -560,7 +562,7 @@ export function buildHeatmapCells(
       }
     }
     for (let i = 0; i < 5; i++) {
-      const col = Math.round((i / 4) * 23)
+      const col = Math.round((i / 4) * (cols - 1))
       const offsetWeeks = totalWeeks - 1 - col * 5
       const ws = new Date(curWeekStart)
       ws.setDate(curWeekStart.getDate() - offsetWeeks * 7)
@@ -574,9 +576,9 @@ export function buildHeatmapCells(
       countsByDate.set(key, (countsByDate.get(key) || 0) + (q.token_used || 0))
     }
     const start = new Date(now)
-    start.setDate(now.getDate() - 24 * 7 + 1)
+    start.setDate(now.getDate() - cols * 7 + 1)
     for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < 24; c++) {
+      for (let c = 0; c < cols; c++) {
         const cur = new Date(start)
         cur.setDate(start.getDate() + c * 7 + r)
         const key = fmtDate(cur)
@@ -584,7 +586,7 @@ export function buildHeatmapCells(
       }
     }
     for (let i = 0; i < 5; i++) {
-      const col = Math.round((i / 4) * 23)
+      const col = Math.round((i / 4) * (cols - 1))
       const cur = new Date(start)
       cur.setDate(start.getDate() + col * 7)
       axisLabels.push(fmtShortDate(cur))
@@ -608,5 +610,5 @@ export function buildHeatmapCells(
     return { ...cell, level }
   })
 
-  return { cells, axisLabels, maxCount }
+  return { cells, axisLabels, maxCount, cols }
 }

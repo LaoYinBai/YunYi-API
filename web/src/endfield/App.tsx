@@ -370,7 +370,7 @@ export function App() {
           </button>
 
           {/* Center Numbered Module Nav */}
-          <nav className='ml-2 mr-auto hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden'>
+          <nav className='ml-1.5 mr-auto hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden'>
             {navItems.map((item) => {
               const active = effectivePath === item.to
               return (
@@ -378,7 +378,7 @@ export function App() {
                   key={item.to}
                   type='button'
                   onClick={() => navigate(item.to)}
-                  className={`ef-mono group relative flex h-[52px] shrink-0 items-center gap-1 whitespace-nowrap px-1.5 text-xs font-bold tracking-wider uppercase transition-colors duration-150 xl:px-2.5 ${
+                  className={`ef-mono group relative flex h-[52px] shrink-0 items-center gap-0.5 whitespace-nowrap px-1.5 text-xs font-bold tracking-wider uppercase transition-colors duration-150 xl:px-2 ${
                     active
                       ? 'bg-white/10 text-[var(--ef-signal)]'
                       : 'text-[#a3a3a3] hover:bg-white/10 hover:text-[var(--ef-signal)]'
@@ -398,12 +398,12 @@ export function App() {
           </nav>
 
           {/* Right Telemetry & Actions */}
-          <div className='flex shrink-0 items-center gap-1.5 sm:gap-2'>
+          <div className='flex shrink-0 items-center gap-1.5'>
             {user && (
               <div
                 onMouseEnter={() => scrambleElement(balRef.current, 320)}
                 title={pick(lang, '当前可用余额（站内 ¥1 = $1 额度）', 'Available balance (¥1 = $1 credit)')}
-                className='ef-mono hidden w-auto max-w-[164px] shrink-0 items-center justify-between gap-2 overflow-hidden border border-white/15 bg-white/5 px-2.5 py-1 text-xs sm:flex lg:hidden xl:flex'
+                className='ef-mono hidden w-auto max-w-[152px] shrink-0 items-center justify-between gap-1.5 overflow-hidden border border-white/15 bg-white/5 px-2 py-1 text-xs sm:flex lg:hidden xl:flex'
               >
                 <span className='shrink-0 text-[#a3a3a3]'>{pick(lang, '余额', 'BAL')}</span>
                 <span
@@ -424,7 +424,7 @@ export function App() {
                 className='ef-mono hidden h-8 items-center gap-1 border border-[var(--ef-signal)]/50 bg-[var(--ef-signal)]/10 px-2 text-[11px] font-bold text-[var(--ef-signal)] hover:bg-[var(--ef-signal)]/20 sm:flex'
               >
                 <Smartphone className='size-3.5' />
-                <span className='hidden 2xl:inline'>{pick(lang, '手机端', 'App')}</span>
+                <span className='hidden xl:inline'>{pick(lang, '手机端', 'App')}</span>
               </button>
             )}
 
@@ -441,7 +441,7 @@ export function App() {
                 }`}
               >
                 <BookOpen className='size-3.5' />
-                <span className='hidden 2xl:inline'>{pick(lang, '教程', 'Docs')}</span>
+                <span className='hidden xl:inline'>{pick(lang, '教程', 'Docs')}</span>
               </button>
             )}
 

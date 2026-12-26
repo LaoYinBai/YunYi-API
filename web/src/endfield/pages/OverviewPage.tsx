@@ -88,7 +88,7 @@ export function OverviewPage({
   const [channels, setChannels] = useState<ChannelItem[]>([])
   const [qualityReport, setQualityReport] = useState<ReportSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
-  const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('day')
+  const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('hour')
   const [hoveredCell, setHoveredCell] = useState<{ label: string; count: number } | null>(null)
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const [showAllModels, setShowAllModels] = useState(false)
@@ -900,8 +900,61 @@ export function OverviewPage({
         </div>
       </div>
 
-      {/* Row 4 (P4): Deep Analytics — Model Distribution + Cache Diagnostics & Provider Split */}
-      <div className='grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5'>
+      {/* Row 4 (P4): Full-width horizontal Spend by Provider */}
+      <div className='ef-panel ef-assemble p-4 sm:p-5' style={{ animationDelay: '220ms' }}>
+        <div className='mb-3.5 flex items-center justify-between border-b border-[var(--ef-rule)] pb-3'>
+          <div>
+            <div className='ef-eyebrow'>{'// PLATFORM_SPLIT'}</div>
+            <h2 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
+              {pick(lang, '各厂商消耗', 'Spend by Provider')}
+            </h2>
+          </div>
+          <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
+            {platformSplit.length} {pick(lang, '个厂商', 'providers')}
+          </span>
+        </div>
+        {platformSplit.length === 0 ? (
+          <div className='ef-hatch ef-mono p-6 text-center text-xs text-[var(--ef-ink-2)]'>
+            {pick(lang, `${rangeLabel}暂无厂商调用数据`, 'No provider usage yet')}
+          </div>
+        ) : (
+          <div className='grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-6'>
+            {platformSplit.map((p) => (
+              <div
+                key={p.id}
+                className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3'
+                style={{ borderLeft: `3px solid ${p.color}` }}
+              >
+                <div className='flex items-center justify-between gap-2'>
+                  <span className='truncate text-xs font-extrabold text-[var(--ef-ink)]'>
+                    {p.name}
+                  </span>
+                  <span className='ef-mono shrink-0 text-xs font-bold' style={{ color: p.color }}>
+                    {formatQuota(p.quota, quotaPerUnit)}
+                  </span>
+                </div>
+                <div className='ef-mono mt-1.5 flex items-center justify-between gap-1 text-[11px] text-[var(--ef-ink-2)]'>
+                  <span className='truncate'>
+                    {pick(lang, '今日 ', 'Today ')}
+                    <strong className='text-[var(--ef-ink)]'>
+                      {formatQuota(p.todayQuota, quotaPerUnit)}
+                    </strong>
+                  </span>
+                  <span className='shrink-0'>
+                    {p.calls.toLocaleString('en-US')} {pick(lang, '次', 'req')}
+                  </span>
+                </div>
+                <div className='ef-mono mt-1 text-[10px] text-[var(--ef-ink-2)]'>
+                  {formatCompactNumber(p.tokens)} Token
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Row 5 (P5): Balanced Model Distribution (7 cols) + Cache Diagnostics & Square Heatmap (5 cols) */}
+      <div className='grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5'>
         <div className='ef-panel ef-assemble p-4 sm:p-5 lg:col-span-7' style={{ animationDelay: '260ms' }}>
           <div className='mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--ef-rule)] pb-3'>
             <div>
@@ -1146,54 +1199,89 @@ export function OverviewPage({
             </div>
           </section>
 
-          {/* Spend by Provider */}
-          <div className='ef-panel ef-assemble p-4 sm:p-5' style={{ animationDelay: '240ms' }}>
-            <div className='mb-3.5 flex items-center justify-between border-b border-[var(--ef-rule)] pb-3'>
+          {/* Compact Square Activity Heatmap */}
+          <div className='ef-panel ef-assemble p-4 sm:p-5' style={{ animationDelay: '280ms' }}>
+            <div className='mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] pb-2.5'>
               <div>
-                <div className='ef-eyebrow'>{'// PLATFORM_SPLIT'}</div>
+                <div className='ef-eyebrow'>{'// USAGE_HEATMAP'}</div>
                 <h2 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
-                  {pick(lang, '各厂商消耗', 'Spend by Provider')}
+                  {pick(lang, '使用活跃度', 'Usage Activity')}
                 </h2>
               </div>
-              <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
-                {platformSplit.length} {pick(lang, '个厂商', 'providers')}
-              </span>
-            </div>
-            {platformSplit.length === 0 ? (
-              <div className='ef-hatch ef-mono p-6 text-center text-xs text-[var(--ef-ink-2)]'>
-                {pick(lang, `${rangeLabel}暂无厂商调用数据`, 'No provider usage yet')}
+
+              <div className='flex flex-wrap items-center gap-2'>
+                <div className='flex border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
+                  {(
+                    [
+                      ['hour', pick(lang, '小时', 'H')],
+                      ['day', pick(lang, '天', 'D')],
+                      ['week', pick(lang, '周', 'W')],
+                    ] as Array<[HeatmapMode, string]>
+                  ).map(([m, lbl], idx) => (
+                    <button
+                      key={m}
+                      type='button'
+                      onClick={() => setHeatmapMode(m)}
+                      className={`ef-mono px-2.5 py-1 text-[11px] font-bold ${
+                        idx > 0 ? 'border-l border-[var(--ef-rule)]' : ''
+                      } ${
+                        heatmapMode === m
+                          ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                          : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+
+                <div className='ef-mono hidden items-center gap-1 text-[10px] text-[var(--ef-ink-2)] sm:flex'>
+                  <span>{pick(lang, '少', 'Less')}</span>
+                  {HEATMAP_LEVEL_CLASSES.map((cls, i) => (
+                    <span key={i} className={`size-2 ${cls}`} />
+                  ))}
+                  <span>{pick(lang, '多', 'More')}</span>
+                </div>
               </div>
-            ) : (
-              <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2'>
-                {platformSplit.map((p) => (
-                  <div
-                    key={p.id}
-                    className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3'
-                    style={{ borderLeft: `3px solid ${p.color}` }}
-                  >
-                    <div className='flex items-center justify-between gap-2'>
-                      <span className='truncate text-xs font-extrabold text-[var(--ef-ink)]'>
-                        {p.name}
-                      </span>
-                      <span className='ef-mono shrink-0 text-xs font-bold' style={{ color: p.color }}>
-                        {formatQuota(p.quota, quotaPerUnit)}
-                      </span>
-                    </div>
-                    <div className='ef-mono mt-1.5 flex items-center justify-between text-[11px] text-[var(--ef-ink-2)]'>
-                      <span>
-                        {pick(lang, '今日 ', 'Today ')}
-                        <strong className='text-[var(--ef-ink)]'>
-                          {formatQuota(p.todayQuota, quotaPerUnit)}
-                        </strong>
-                      </span>
-                      <span>
-                        {p.calls.toLocaleString('en-US')} {pick(lang, '次', 'req')}
-                      </span>
-                    </div>
-                    <div className='ef-mono mt-1 text-[10px] text-[var(--ef-ink-2)]'>
-                      {formatCompactNumber(p.tokens)} Token
-                    </div>
-                  </div>
+            </div>
+
+            <div className='mb-2 text-[11px] text-[var(--ef-ink-2)]'>
+              {hoveredCell
+                ? `${hoveredCell.label} · ${hoveredCell.count.toLocaleString('en-US')} Token`
+                : pick(
+                    lang,
+                    heatmapMode === 'hour'
+                      ? '近 7 天每小时用量 · 悬停看明细'
+                      : heatmapMode === 'week'
+                        ? '近 80 周每周用量 · 悬停看明细'
+                        : '近 16 周每日用量 · 悬停看明细',
+                    heatmapMode === 'hour'
+                      ? 'Last 7 days hourly · hover for details'
+                      : heatmapMode === 'week'
+                        ? 'Last 80 weeks · hover for details'
+                        : 'Last 16 weeks daily · hover for details'
+                  )}
+            </div>
+
+            <div
+              className='grid gap-1'
+              style={{ gridTemplateColumns: `repeat(${heatmap.cols}, minmax(0, 1fr))` }}
+            >
+              {heatmap.cells.map((cell, idx) => (
+                <div
+                  key={`${cell.label}-${idx}`}
+                  onMouseEnter={() => setHoveredCell(cell)}
+                  onMouseLeave={() => setHoveredCell(null)}
+                  title={`${cell.label}: ${cell.count.toLocaleString('en-US')} Tokens`}
+                  className={`aspect-square max-h-6 w-full transition-transform duration-100 hover:scale-110 ${HEATMAP_LEVEL_CLASSES[cell.level]}`}
+                />
+              ))}
+            </div>
+
+            {heatmap.axisLabels.length > 0 && (
+              <div className='ef-mono mt-2 flex items-center justify-between text-[10px] text-[var(--ef-ink-2)]'>
+                {heatmap.axisLabels.map((lbl, idx) => (
+                  <span key={`${lbl}-${idx}`}>{lbl}</span>
                 ))}
               </div>
             )}
@@ -1201,94 +1289,7 @@ export function OverviewPage({
         </div>
       </div>
 
-      {/* Row 6: Activity Heatmap with Date Axis & Dynamic Levels */}
-      <div className='ef-panel ef-assemble p-4 sm:p-5' style={{ animationDelay: '280ms' }}>
-        <div className='mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ef-rule)] pb-3'>
-          <div>
-            <div className='ef-eyebrow'>{'// USAGE_HEATMAP'}</div>
-            <h2 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
-              {pick(lang, '使用活跃度', 'Usage Activity')}
-            </h2>
-            <div className='mt-0.5 text-xs text-[var(--ef-ink-2)]'>
-              {hoveredCell
-                ? `${hoveredCell.label} · ${hoveredCell.count.toLocaleString('en-US')} Token`
-                : pick(
-                    lang,
-                    heatmapMode === 'hour'
-                      ? `每格代表 1 小时 · 鼠标悬停查看具体用量`
-                      : heatmapMode === 'week'
-                        ? `每格代表 1 周 · 鼠标悬停查看具体用量`
-                        : `每格代表 1 天 · 鼠标悬停查看具体用量`,
-                    heatmapMode === 'hour'
-                      ? 'Each cell is 1 hour · hover for details'
-                      : heatmapMode === 'week'
-                        ? 'Each cell is 1 week · hover for details'
-                        : 'Each cell is 1 day · hover for details'
-                  )}
-            </div>
-          </div>
-
-          <div className='flex flex-wrap items-center gap-3'>
-            <div className='flex border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]'>
-              {(
-                [
-                  ['hour', pick(lang, '小时', 'Hour')],
-                  ['day', pick(lang, '天', 'Day')],
-                  ['week', pick(lang, '周', 'Week')],
-                ] as Array<[HeatmapMode, string]>
-              ).map(([m, lbl], idx) => (
-                <button
-                  key={m}
-                  type='button'
-                  onClick={() => setHeatmapMode(m)}
-                  className={`ef-mono px-3 py-1 text-[11px] font-bold ${
-                    idx > 0 ? 'border-l border-[var(--ef-rule)]' : ''
-                  } ${
-                    heatmapMode === m
-                      ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
-                      : 'text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-
-            <div className='ef-mono hidden items-center gap-1 text-[11px] text-[var(--ef-ink-2)] sm:flex'>
-              <span>{pick(lang, '少', 'Less')}</span>
-              {HEATMAP_LEVEL_CLASSES.map((cls, i) => (
-                <span key={i} className={`size-2.5 ${cls}`} />
-              ))}
-              <span>{pick(lang, '多', 'More')}</span>
-            </div>
-          </div>
-        </div>
-
-        <div
-          className='grid gap-1 sm:gap-1.5'
-          style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}
-        >
-          {heatmap.cells.map((cell, idx) => (
-            <div
-              key={`${cell.label}-${idx}`}
-              onMouseEnter={() => setHoveredCell(cell)}
-              onMouseLeave={() => setHoveredCell(null)}
-              title={`${cell.label}: ${cell.count.toLocaleString('en-US')} Tokens`}
-              className={`h-3.5 w-full transition-transform duration-100 hover:scale-110 sm:h-4 lg:h-5 ${HEATMAP_LEVEL_CLASSES[cell.level]}`}
-            />
-          ))}
-        </div>
-
-        {heatmap.axisLabels.length > 0 && (
-          <div className='ef-mono mt-2 flex items-center justify-between text-[10px] text-[var(--ef-ink-2)]'>
-            {heatmap.axisLabels.map((lbl, idx) => (
-              <span key={`${lbl}-${idx}`}>{lbl}</span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Row 7: Admin Contact WeChat QR */}
+      {/* Row 6: Admin Contact WeChat QR */}
       <ContactAdminCard lang={lang} />
 
       <ContactAdminQrModal
