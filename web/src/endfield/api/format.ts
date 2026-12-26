@@ -1,12 +1,33 @@
 export function formatQuota(quota: number, quotaPerUnit = 500000): string {
   const usd = quota / (quotaPerUnit || 500000)
-  return `$${usd.toFixed(usd >= 10 ? 2 : 4)}`
+  const abs = Math.abs(usd)
+  if (abs >= 1000) {
+    return `$${usd.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`
+  }
+  return `$${usd.toFixed(abs >= 10 ? 2 : 4)}`
 }
 
 export function formatRmb(rmb: number): string {
   if (!Number.isFinite(rmb) || rmb <= 0) return '¥0.00'
   if (rmb < 0.01) return `¥${rmb.toFixed(4)}`
+  if (rmb >= 1000) {
+    return `¥${rmb.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`
+  }
   return `¥${rmb.toFixed(2)}`
+}
+
+export function formatCompactNumber(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0'
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)}B`
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`
+  return Math.round(value).toLocaleString('en-US')
 }
 
 export function calcCostSavings(

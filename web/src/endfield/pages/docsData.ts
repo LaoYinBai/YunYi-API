@@ -401,6 +401,15 @@ export interface DocFaqItem {
 
 export const DOC_FAQS: DocFaqItem[] = [
   {
+    id: 'ccswitch-keep-open',
+    categoryZh: '客户端',
+    categoryEn: 'Clients',
+    qZh: '每次用 GPT / Claude 前，需要把 CC Switch 打开吗？',
+    qEn: 'Do I need to open CC Switch every time before using GPT / Claude?',
+    aZh: '看你选的是「直连」还是「聚合」：直连模式（点 ▷ 启用）写完配置即可关闭 CC Switch；聚合模式（点「+」加入聚合池）必须保持 CC Switch 在后台运行。如果你忘了自己用的是哪种模式，建议直接在 CC Switch 设置里开启「开机自启」和「静默启动」——常驻内存占用极小，开机即用最省心。',
+    aEn: 'It depends on Direct vs Aggregate mode: Direct mode works even after closing CC Switch, while Aggregate mode routes locally and requires CC Switch to stay running. If unsure, enable "Launch at startup" and "Start minimized" in CC Switch settings—RAM usage is tiny and it stays ready.',
+  },
+  {
     id: 'cc-switch-purpose',
     categoryZh: '入门',
     categoryEn: 'Start',
@@ -415,8 +424,8 @@ export const DOC_FAQS: DocFaqItem[] = [
     categoryEn: 'Start',
     qZh: '不想装软件，最快怎么问出第一句「你好」？',
     qEn: 'How can I send my first message without installing anything?',
-    aZh: '直接点击顶部导航「04 // 调试」，选一个分组和模型就能直接发消息——零安装、国内直连免代理，10 秒即可测通。',
-    aEn: 'Open 04 // Playground in the top bar, pick a model, and send a message directly—no installation or proxy needed.',
+    aZh: '直接点击顶部导航「04 // 对话」，选一个分组和模型就能直接发消息——零安装、国内直连免代理，10 秒即可测通。',
+    aEn: 'Open 04 // Chat in the top bar, pick a model, and send a message directly—no installation or proxy needed.',
   },
   {
     id: 'budget-choice',

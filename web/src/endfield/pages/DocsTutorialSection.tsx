@@ -60,7 +60,7 @@ const GROUP_GUIDE_ROWS = [
     catZh: '生图模型',
     catEn: 'Image',
     groups: 'Image',
-    clients: '站内「04 // 调试 → 云驿 生图」（免 Key 直扣）',
+    clients: '站内「04 // 对话 → 云驿 生图」（免 Key 直扣）',
     noteZh: '按张计费：GPT Image 2K/4K、Nano Banana 3、混元生图',
     noteEn: 'Per-image billing: GPT Image 2K/4K, Nano Banana 3, Hunyuan',
   },
@@ -154,8 +154,14 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     num: '07',
     titleZh: '启用导入的密钥（直连模式）',
     titleEn: 'Activate Imported Key (Direct Mode)',
-    bodyZh: ['在 Codex 供应商列表中找到刚导入的卡片，点击右侧启用按钮 ▷（红框 1）。'],
-    bodyEn: ['Find the newly imported card in the list and click the play button ▷ (red box 1).'],
+    bodyZh: [
+      '在 Codex 供应商列表中找到刚导入的卡片，点击右侧启用按钮 ▷（红框 1）。',
+      '直连模式：启用后配置会写入本地客户端，日常关闭 CC Switch 也能正常调用。',
+    ],
+    bodyEn: [
+      'Find the newly imported card in the list and click the play button ▷ (red box 1).',
+      'Direct mode writes config into your client—you can close CC Switch afterwards.',
+    ],
     image: '/tutorial/step_07.webp',
     alt: '步骤 7：点击启用按钮',
   },
@@ -163,8 +169,14 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     num: '08',
     titleZh: '已启用；有官方订阅可切换「聚合」',
     titleEn: 'Active; Optional Aggregate Mode',
-    bodyZh: ['启用后显示「使用中」（底部会话历史提示可忽略）。若同时有官方订阅想混用多渠道模型，点击上方「聚合」（红框 1）。'],
-    bodyEn: ['Status changes to Active. If you also have an official subscription, click "Aggregate" (red box 1).'],
+    bodyZh: [
+      '启用后显示「使用中」（底部会话历史提示可忽略）。若同时有官方订阅想混用多渠道模型，点击上方「聚合」（红框 1）。',
+      '注意：聚合模式走 CC Switch 本地转发，使用前必须保持 CC Switch 后台运行。',
+    ],
+    bodyEn: [
+      'Status changes to Active. If you also have an official subscription, click "Aggregate" (red box 1).',
+      'Note: Aggregate mode routes through CC Switch locally—keep CC Switch running while using it.',
+    ],
     image: '/tutorial/step_08.webp',
     alt: '步骤 8：切换聚合模式',
   },
@@ -210,8 +222,8 @@ export function DocsTutorialSection({
             <p className='text-xs leading-relaxed text-[var(--ef-ink-2)]'>
               {pick(
                 lang,
-                '核心原则：一把 API Key 只绑定一个分组，什么分组只能调对应分组的模型。选对分组即可一键接入主流 AI 编码客户端；如果只是临时问问题或少量生图，可直接用站内「04 // 调试」免 Key 余额直扣。',
-                'Core rule: each API key is bound to one group and only calls models in that group. For quick chat or image generation, use "04 // Playground" with direct balance billing (no key needed).'
+                '核心原则：一把 API Key 只绑定一个分组，什么分组只能调对应分组的模型。选对分组即可一键接入主流 AI 编码客户端；如果只是临时问问题或少量生图，可直接用站内「04 // 对话」免 Key 余额直扣。',
+                'Core rule: each API key is bound to one group and only calls models in that group. For quick chat or image generation, use "04 // Chat" with direct balance billing (no key needed).'
               )}
             </p>
           </div>
@@ -230,7 +242,7 @@ export function DocsTutorialSection({
               className='ef-btn-outline inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold'
             >
               <Play className='size-3.5' />
-              <span>{pick(lang, '免 Key 调试', 'Playground')}</span>
+              <span>{pick(lang, '在线对话 / 生图', 'Chat & Image')}</span>
             </button>
             <button
               type='button'
@@ -347,6 +359,56 @@ export function DocsTutorialSection({
             </article>
           )
         })}
+      </div>
+
+      {/* Daily Usage Callout: Direct vs Aggregate & Auto-start */}
+      <div className='ef-panel border-l-4 border-l-[var(--ef-signal)] p-5'>
+        <div className='ef-eyebrow'>{'// DAILY_TIP · CC_SWITCH'}</div>
+        <h3 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
+          {pick(
+            lang,
+            '日常使用前，需要一直开着 CC Switch 吗？',
+            'Do I need to keep CC Switch running every time?'
+          )}
+        </h3>
+        <div className='mt-3 grid grid-cols-1 gap-3 text-xs leading-relaxed sm:grid-cols-3'>
+          <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/50 p-3'>
+            <div className='font-extrabold text-[var(--ef-ink)]'>
+              {pick(lang, '直连模式（步骤 07）', 'Direct Mode (Step 07)')}
+            </div>
+            <p className='mt-1 text-[var(--ef-ink-2)]'>
+              {pick(
+                lang,
+                '点 ▷ 启用后配置已写入客户端，关闭 CC Switch 也能正常调用，只在换分组时再打开。',
+                'Once activated via ▷, config is written to your client. You may close CC Switch afterward.'
+              )}
+            </p>
+          </div>
+          <div className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/50 p-3'>
+            <div className='font-extrabold text-[var(--ef-red)]'>
+              {pick(lang, '聚合模式（步骤 08–10）', 'Aggregate Mode (Steps 08–10)')}
+            </div>
+            <p className='mt-1 text-[var(--ef-ink-2)]'>
+              {pick(
+                lang,
+                '请求需要经过 CC Switch 本地转发，使用前必须保持 CC Switch 运行，关掉会报连接失败。',
+                'Requests route through CC Switch locally. You MUST keep it running or calls will fail.'
+              )}
+            </p>
+          </div>
+          <div className='border border-[var(--ef-signal)]/60 bg-[var(--ef-signal)]/10 p-3'>
+            <div className='font-extrabold text-[var(--ef-ink)]'>
+              {pick(lang, '推荐设置（最省心）', 'Recommended Setup')}
+            </div>
+            <p className='mt-1 text-[var(--ef-ink-2)]'>
+              {pick(
+                lang,
+                '如果忘了自己选的是直连还是聚合，直接打开 CC Switch 设置，开启「开机自启」和「静默启动」。常驻后台占用极小，开箱即用。',
+                'Not sure which mode you picked? Enable "Launch at startup" and "Start minimized" in CC Switch settings—minimal RAM usage, always ready.'
+              )}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Bottom Next-Step Bar */}
