@@ -988,14 +988,14 @@ export function OverviewPage({
                   </button>
                 ))}
               </div>
-              {modelDist.allItems.length > 6 && (
+              {modelDist.allItems.length > 10 && (
                 <button
                   type='button'
                   onClick={() => setShowAllModels((v) => !v)}
                   className='ef-mono border border-[var(--ef-rule)] px-2 py-1 text-[10px] font-bold text-[var(--ef-ink-2)] hover:border-[var(--ef-ink)] hover:text-[var(--ef-ink)]'
                 >
                   {showAllModels
-                    ? pick(lang, '仅看前 6', 'Top 6')
+                    ? pick(lang, '仅看前 10', 'Top 10')
                     : pick(lang, `展开全部 (${modelDist.allItems.length})`, `All (${modelDist.allItems.length})`)}
                 </button>
               )}

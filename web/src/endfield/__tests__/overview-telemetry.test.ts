@@ -101,10 +101,15 @@ describe('overviewTelemetry', () => {
       makeRow({ model_name: 'm5', quota: 1000 }),
       makeRow({ model_name: 'm6', quota: 1000 }),
       makeRow({ model_name: 'm7', quota: 1000 }),
+      makeRow({ model_name: 'm8', quota: 1000 }),
+      makeRow({ model_name: 'm9', quota: 1000 }),
+      makeRow({ model_name: 'm10', quota: 1000 }),
+      makeRow({ model_name: 'm11', quota: 1000 }),
     ]
     const byQuota = buildModelDistribution(rows, 'quota')
+    expect(byQuota.items).toHaveLength(10)
     expect(byQuota.items[0].model).toBe('a-big-spend')
-    expect(byQuota.allItems.find((i) => i.model === 'm7')?.pctLabel).toBe('<1%')
+    expect(byQuota.allItems.find((i) => i.model === 'm11')?.pctLabel).toBe('<1%')
     expect(byQuota.othersSummary?.count).toBe(1)
 
     const byCalls = buildModelDistribution(rows, 'calls')

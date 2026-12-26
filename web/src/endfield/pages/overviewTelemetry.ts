@@ -5,7 +5,18 @@ export type TimeRangeKey = 'today' | '7d' | '30d' | 'all'
 export type ModelSortKey = 'quota' | 'calls' | 'tokens'
 export type HeatmapMode = 'hour' | 'day' | 'week'
 
-export const DONUT_COLORS = ['#38bdf8', '#00ffa2', '#fffa00', '#fb923c', '#a78bfa', '#94a3b8']
+export const DONUT_COLORS = [
+  '#38bdf8',
+  '#00ffa2',
+  '#fffa00',
+  '#fb923c',
+  '#a78bfa',
+  '#f472b6',
+  '#22d3ee',
+  '#34d399',
+  '#fb7185',
+  '#94a3b8',
+]
 
 const DAY_MS = 86_400_000
 
@@ -219,7 +230,8 @@ export interface ModelDistItem {
 
 export function buildModelDistribution(
   rangeRows: QuotaDataItem[],
-  sortBy: ModelSortKey = 'quota'
+  sortBy: ModelSortKey = 'quota',
+  topLimit = 10
 ) {
   const map = new Map<
     string,
@@ -279,7 +291,7 @@ export function buildModelDistribution(
       }
     })
 
-  const rest = allItems.slice(6)
+  const rest = allItems.slice(topLimit)
   const othersSummary =
     rest.length > 0
       ? {
@@ -290,7 +302,7 @@ export function buildModelDistribution(
         }
       : null
 
-  return { items: allItems.slice(0, 6), allItems, othersSummary, sumCalls, sumQuota, sumTokens }
+  return { items: allItems.slice(0, topLimit), allItems, othersSummary, sumCalls, sumQuota, sumTokens }
 }
 
 export interface TrendModelSeries {
