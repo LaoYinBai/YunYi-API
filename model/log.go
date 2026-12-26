@@ -491,6 +491,11 @@ type LogFilter struct {
 	Group             string
 	RequestId         string
 	UpstreamRequestId string
+	// HideSmokeTest excludes the operator's smoke-test tokens
+	// (__smoke_test_<group>) from the log list and export. It is skipped
+	// when TokenName explicitly names a smoke-test token, so those rows
+	// stay reachable through a token-name search.
+	HideSmokeTest bool
 }
 
 func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
@@ -534,6 +539,13 @@ func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
 	}
 	if f.TokenName != "" {
 		tx = tx.Where("logs.token_name = ?", f.TokenName)
+	}
+	if f.HideSmokeTest && !strings.HasPrefix(f.TokenName, "__smoke_test_") {
+		if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
+			tx = tx.Where("logs.token_name NOT LIKE ?", `\_\_smoke\_test\_%`)
+		} else {
+			tx = tx.Where("logs.token_name NOT LIKE ? ESCAPE '!'", "!_!_smoke!_test!_%")
+		}
 	}
 	if f.RequestId != "" {
 		tx = tx.Where("logs.request_id = ?", f.RequestId)

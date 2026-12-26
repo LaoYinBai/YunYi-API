@@ -20,6 +20,14 @@ func logFilterFromQuery(c *gin.Context, admin bool) model.LogFilter {
 	logType, _ := strconv.Atoi(c.Query("type"))
 	startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
 	endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+	// Smoke-test tokens are hidden from the log list and export by default;
+	// pass hide_smoke_test=false to show them again.
+	hideSmokeTest := true
+	if raw := c.Query("hide_smoke_test"); raw != "" {
+		if parsed, err := strconv.ParseBool(raw); err == nil {
+			hideSmokeTest = parsed
+		}
+	}
 	filter := model.LogFilter{
 		Type:              logType,
 		StartTimestamp:    startTimestamp,
@@ -29,6 +37,7 @@ func logFilterFromQuery(c *gin.Context, admin bool) model.LogFilter {
 		Group:             c.Query("group"),
 		RequestId:         c.Query("request_id"),
 		UpstreamRequestId: c.Query("upstream_request_id"),
+		HideSmokeTest:     hideSmokeTest,
 	}
 	if admin {
 		rawUser := strings.TrimSpace(c.Query("username"))

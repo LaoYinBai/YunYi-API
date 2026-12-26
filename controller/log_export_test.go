@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -243,4 +244,35 @@ func TestAcquireLogExportLock(t *testing.T) {
 			releaseAgain()
 		})
 	}
+}
+
+func TestLogListHidesSmokeTestTokens(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, _ := newAuditTestDatabase(t, "sqlite", "")
+	useLogExportDatabases(t, db, db, common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Log{}))
+	now := time.Now().Unix()
+	seedExportLogs(t, db, db, now)
+	require.NoError(t, db.Create(&model.Log{
+		UserId: 1, Username: "alice", CreatedAt: now - 30,
+		Type: model.LogTypeConsume, ModelName: "gpt-a",
+		TokenName: "__smoke_test_GPT Plus", Quota: 5, RequestId: "s-1",
+	}).Error)
+	query := fmt.Sprintf("start_timestamp=%d&end_timestamp=%d", now-2*24*3600, now+3600)
+
+	listed := callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, query)[0]
+	require.Equal(t, true, listed["success"])
+	assert.EqualValues(t, 3, listed["data"].(map[string]any)["total"], "smoke-test rows are hidden from the admin log list by default")
+
+	listed = callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, query+"&hide_smoke_test=false")[0]
+	require.Equal(t, true, listed["success"])
+	assert.EqualValues(t, 4, listed["data"].(map[string]any)["total"], "hide_smoke_test=false shows them again")
+
+	listed = callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, query+"&token_name="+url.QueryEscape("__smoke_test_GPT Plus"))[0]
+	require.Equal(t, true, listed["success"])
+	assert.EqualValues(t, 1, listed["data"].(map[string]any)["total"], "an explicit token-name search still finds smoke-test rows")
+
+	listed = callLogHandler(t, GetUserLogs, 1, common.RoleCommonUser, query)[0]
+	require.Equal(t, true, listed["success"])
+	assert.EqualValues(t, 2, listed["data"].(map[string]any)["total"], "the owner's own log list hides them too")
 }
