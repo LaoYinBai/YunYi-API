@@ -524,11 +524,13 @@ export function OverviewPage({
           <div className='mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--ef-ink-2)]'>
             <span>
               {metrics.estimatedDaysLeft !== null
-                ? pick(
-                    lang,
-                    `按近 7 天日均约可用 ${metrics.estimatedDaysLeft} 天`,
-                    `Est. ~${metrics.estimatedDaysLeft}d left`
-                  )
+                ? metrics.estimatedDaysLeft > 365
+                  ? pick(lang, '按近 7 天日均可用 > 1 年', 'Est. > 1 year left')
+                  : pick(
+                      lang,
+                      `按近 7 天日均约可用 ${metrics.estimatedDaysLeft} 天`,
+                      `Est. ~${metrics.estimatedDaysLeft}d left`
+                    )
                 : pick(lang, '站内 ¥1 = $1 · 永久有效', '¥1 = $1 · Never expires')}
             </span>
             <button

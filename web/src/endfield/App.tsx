@@ -336,13 +336,7 @@ export function App() {
       <EndfieldBackdrop />
       {/* Constant Dark Endfield Command Bar */}
       <header className='ef-safe-top sticky top-0 z-50 border-b border-white/10 bg-[var(--ef-cmd)] text-[var(--ef-cmd-text)]'>
-        <div
-          className={`mx-auto flex h-[52px] items-center justify-between gap-2 sm:gap-4 ${
-            effectivePath === '/dashboard'
-              ? 'max-w-[1680px] px-3 sm:px-6 lg:px-10 xl:px-14 2xl:max-w-[1840px]'
-              : 'max-w-7xl px-3 sm:px-6'
-          }`}
-        >
+        <div className='mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6'>
           {/* Brand */}
           <button
             type='button'
@@ -663,7 +657,7 @@ export function App() {
           key={effectivePath}
           className={`ef-wipe-in relative z-10 mx-auto w-full ${
             effectivePath === '/dashboard'
-              ? 'max-w-[1680px] px-3 py-5 pb-12 sm:px-6 sm:py-8 sm:pb-28 lg:px-10 xl:px-14 2xl:max-w-[1840px]'
+              ? 'max-w-[2400px] px-3 py-5 pb-12 sm:px-6 sm:py-8 sm:pb-28 lg:px-10 xl:px-14 2xl:px-[5%]'
               : effectivePath === '/playground'
                 ? 'max-w-7xl px-0 py-0 pb-0 sm:px-6 sm:py-8 sm:pb-28'
                 : 'max-w-7xl px-3 py-5 pb-12 sm:px-6 sm:py-8 sm:pb-28'
