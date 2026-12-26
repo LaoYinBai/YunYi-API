@@ -92,6 +92,7 @@ export function App() {
   const [booting, setBooting] = useState(true)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [announcementsOpen, setAnnouncementsOpen] = useState(false)
+  const [announcementsMode, setAnnouncementsMode] = useState<'latest' | 'all'>('all')
   const [ticketOpen, setTicketOpen] = useState(false)
   const [wechatOpen, setWechatOpen] = useState(false)
   const [downloadModalOpen, setDownloadModalOpen] = useState(false)
@@ -139,6 +140,7 @@ export function App() {
       announcements.length > 0 &&
       !isContentSeen(ANNOUNCEMENTS_SEEN_KEY, announcementsKey)
     ) {
+      setAnnouncementsMode('latest')
       setAnnouncementsOpen(true)
       markContentSeen(ANNOUNCEMENTS_SEEN_KEY, announcementsKey)
       return
@@ -153,6 +155,7 @@ export function App() {
   }, [user, status, announcementsKey, announcements.length, announcementsOpen])
 
   const openAnnouncements = () => {
+    setAnnouncementsMode('all')
     setAnnouncementsOpen(true)
     markContentSeen(ANNOUNCEMENTS_SEEN_KEY, announcementsKey)
   }
@@ -778,6 +781,8 @@ export function App() {
         open={announcementsOpen}
         lang={lang}
         items={announcements}
+        mode={announcementsMode}
+        onShowAll={() => setAnnouncementsMode('all')}
         onClose={() => setAnnouncementsOpen(false)}
       />
       <NoticeModal open={noticeOpen} lang={lang} onClose={handleCloseNotice} />

@@ -14,6 +14,8 @@ interface AnnouncementsModalProps {
   open: boolean
   lang: Lang
   items: AnnouncementItem[]
+  mode?: 'latest' | 'all'
+  onShowAll?: () => void
   onClose: () => void
 }
 
@@ -27,6 +29,8 @@ function formatPublishDate(value?: string): string {
 }
 
 export function AnnouncementsModal(props: AnnouncementsModalProps) {
+  const mode = props.mode ?? 'all'
+  const isLatestOnly = mode === 'latest' && props.items.length > 0
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
   const wasOpenRef = useRef(false)
 
@@ -39,6 +43,8 @@ export function AnnouncementsModal(props: AnnouncementsModalProps) {
     wasOpenRef.current = props.open
   }, [props.open, props.items])
 
+  const latestItem = props.items[0]
+
   return (
     <EndfieldModal
       open={props.open}
@@ -46,11 +52,29 @@ export function AnnouncementsModal(props: AnnouncementsModalProps) {
       size='xl'
       layer='base'
       leading={<img src={brandLogo} alt='' className='size-8 shrink-0 object-contain' />}
-      eyebrow={'// NOTICES'}
-      title={pick(props.lang, '最近通知', 'Recent Notices')}
+      eyebrow={isLatestOnly ? '// LATEST_NOTICE' : '// NOTICES'}
+      title={
+        isLatestOnly
+          ? pick(props.lang, '最新通知', 'Latest Notice')
+          : pick(props.lang, '最近通知', 'Recent Notices')
+      }
       footer={
         <>
-          <span />
+          {isLatestOnly && props.items.length > 1 && props.onShowAll ? (
+            <button
+              type='button'
+              onClick={props.onShowAll}
+              className='ef-mono text-xs text-[var(--ef-ink-2)] underline underline-offset-4 hover:text-[var(--ef-ink)]'
+            >
+              {pick(
+                props.lang,
+                `查看历史通知 (${props.items.length})`,
+                `View all notices (${props.items.length})`
+              )}
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type='button'
             onClick={props.onClose}
@@ -65,8 +89,23 @@ export function AnnouncementsModal(props: AnnouncementsModalProps) {
         <div className='p-6 text-sm text-[var(--ef-ink-2)]'>
           {pick(props.lang, '暂无通知', 'No notices yet')}
         </div>
+      ) : isLatestOnly && latestItem ? (
+        <div className='space-y-3 p-5 sm:p-6'>
+          <div className='flex items-center gap-2 text-xs text-[var(--ef-ink-2)]'>
+            <span
+              className={cn(
+                'inline-block size-2 shrink-0 rounded-full',
+                getAnnouncementColorClass(latestItem.type)
+              )}
+            />
+            <span className='ef-mono'>{formatPublishDate(latestItem.publishDate)}</span>
+          </div>
+          <Markdown className='text-sm leading-relaxed [&_a]:text-[var(--ef-signal)] [&_p]:text-[var(--ef-ink)]'>
+            {latestItem.content ?? ''}
+          </Markdown>
+        </div>
       ) : (
-        <div className='space-y-3 p-6'>
+        <div className='space-y-3 p-5 sm:p-6'>
           {props.items.map((item, idx) => {
             const key = itemKey(item, idx)
             const expanded = expandedKey === key
