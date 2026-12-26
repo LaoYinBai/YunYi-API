@@ -523,7 +523,7 @@ export function buildHeatmapCells(
   const now = new Date(nowMs)
   const rawCells: Array<{ label: string; count: number }> = []
   const axisLabels: string[] = []
-  const cols = heatmapMode === 'hour' ? 24 : 16
+  const cols = 24
 
   if (heatmapMode === 'hour') {
     const counts = new Map<string, number>()

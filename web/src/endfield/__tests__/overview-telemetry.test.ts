@@ -152,8 +152,8 @@ describe('overviewTelemetry', () => {
     expect(diagAll.models).toEqual(['claude-opus-5-6', 'nano-banana-3'])
 
     const hm = buildHeatmapCells(rows, 'day', 'zh', NOW_MS)
-    expect(hm.cells).toHaveLength(112)
-    expect(hm.cols).toBe(16)
+    expect(hm.cells).toHaveLength(168)
+    expect(hm.cols).toBe(24)
     expect(hm.axisLabels).toHaveLength(5)
     expect(hm.maxCount).toBe(11000)
     expect(hm.cells.some((c) => c.level === 4)).toBe(true)
@@ -161,5 +161,9 @@ describe('overviewTelemetry', () => {
     const hmHour = buildHeatmapCells(rows, 'hour', 'zh', NOW_MS)
     expect(hmHour.cells).toHaveLength(168)
     expect(hmHour.cols).toBe(24)
+
+    const hmWeek = buildHeatmapCells(rows, 'week', 'zh', NOW_MS)
+    expect(hmWeek.cells).toHaveLength(120)
+    expect(hmWeek.cols).toBe(24)
   })
 })

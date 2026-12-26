@@ -1253,13 +1253,13 @@ export function OverviewPage({
                     heatmapMode === 'hour'
                       ? '近 7 天每小时用量 · 悬停看明细'
                       : heatmapMode === 'week'
-                        ? '近 80 周每周用量 · 悬停看明细'
-                        : '近 16 周每日用量 · 悬停看明细',
+                        ? '近 120 周每周用量 · 悬停看明细'
+                        : '近 24 周每日用量 · 悬停看明细',
                     heatmapMode === 'hour'
                       ? 'Last 7 days hourly · hover for details'
                       : heatmapMode === 'week'
-                        ? 'Last 80 weeks · hover for details'
-                        : 'Last 16 weeks daily · hover for details'
+                        ? 'Last 120 weeks · hover for details'
+                        : 'Last 24 weeks daily · hover for details'
                   )}
             </div>
 
@@ -1273,7 +1273,7 @@ export function OverviewPage({
                   onMouseEnter={() => setHoveredCell(cell)}
                   onMouseLeave={() => setHoveredCell(null)}
                   title={`${cell.label}: ${cell.count.toLocaleString('en-US')} Tokens`}
-                  className={`aspect-square max-h-6 w-full transition-transform duration-100 hover:scale-110 ${HEATMAP_LEVEL_CLASSES[cell.level]}`}
+                  className={`aspect-square w-full transition-transform duration-100 hover:scale-110 ${HEATMAP_LEVEL_CLASSES[cell.level]}`}
                 />
               ))}
             </div>
