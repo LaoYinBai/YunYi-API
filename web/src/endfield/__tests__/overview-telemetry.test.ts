@@ -137,10 +137,14 @@ describe('overviewTelemetry', () => {
     expect(split.map((s) => s.name)).toEqual(['Claude', 'Gemini'])
     expect(split[0].todayQuota).toBe(1_000_000)
 
-    const diag = buildCacheDiagnostics(rows, 'all', 'ccmax')
+    const diag = buildCacheDiagnostics(rows, 'all', 'claude', 'zh')
     expect(diag.hitRate).toBe(80)
-    expect(diag.models).toEqual(['claude-opus-5-6', 'nano-banana-3'])
-    expect(diag.groups).toEqual(['ccmax', 'Image'])
+    expect(diag.models).toEqual(['claude-opus-5-6'])
+    expect(diag.providers.map((p) => p.id).sort()).toEqual(['claude', 'gemini'])
+
+    const diagAll = buildCacheDiagnostics(rows, 'claude-opus-5-6', 'all', 'zh')
+    expect(diagAll.hitRate).toBe(80)
+    expect(diagAll.models).toEqual(['claude-opus-5-6', 'nano-banana-3'])
 
     const hm = buildHeatmapCells(rows, 'day', 'zh', NOW_MS)
     expect(hm.cells).toHaveLength(168)

@@ -74,7 +74,7 @@ export function OverviewTrendChart({
       </div>
 
       {!hasData ? (
-        <div className='ef-hatch ef-mono flex h-[240px] flex-col items-center justify-center gap-1.5 text-center text-xs text-[var(--ef-ink-2)] sm:h-[260px]'>
+        <div className='ef-hatch ef-mono flex h-[240px] flex-col items-center justify-center gap-1.5 text-center text-xs text-[var(--ef-ink-2)] sm:h-[260px] xl:h-[300px]'>
           <span>{pick(lang, `${rangeLabel}暂无调用数据`, `No usage in ${rangeLabel}`)}</span>
           <span className='text-[11px] opacity-75'>
             {pick(lang, '发起一次对话或切换「全部」时间查看历史曲线', 'Send a request or switch range to All')}
@@ -82,7 +82,7 @@ export function OverviewTrendChart({
         </div>
       ) : (
         <>
-          <div className='h-[240px] w-full min-w-0 sm:h-[260px]'>
+          <div className='h-[240px] w-full min-w-0 sm:h-[260px] xl:h-[300px]'>
             <ResponsiveContainer width='100%' height='100%'>
               {mode === 'spend' ? (
                 <BarChart data={points} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>

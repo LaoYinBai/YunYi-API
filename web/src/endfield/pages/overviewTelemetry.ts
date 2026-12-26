@@ -452,13 +452,19 @@ export function buildTrendSeries(
 export function buildCacheDiagnostics(
   rangeRows: QuotaDataItem[],
   modelFilter: string,
-  groupFilter: string
+  providerFilter: string,
+  lang: Lang = 'zh'
 ) {
+  const providerMap = new Map<string, string>()
   const modelSet = new Set<string>()
-  const groupSet = new Set<string>()
   for (const q of rangeRows) {
-    if (q.model_name) modelSet.add(q.model_name)
-    if (q.use_group) groupSet.add(q.use_group)
+    const p = detectPlatform(q.model_name, lang)
+    if (!providerMap.has(p.id)) {
+      providerMap.set(p.id, p.name)
+    }
+    if (providerFilter === 'all' || p.id === providerFilter) {
+      if (q.model_name) modelSet.add(q.model_name)
+    }
   }
 
   let totalTokens = 0
@@ -466,8 +472,9 @@ export function buildCacheDiagnostics(
   let cacheCreation = 0
   let calls = 0
   for (const q of rangeRows) {
+    const p = detectPlatform(q.model_name, lang)
+    if (providerFilter !== 'all' && p.id !== providerFilter) continue
     if (modelFilter !== 'all' && q.model_name !== modelFilter) continue
-    if (groupFilter !== 'all' && (q.use_group || '') !== groupFilter) continue
     totalTokens += q.token_used || 0
     cacheRead += q.cache_read_tokens || 0
     cacheCreation += q.cache_creation_tokens || 0
@@ -478,8 +485,10 @@ export function buildCacheDiagnostics(
     totalTokens > 0 && cacheRead > 0 ? Math.min(100, (cacheRead / totalTokens) * 100) : 0
 
   return {
+    providers: Array.from(providerMap.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     models: Array.from(modelSet).sort((a, b) => a.localeCompare(b)),
-    groups: Array.from(groupSet).sort((a, b) => a.localeCompare(b)),
     totalTokens,
     cacheRead,
     cacheCreation,

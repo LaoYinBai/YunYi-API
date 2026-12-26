@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   BookOpen,
   Box,
   FileText,
@@ -17,7 +16,6 @@ import {
   calcCostSavings,
   fetchChannels,
   fetchLogs,
-  fetchPricing,
   fetchQuotaData,
   fetchTokens,
   formatCompactNumber,
@@ -26,7 +24,6 @@ import {
   formatTime,
   type ChannelItem,
   type LogItem,
-  type PricingItem,
   type QuotaDataItem,
   type SystemStatus,
   type TokenItem,
@@ -83,12 +80,11 @@ export function OverviewPage({
   const [scopeAll, setScopeAll] = useState(isAdmin)
   const [timeRange, setTimeRange] = useState<TimeRangeKey>('7d')
   const [modelSort, setModelSort] = useState<ModelSortKey>('quota')
+  const [cacheProviderFilter, setCacheProviderFilter] = useState('all')
   const [cacheModelFilter, setCacheModelFilter] = useState('all')
-  const [cacheGroupFilter, setCacheGroupFilter] = useState('all')
   const [tokens, setTokens] = useState<TokenItem[]>([])
   const [logs, setLogs] = useState<LogItem[]>([])
   const [quotaRows, setQuotaRows] = useState<QuotaDataItem[]>([])
-  const [models, setModels] = useState<PricingItem[]>([])
   const [channels, setChannels] = useState<ChannelItem[]>([])
   const [qualityReport, setQualityReport] = useState<ReportSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
@@ -124,11 +120,10 @@ export function OverviewPage({
       const spanDays = isAdmin && useAllScope ? 840 : Math.min(maxDays - 1, 360)
       const startSec = nowSec - spanDays * 86400
 
-      const [tokRes, logRes, qRows, priceRes, chanRes, reportRes] = await Promise.all([
+      const [tokRes, logRes, qRows, chanRes, reportRes] = await Promise.all([
         fetchTokens(1, 50),
         fetchLogs(isAdmin && useAllScope, { page: 1, size: 10 }),
         fetchQuotaData(isAdmin && useAllScope, startSec, nowSec),
-        fetchPricing().catch(() => null),
         isAdmin ? fetchChannels(1, 100).catch(() => null) : Promise.resolve(null),
         fetch(REPORT_URL, { cache: 'no-store' })
           .then((r) => (r.ok ? (r.json() as Promise<ReportSnapshot>) : null))
@@ -136,12 +131,10 @@ export function OverviewPage({
       ])
       const tokList = tokRes?.data?.items ?? tokRes?.data ?? []
       const logList = logRes?.data?.items ?? logRes?.data ?? []
-      const modelList = priceRes?.data ?? []
       const chanList = chanRes?.data?.items ?? chanRes?.data ?? []
       setTokens(Array.isArray(tokList) ? tokList : [])
       setLogs(Array.isArray(logList) ? logList : [])
       setQuotaRows(qRows)
-      setModels(Array.isArray(modelList) ? modelList : [])
       setChannels(Array.isArray(chanList) ? chanList : [])
       setQualityReport(reportRes)
     } finally {
@@ -191,18 +184,21 @@ export function OverviewPage({
   )
 
   const cacheDiag = useMemo(
-    () => buildCacheDiagnostics(rangeRows, cacheModelFilter, cacheGroupFilter),
-    [rangeRows, cacheModelFilter, cacheGroupFilter]
+    () => buildCacheDiagnostics(rangeRows, cacheModelFilter, cacheProviderFilter, lang),
+    [rangeRows, cacheModelFilter, cacheProviderFilter, lang]
   )
 
   useEffect(() => {
+    if (
+      cacheProviderFilter !== 'all' &&
+      !cacheDiag.providers.some((p) => p.id === cacheProviderFilter)
+    ) {
+      setCacheProviderFilter('all')
+    }
     if (cacheModelFilter !== 'all' && !cacheDiag.models.includes(cacheModelFilter)) {
       setCacheModelFilter('all')
     }
-    if (cacheGroupFilter !== 'all' && !cacheDiag.groups.includes(cacheGroupFilter)) {
-      setCacheGroupFilter('all')
-    }
-  }, [cacheDiag.models, cacheDiag.groups, cacheModelFilter, cacheGroupFilter])
+  }, [cacheDiag.providers, cacheDiag.models, cacheProviderFilter, cacheModelFilter])
 
   const platformSplit = useMemo(
     () => buildPlatformSplit(rangeRows, quotaRows, lang),
@@ -238,20 +234,20 @@ export function OverviewPage({
     totalQuotaForBar > 0 ? Math.min(100, Math.round((user.quota / totalQuotaForBar) * 100)) : 0
   const activeSegments = Math.round((remainPct / 100) * 16)
 
+  const cacheProviderOptions = useMemo(
+    () => [
+      { value: 'all', label: pick(lang, '全部厂商', 'All Providers') },
+      ...cacheDiag.providers.map((p) => ({ value: p.id, label: p.name })),
+    ],
+    [cacheDiag.providers, lang]
+  )
+
   const cacheModelOptions = useMemo(
     () => [
       { value: 'all', label: pick(lang, '全部模型', 'All Models') },
       ...cacheDiag.models.map((m) => ({ value: m, label: m })),
     ],
     [cacheDiag.models, lang]
-  )
-
-  const cacheGroupOptions = useMemo(
-    () => [
-      { value: 'all', label: pick(lang, '全部分组', 'All Groups') },
-      ...cacheDiag.groups.map((g) => ({ value: g, label: g })),
-    ],
-    [cacheDiag.groups, lang]
   )
 
   const cacheHitColor =
@@ -699,9 +695,9 @@ export function OverviewPage({
         </div>
       </div>
 
-      {/* Row 2: Trend Chart (8 cols) + Quick Connect & Service Status (4 cols) */}
+      {/* Row 2 (P2): Trend Chart + Quick Connect & Service Status */}
       <div className='grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5'>
-        <div className='lg:col-span-8'>
+        <div className='lg:col-span-8 xl:col-span-9'>
           <OverviewTrendChart
             points={trendSeries.points}
             topModels={trendSeries.topModels}
@@ -710,7 +706,7 @@ export function OverviewPage({
             lang={lang}
           />
         </div>
-        <div className='lg:col-span-4'>
+        <div className='lg:col-span-4 xl:col-span-3'>
           <OverviewStatusStrip
             baseUrl={baseUrl}
             isAdmin={isAdmin}
@@ -722,138 +718,188 @@ export function OverviewPage({
         </div>
       </div>
 
-      {/* Row 3: Prompt Cache Diagnostics Strip */}
-      <section className='ef-panel ef-assemble p-4 sm:p-5' style={{ animationDelay: '220ms' }}>
-        <div className='flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ef-rule)] pb-3'>
-          <div>
-            <div className='ef-eyebrow'>{'// CACHE_EFFICIENCY'}</div>
-            <h2 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
-              {pick(lang, '缓存命中率诊断（越高越省钱）', 'Prompt Cache Diagnostics')}
-            </h2>
-          </div>
-          <span className='ef-mono bg-[var(--ef-green)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--ef-green)]'>
-            {pick(lang, '原生缓存透传 · 读取低至 0.1 倍单价', 'Native cache passthrough · as low as 0.1x')}
-          </span>
-        </div>
-
-        <div className='mt-4 grid grid-cols-1 items-center gap-4 lg:grid-cols-12'>
-          <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-5'>
-            <EndfieldSelect
-              value={cacheModelFilter}
-              onChange={setCacheModelFilter}
-              options={cacheModelOptions}
-              ariaLabel={pick(lang, '按模型筛选缓存命中率', 'Filter cache by model')}
-            />
-            <EndfieldSelect
-              value={cacheGroupFilter}
-              onChange={setCacheGroupFilter}
-              options={cacheGroupOptions}
-              ariaLabel={pick(lang, '按分组筛选缓存命中率', 'Filter cache by group')}
-            />
-          </div>
-
-          <div className='flex flex-wrap items-center gap-5 lg:col-span-7'>
-            <div className='min-w-[140px] flex-1'>
-              <div className='mb-1 flex items-baseline justify-between gap-2'>
-                <span className='text-xs text-[var(--ef-ink-2)]'>
-                  {pick(lang, `${rangeLabel}命中率`, `${rangeLabel} Hit Rate`)}
-                </span>
-                <span className={`ef-mono text-2xl font-extrabold ${cacheHitColor}`}>
-                  {cacheDiag.totalTokens > 0 ? `${cacheDiag.hitRate.toFixed(1)}%` : '—'}
-                </span>
-              </div>
-              <div className='h-2 w-full bg-[var(--ef-chip)]'>
-                <div
-                  className={`h-full transition-all duration-300 ${cacheHitBarBg}`}
-                  style={{ width: `${Math.min(100, Math.max(0, cacheDiag.hitRate))}%` }}
-                />
-              </div>
-            </div>
-
-            <div className='ef-mono grid grid-cols-3 gap-4 text-xs'>
-              <div>
-                <div className='text-[11px] text-[var(--ef-ink-2)]'>
-                  {pick(lang, '缓存读取', 'Cache Read')}
-                </div>
-                <div className='mt-0.5 font-extrabold text-[var(--ef-green)]'>
-                  {formatCompactNumber(cacheDiag.cacheRead)}
-                </div>
-              </div>
-              <div>
-                <div className='text-[11px] text-[var(--ef-ink-2)]'>
-                  {pick(lang, '缓存写入', 'Cache Write')}
-                </div>
-                <div className='mt-0.5 font-extrabold text-[var(--ef-ink)]'>
-                  {formatCompactNumber(cacheDiag.cacheCreation)}
-                </div>
-              </div>
-              <div>
-                <div className='text-[11px] text-[var(--ef-ink-2)]'>
-                  {pick(lang, '总 Token', 'Total Tok')}
-                </div>
-                <div className='mt-0.5 font-extrabold text-[var(--ef-ink)]'>
-                  {formatCompactNumber(cacheDiag.totalTokens)}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Row 4: Platform Split + Sortable Model Distribution */}
+      {/* Row 3 (P3): Actionable Details — My Keys + Recent Calls */}
       <div className='grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5'>
-        <div className='ef-panel ef-assemble p-4 sm:p-5 lg:col-span-5' style={{ animationDelay: '240ms' }}>
-          <div className='mb-4 flex items-center justify-between border-b border-[var(--ef-rule)] pb-3'>
+        <div className='ef-panel lg:col-span-4'>
+          <div className='flex items-center justify-between border-b border-[var(--ef-rule)] px-4 py-3'>
+            <div className='flex items-center gap-2'>
+              <Key className='size-4 shrink-0 text-[var(--ef-signal)]' />
+              <div>
+                <div className='ef-eyebrow'>{'// MY_KEYS'}</div>
+                <h2 className='text-sm font-extrabold text-[var(--ef-ink)]'>
+                  {pick(lang, '我的 API 密钥', 'My API Keys')}
+                  {visibleTokens.length > 0 && (
+                    <span className='ef-mono ml-2 text-[11px] font-normal text-[var(--ef-ink-2)]'>
+                      {pick(lang, `启用 ${activeKeyCount} / 共 ${visibleTokens.length}`, `${activeKeyCount}/${visibleTokens.length} active`)}
+                    </span>
+                  )}
+                </h2>
+              </div>
+            </div>
+            <button
+              type='button'
+              onClick={() => onNavigate('/keys')}
+              className='ef-mono shrink-0 text-xs font-bold hover:underline'
+            >
+              {tr(lang, 'allLink')}
+            </button>
+          </div>
+          <div className='divide-y divide-[var(--ef-rule)]'>
+            {loading ? (
+              <div className='ef-mono p-5 text-xs text-[var(--ef-ink-2)]'>
+                {pick(lang, '加载中...', 'Loading...')}
+              </div>
+            ) : visibleTokens.length === 0 ? (
+              <div className='ef-hatch p-6 text-center'>
+                <div className='ef-mono text-xs text-[var(--ef-ink-2)]'>{tr(lang, 'noKeys')}</div>
+                <button
+                  type='button'
+                  onClick={() => onNavigate('/keys?create=1')}
+                  className='ef-btn-signal ef-cut-sm mt-3 px-4 py-1.5 text-xs'
+                >
+                  {tr(lang, 'createNow')}
+                </button>
+              </div>
+            ) : (
+              visibleTokens.slice(0, 6).map((tok) => (
+                <div key={tok.id} className='flex items-center justify-between gap-2 px-4 py-2.5'>
+                  <div className='min-w-0'>
+                    <div className='flex items-center gap-1.5'>
+                      <span className='truncate text-xs font-semibold text-[var(--ef-ink)]'>
+                        {tok.name}
+                      </span>
+                      {tok.group && (
+                        <span className='ef-mono shrink-0 bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
+                          {tok.group}
+                        </span>
+                      )}
+                    </div>
+                    <div className='ef-mono mt-0.5 text-[11px] text-[var(--ef-ink-2)]'>
+                      {pick(lang, '已用 ', 'Used ')}
+                      {formatQuota(tok.used_quota, quotaPerUnit)}
+                      {' · '}
+                      {tok.unlimited_quota
+                        ? pick(lang, '跟随余额', 'Unlimited')
+                        : `${pick(lang, '剩 ', 'Left ')}${formatQuota(tok.remain_quota, quotaPerUnit)}`}
+                    </div>
+                  </div>
+                  <span
+                    className={`ef-mono shrink-0 px-1.5 py-0.5 text-[10px] font-bold ${
+                      tok.status === 1
+                        ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
+                        : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                    }`}
+                  >
+                    {tok.status === 1 ? pick(lang, '启用中', 'Active') : pick(lang, '已停用', 'Off')}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className='ef-panel lg:col-span-8'>
+          <div className='flex items-center justify-between border-b border-[var(--ef-rule)] px-4 py-3'>
             <div>
-              <div className='ef-eyebrow'>{'// PLATFORM_SPLIT'}</div>
-              <h2 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
-                {pick(lang, '各厂商消耗', 'Spend by Provider')}
+              <div className='ef-eyebrow'>{'// RECENT_CALLS'}</div>
+              <h2 className='text-sm font-extrabold text-[var(--ef-ink)]'>
+                {pick(lang, '最近调用记录', 'Recent Calls')}
               </h2>
             </div>
-            <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
-              {platformSplit.length} {pick(lang, '个厂商', 'providers')}
-            </span>
+            <button
+              type='button'
+              onClick={() => onNavigate('/logs')}
+              className='ef-mono shrink-0 text-xs font-bold hover:underline'
+            >
+              {tr(lang, 'fullLogs')}
+            </button>
           </div>
-          {platformSplit.length === 0 ? (
-            <div className='ef-hatch ef-mono p-8 text-center text-xs text-[var(--ef-ink-2)]'>
-              {pick(lang, `${rangeLabel}暂无厂商调用数据`, 'No provider usage yet')}
-            </div>
-          ) : (
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-              {platformSplit.map((p) => (
-                <div
-                  key={p.id}
-                  className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3.5'
-                  style={{ borderLeft: `3px solid ${p.color}` }}
-                >
-                  <div className='flex items-center justify-between gap-2'>
-                    <span className='truncate text-xs font-extrabold text-[var(--ef-ink)]'>
-                      {p.name}
-                    </span>
-                    <span className='ef-mono shrink-0 text-xs font-bold' style={{ color: p.color }}>
-                      {formatQuota(p.quota, quotaPerUnit)}
-                    </span>
-                  </div>
-                  <div className='ef-mono mt-1.5 flex items-center justify-between text-[11px] text-[var(--ef-ink-2)]'>
-                    <span>
-                      {pick(lang, '今日 ', 'Today ')}
-                      <strong className='text-[var(--ef-ink)]'>
-                        {formatQuota(p.todayQuota, quotaPerUnit)}
-                      </strong>
-                    </span>
-                    <span>
-                      {p.calls.toLocaleString('en-US')} {pick(lang, '次', 'req')}
-                    </span>
-                  </div>
-                  <div className='ef-mono mt-1 text-[10px] text-[var(--ef-ink-2)]'>
-                    {formatCompactNumber(p.tokens)} Token
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+          <div className='divide-y divide-[var(--ef-rule)]'>
+            {logs.length === 0 ? (
+              <div className='ef-mono px-4 py-8 text-center text-xs text-[var(--ef-ink-2)]'>
+                {tr(lang, 'noLogs')}
+              </div>
+            ) : (
+              logs.slice(0, 6).map((l) => {
+                const isErr = l.type === 5
+                const { actualRmb, savedRmb } = calcCostSavings(
+                  l.quota,
+                  quotaPerUnit,
+                  status.usd_exchange_rate
+                )
+                return (
+                  <div
+                    key={l.id}
+                    className='flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs hover:bg-[var(--ef-panel-muted)]/40'
+                  >
+                    <div className='flex min-w-0 flex-1 items-start gap-2.5'>
+                      <span
+                        title={isErr ? pick(lang, '调用报错', 'Error') : pick(lang, '调用成功', 'Success')}
+                        className={`mt-1.5 inline-block size-2 shrink-0 rounded-full ${
+                          isErr ? 'bg-[var(--ef-red)]' : 'bg-[var(--ef-green)]'
+                        }`}
+                      />
+                      <div className='min-w-0'>
+                        <div className='flex flex-wrap items-center gap-1.5'>
+                          <span className='ef-mono truncate font-bold text-[var(--ef-ink)]'>
+                            {l.model_name || '—'}
+                          </span>
+                          {isAdmin && scopeAll && l.username && (
+                            <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
+                              {l.username}
+                            </span>
+                          )}
+                          {isErr && (
+                            <span className='ef-mono bg-[var(--ef-red)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-red)]'>
+                              {pick(lang, '失败', 'Failed')}
+                            </span>
+                          )}
+                        </div>
+                        <div className='ef-mono mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--ef-ink-2)]'>
+                          <span>{formatTime(l.created_at)}</span>
+                          <span>·</span>
+                          <span>
+                            {pick(lang, `耗时 ${l.use_time}s`, `${l.use_time}s`)}
+                          </span>
+                          {(l.prompt_tokens > 0 || l.completion_tokens > 0) && (
+                            <>
+                              <span>·</span>
+                              <span>
+                                {pick(
+                                  lang,
+                                  `入 ${formatCompactNumber(l.prompt_tokens)} / 出 ${formatCompactNumber(l.completion_tokens)}`,
+                                  `In ${formatCompactNumber(l.prompt_tokens)} / Out ${formatCompactNumber(l.completion_tokens)}`
+                                )}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
+                    <div className='ef-mono shrink-0 text-right'>
+                      <div className='font-extrabold text-[var(--ef-ink)]'>
+                        {formatQuota(l.quota, quotaPerUnit)}
+                      </div>
+                      {l.quota > 0 && (
+                        <div className='text-[10px] text-[var(--ef-ink-2)]'>
+                          <span>{formatRmb(actualRmb)}</span>
+                          <span className='ml-1 text-[var(--ef-green)]'>
+                            {pick(lang, `省${formatRmb(savedRmb)}`, `-${formatRmb(savedRmb)}`)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 4 (P4): Deep Analytics — Model Distribution + Cache Diagnostics & Provider Split */}
+      <div className='grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5'>
         <div className='ef-panel ef-assemble p-4 sm:p-5 lg:col-span-7' style={{ animationDelay: '260ms' }}>
           <div className='mb-4 flex flex-wrap items-start justify-between gap-2 border-b border-[var(--ef-rule)] pb-3'>
             <div>
@@ -1019,183 +1065,135 @@ export function OverviewPage({
             </div>
           )}
         </div>
-      </div>
 
-      {/* Row 5: My Keys (4 cols) + Recent Calls (8 cols, zero horizontal scrollbar) */}
-      <div className='grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5'>
-        <div className='ef-panel lg:col-span-4'>
-          <div className='flex items-center justify-between border-b border-[var(--ef-rule)] px-4 py-3'>
-            <div className='flex items-center gap-2'>
-              <Key className='size-4 shrink-0 text-[var(--ef-signal)]' />
+        <div className='space-y-4 lg:col-span-5 lg:space-y-5'>
+          {/* Prompt Cache Diagnostics (FIXED: onValueChange + Provider x Model) */}
+          <section className='ef-panel ef-assemble p-4 sm:p-5' style={{ animationDelay: '220ms' }}>
+            <div className='flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] pb-3'>
               <div>
-                <div className='ef-eyebrow'>{'// MY_KEYS'}</div>
-                <h2 className='text-sm font-extrabold text-[var(--ef-ink)]'>
-                  {pick(lang, '我的 API 密钥', 'My API Keys')}
-                  {visibleTokens.length > 0 && (
-                    <span className='ef-mono ml-2 text-[11px] font-normal text-[var(--ef-ink-2)]'>
-                      {pick(lang, `启用 ${activeKeyCount} / 共 ${visibleTokens.length}`, `${activeKeyCount}/${visibleTokens.length} active`)}
-                    </span>
-                  )}
+                <div className='ef-eyebrow'>{'// CACHE_EFFICIENCY'}</div>
+                <h2 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
+                  {pick(lang, '缓存命中率诊断', 'Prompt Cache Diagnostics')}
                 </h2>
               </div>
+              <span className='ef-mono bg-[var(--ef-green)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--ef-green)]'>
+                {pick(lang, '读取低至 0.1x', 'As low as 0.1x')}
+              </span>
             </div>
-            <button
-              type='button'
-              onClick={() => onNavigate('/keys')}
-              className='ef-mono shrink-0 text-xs font-bold hover:underline'
-            >
-              {tr(lang, 'allLink')}
-            </button>
-          </div>
-          <div className='divide-y divide-[var(--ef-rule)]'>
-            {loading ? (
-              <div className='ef-mono p-5 text-xs text-[var(--ef-ink-2)]'>
-                {pick(lang, '加载中...', 'Loading...')}
+
+            <div className='mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2'>
+              <EndfieldSelect
+                value={cacheProviderFilter}
+                onValueChange={(next) => {
+                  setCacheProviderFilter(next)
+                  setCacheModelFilter('all')
+                }}
+                options={cacheProviderOptions}
+                ariaLabel={pick(lang, '按厂商筛选缓存命中率', 'Filter cache by provider')}
+              />
+              <EndfieldSelect
+                value={cacheModelFilter}
+                onValueChange={setCacheModelFilter}
+                options={cacheModelOptions}
+                ariaLabel={pick(lang, '按模型筛选缓存命中率', 'Filter cache by model')}
+              />
+            </div>
+
+            <div className='mt-4'>
+              <div className='mb-1 flex items-baseline justify-between gap-2'>
+                <span className='text-xs text-[var(--ef-ink-2)]'>
+                  {pick(lang, `${rangeLabel}命中率（越高越省钱）`, `${rangeLabel} Hit Rate`)}
+                </span>
+                <span className={`ef-mono text-2xl font-extrabold ${cacheHitColor}`}>
+                  {cacheDiag.totalTokens > 0 ? `${cacheDiag.hitRate.toFixed(1)}%` : '—'}
+                </span>
               </div>
-            ) : visibleTokens.length === 0 ? (
-              <div className='ef-hatch p-6 text-center'>
-                <div className='ef-mono text-xs text-[var(--ef-ink-2)]'>{tr(lang, 'noKeys')}</div>
-                <button
-                  type='button'
-                  onClick={() => onNavigate('/keys?create=1')}
-                  className='ef-btn-signal ef-cut-sm mt-3 px-4 py-1.5 text-xs'
-                >
-                  {tr(lang, 'createNow')}
-                </button>
+              <div className='h-2 w-full bg-[var(--ef-chip)]'>
+                <div
+                  className={`h-full transition-all duration-300 ${cacheHitBarBg}`}
+                  style={{ width: `${Math.min(100, Math.max(0, cacheDiag.hitRate))}%` }}
+                />
               </div>
-            ) : (
-              visibleTokens.slice(0, 5).map((tok) => (
-                <div key={tok.id} className='flex items-center justify-between gap-2 px-4 py-2.5'>
-                  <div className='min-w-0'>
-                    <div className='flex items-center gap-1.5'>
-                      <span className='truncate text-xs font-semibold text-[var(--ef-ink)]'>
-                        {tok.name}
-                      </span>
-                      {tok.group && (
-                        <span className='ef-mono shrink-0 bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
-                          {tok.group}
-                        </span>
-                      )}
-                    </div>
-                    <div className='ef-mono mt-0.5 text-[11px] text-[var(--ef-ink-2)]'>
-                      {pick(lang, '已用 ', 'Used ')}
-                      {formatQuota(tok.used_quota, quotaPerUnit)}
-                      {' · '}
-                      {tok.unlimited_quota
-                        ? pick(lang, '跟随余额', 'Unlimited')
-                        : `${pick(lang, '剩 ', 'Left ')}${formatQuota(tok.remain_quota, quotaPerUnit)}`}
-                    </div>
-                  </div>
-                  <span
-                    className={`ef-mono shrink-0 px-1.5 py-0.5 text-[10px] font-bold ${
-                      tok.status === 1
-                        ? 'bg-[var(--ef-green)]/15 text-[var(--ef-green)]'
-                        : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
-                    }`}
-                  >
-                    {tok.status === 1 ? pick(lang, '启用中', 'Active') : pick(lang, '已停用', 'Off')}
-                  </span>
+            </div>
+
+            <div className='ef-mono mt-3.5 grid grid-cols-3 gap-3 border-t border-[var(--ef-rule)] pt-3 text-xs'>
+              <div>
+                <div className='text-[11px] text-[var(--ef-ink-2)]'>
+                  {pick(lang, '缓存读取', 'Cache Read')}
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div className='ef-panel lg:col-span-8'>
-          <div className='flex items-center justify-between border-b border-[var(--ef-rule)] px-4 py-3'>
-            <div>
-              <div className='ef-eyebrow'>{'// RECENT_CALLS'}</div>
-              <h2 className='text-sm font-extrabold text-[var(--ef-ink)]'>
-                {pick(lang, '最近调用记录', 'Recent Calls')}
-              </h2>
+                <div className='mt-0.5 font-extrabold text-[var(--ef-green)]'>
+                  {formatCompactNumber(cacheDiag.cacheRead)}
+                </div>
+              </div>
+              <div>
+                <div className='text-[11px] text-[var(--ef-ink-2)]'>
+                  {pick(lang, '缓存写入', 'Cache Write')}
+                </div>
+                <div className='mt-0.5 font-extrabold text-[var(--ef-ink)]'>
+                  {formatCompactNumber(cacheDiag.cacheCreation)}
+                </div>
+              </div>
+              <div>
+                <div className='text-[11px] text-[var(--ef-ink-2)]'>
+                  {pick(lang, '总 Token', 'Total Tok')}
+                </div>
+                <div className='mt-0.5 font-extrabold text-[var(--ef-ink)]'>
+                  {formatCompactNumber(cacheDiag.totalTokens)}
+                </div>
+              </div>
             </div>
-            <button
-              type='button'
-              onClick={() => onNavigate('/logs')}
-              className='ef-mono shrink-0 text-xs font-bold hover:underline'
-            >
-              {tr(lang, 'fullLogs')}
-            </button>
-          </div>
-          <div className='divide-y divide-[var(--ef-rule)]'>
-            {logs.length === 0 ? (
-              <div className='ef-mono px-4 py-8 text-center text-xs text-[var(--ef-ink-2)]'>
-                {tr(lang, 'noLogs')}
+          </section>
+
+          {/* Spend by Provider */}
+          <div className='ef-panel ef-assemble p-4 sm:p-5' style={{ animationDelay: '240ms' }}>
+            <div className='mb-3.5 flex items-center justify-between border-b border-[var(--ef-rule)] pb-3'>
+              <div>
+                <div className='ef-eyebrow'>{'// PLATFORM_SPLIT'}</div>
+                <h2 className='mt-0.5 text-base font-extrabold text-[var(--ef-ink)]'>
+                  {pick(lang, '各厂商消耗', 'Spend by Provider')}
+                </h2>
+              </div>
+              <span className='ef-mono text-[11px] text-[var(--ef-ink-2)]'>
+                {platformSplit.length} {pick(lang, '个厂商', 'providers')}
+              </span>
+            </div>
+            {platformSplit.length === 0 ? (
+              <div className='ef-hatch ef-mono p-6 text-center text-xs text-[var(--ef-ink-2)]'>
+                {pick(lang, `${rangeLabel}暂无厂商调用数据`, 'No provider usage yet')}
               </div>
             ) : (
-              logs.slice(0, 6).map((l) => {
-                const isErr = l.type === 5
-                const { actualRmb, savedRmb } = calcCostSavings(
-                  l.quota,
-                  quotaPerUnit,
-                  status.usd_exchange_rate
-                )
-                return (
+              <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-2'>
+                {platformSplit.map((p) => (
                   <div
-                    key={l.id}
-                    className='flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs hover:bg-[var(--ef-panel-muted)]/40'
+                    key={p.id}
+                    className='border border-[var(--ef-rule)] bg-[var(--ef-panel-muted)]/60 p-3'
+                    style={{ borderLeft: `3px solid ${p.color}` }}
                   >
-                    <div className='flex min-w-0 flex-1 items-start gap-2.5'>
-                      <span
-                        title={isErr ? pick(lang, '调用报错', 'Error') : pick(lang, '调用成功', 'Success')}
-                        className={`mt-1.5 inline-block size-2 shrink-0 rounded-full ${
-                          isErr ? 'bg-[var(--ef-red)]' : 'bg-[var(--ef-green)]'
-                        }`}
-                      />
-                      <div className='min-w-0'>
-                        <div className='flex flex-wrap items-center gap-1.5'>
-                          <span className='ef-mono truncate font-bold text-[var(--ef-ink)]'>
-                            {l.model_name || '—'}
-                          </span>
-                          {isAdmin && scopeAll && l.username && (
-                            <span className='ef-mono bg-[var(--ef-chip)] px-1.5 py-0.5 text-[10px] text-[var(--ef-ink-2)]'>
-                              {l.username}
-                            </span>
-                          )}
-                          {isErr && (
-                            <span className='ef-mono bg-[var(--ef-red)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-red)]'>
-                              {pick(lang, '失败', 'Failed')}
-                            </span>
-                          )}
-                        </div>
-                        <div className='ef-mono mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--ef-ink-2)]'>
-                          <span>{formatTime(l.created_at)}</span>
-                          <span>·</span>
-                          <span>
-                            {pick(lang, `耗时 ${l.use_time}s`, `${l.use_time}s`)}
-                          </span>
-                          {(l.prompt_tokens > 0 || l.completion_tokens > 0) && (
-                            <>
-                              <span>·</span>
-                              <span>
-                                {pick(
-                                  lang,
-                                  `入 ${formatCompactNumber(l.prompt_tokens)} / 出 ${formatCompactNumber(l.completion_tokens)}`,
-                                  `In ${formatCompactNumber(l.prompt_tokens)} / Out ${formatCompactNumber(l.completion_tokens)}`
-                                )}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                    <div className='flex items-center justify-between gap-2'>
+                      <span className='truncate text-xs font-extrabold text-[var(--ef-ink)]'>
+                        {p.name}
+                      </span>
+                      <span className='ef-mono shrink-0 text-xs font-bold' style={{ color: p.color }}>
+                        {formatQuota(p.quota, quotaPerUnit)}
+                      </span>
                     </div>
-
-                    <div className='ef-mono shrink-0 text-right'>
-                      <div className='font-extrabold text-[var(--ef-ink)]'>
-                        {formatQuota(l.quota, quotaPerUnit)}
-                      </div>
-                      {l.quota > 0 && (
-                        <div className='text-[10px] text-[var(--ef-ink-2)]'>
-                          <span>{formatRmb(actualRmb)}</span>
-                          <span className='ml-1 text-[var(--ef-green)]'>
-                            {pick(lang, `省${formatRmb(savedRmb)}`, `-${formatRmb(savedRmb)}`)}
-                          </span>
-                        </div>
-                      )}
+                    <div className='ef-mono mt-1.5 flex items-center justify-between text-[11px] text-[var(--ef-ink-2)]'>
+                      <span>
+                        {pick(lang, '今日 ', 'Today ')}
+                        <strong className='text-[var(--ef-ink)]'>
+                          {formatQuota(p.todayQuota, quotaPerUnit)}
+                        </strong>
+                      </span>
+                      <span>
+                        {p.calls.toLocaleString('en-US')} {pick(lang, '次', 'req')}
+                      </span>
+                    </div>
+                    <div className='ef-mono mt-1 text-[10px] text-[var(--ef-ink-2)]'>
+                      {formatCompactNumber(p.tokens)} Token
                     </div>
                   </div>
-                )
-              })
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -1274,7 +1272,7 @@ export function OverviewPage({
               onMouseEnter={() => setHoveredCell(cell)}
               onMouseLeave={() => setHoveredCell(null)}
               title={`${cell.label}: ${cell.count.toLocaleString('en-US')} Tokens`}
-              className={`aspect-square w-full transition-transform duration-100 hover:scale-110 ${HEATMAP_LEVEL_CLASSES[cell.level]}`}
+              className={`h-3.5 w-full transition-transform duration-100 hover:scale-110 sm:h-4 lg:h-5 ${HEATMAP_LEVEL_CLASSES[cell.level]}`}
             />
           ))}
         </div>
@@ -1296,9 +1294,6 @@ export function OverviewPage({
         lang={lang}
         onClose={() => setQrModalOpen(false)}
       />
-
-      {/* Keep reference to models for future quick filters */}
-      {models.length < 0 && null}
     </div>
   )
 }

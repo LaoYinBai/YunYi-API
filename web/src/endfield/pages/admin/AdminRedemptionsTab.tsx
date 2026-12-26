@@ -10,7 +10,7 @@ import {
 } from '../../api'
 import { ConfirmModal } from '../../ConfirmModal'
 import { EndfieldPagination } from '../../EndfieldPagination'
-import { pick, type Lang } from '../../i18n'
+import { pick, tr, type Lang } from '../../i18n'
 
 interface RedemptionItem {
   id: number
