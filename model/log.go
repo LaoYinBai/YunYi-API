@@ -62,6 +62,7 @@ type Log struct {
 	Type              int    `json:"type" gorm:"index:idx_created_at_type"`
 	Content           string `json:"content"`
 	Username          string `json:"username" gorm:"index;index:index_username_model_name,priority:2;default:''"`
+	UserRemark        string `json:"user_remark,omitempty" gorm:"-"`
 	TokenName         string `json:"token_name" gorm:"index;default:''"`
 	ModelName         string `json:"model_name" gorm:"index;index:index_username_model_name,priority:1;default:''"`
 	Quota             int    `json:"quota" gorm:"default:0"`
@@ -626,6 +627,30 @@ func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int
 		}
 		for i := range logs {
 			logs[i].ChannelName = channelMap[logs[i].ChannelId]
+		}
+	}
+
+	userIds := types.NewSet[int]()
+	for _, log := range logs {
+		if log.UserId != 0 {
+			userIds.Add(log.UserId)
+		}
+	}
+	if userIds.Len() > 0 {
+		var users []struct {
+			Id     int    `gorm:"column:id"`
+			Remark string `gorm:"column:remark"`
+		}
+		if err := DB.Unscoped().Table("users").Select("id, remark").Where("id IN ?", userIds.Items()).Find(&users).Error; err == nil {
+			remarkMap := make(map[int]string, len(users))
+			for _, u := range users {
+				if u.Remark != "" {
+					remarkMap[u.Id] = u.Remark
+				}
+			}
+			for i := range logs {
+				logs[i].UserRemark = remarkMap[logs[i].UserId]
+			}
 		}
 	}
 

@@ -253,7 +253,7 @@ func TestManageUserQuotaRecordsTopupAndAudit(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := setupManageUserTestDB(t)
-			user := model.User{Username: "quota-owner", Role: common.RoleCommonUser, Quota: 1000, AffCode: "quota-owner-aff"}
+			user := model.User{Username: "quota-owner", Role: common.RoleCommonUser, Quota: 1000, AffCode: "quota-owner-aff", Remark: "VIP客户"}
 			require.NoError(t, db.Create(&user).Error)
 			createQuotaTestOperator(t, db, common.RoleRootUser)
 
@@ -269,6 +269,7 @@ func TestManageUserQuotaRecordsTopupAndAudit(t *testing.T) {
 			require.Len(t, logs, 1)
 			assert.Equal(t, user.Id, logs[0].UserId)
 			assert.Equal(t, user.Username, logs[0].Username)
+			assert.Equal(t, "VIP客户", logs[0].UserRemark)
 			assert.Equal(t, tc.content, logs[0].Content)
 			model.FormatAdminLogs(logs)
 			var other model.AuditOther
@@ -279,6 +280,7 @@ func TestManageUserQuotaRecordsTopupAndAudit(t *testing.T) {
 			require.NoError(t, err)
 			assert.EqualValues(t, 1, total)
 			require.Len(t, logs, 1)
+			assert.Empty(t, logs[0].UserRemark)
 			other = model.AuditOther{}
 			require.NoError(t, common.UnmarshalJsonStr(logs[0].Other, &other))
 			assert.Nil(t, other.AdminInfo)

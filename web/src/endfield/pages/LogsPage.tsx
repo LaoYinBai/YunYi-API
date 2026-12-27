@@ -463,6 +463,16 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                           {formatQuota(l.quota, quotaPerUnit)}
                         </span>
                       </div>
+                      {useAdminEndpoint && (l.username || l.user_remark) && (
+                        <div className='flex flex-wrap items-center gap-1.5 text-[11px]'>
+                          <span className='ef-mono text-[var(--ef-ink-2)]'>{l.username || '—'}</span>
+                          {l.user_remark && (
+                            <span className='border border-[var(--ef-signal)]/40 bg-[var(--ef-signal)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ef-ink)]'>
+                              {l.user_remark}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className='ef-mono flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ef-ink-2)]'>
                         <span>
                           {l.use_time}s · {formatTime(l.created_at)}
@@ -481,7 +491,12 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                     {expanded && (
                       <div className='mt-2.5 space-y-1.5 border-t border-[var(--ef-rule)] pt-2.5 text-[11px]'>
                         <div className='ef-mono flex flex-wrap gap-x-3 gap-y-1 text-[var(--ef-ink-2)]'>
-                          {useAdminEndpoint && <span>{pick(lang, '用户', 'User')}: {l.username || '—'}</span>}
+                          {useAdminEndpoint && (
+                            <span>
+                              {pick(lang, '用户', 'User')}: {l.username || '—'}
+                              {l.user_remark ? ` (${l.user_remark})` : ''}
+                            </span>
+                          )}
                           <span>{pick(lang, '密钥', 'Key')}: {l.token_name || '—'}</span>
                           {useAdminEndpoint && l.channel ? <span>ch#{l.channel}</span> : null}
                         </div>
@@ -502,7 +517,7 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                 <th className='ef-eyebrow px-3 py-3'>{tr(lang, 'colTime')}</th>
                 <th className='ef-eyebrow px-3 py-3'>{pick(lang, '类型', 'TYPE')}</th>
                 {useAdminEndpoint && (
-                  <th className='ef-eyebrow px-3 py-3'>{tr(lang, 'username')}</th>
+                  <th className='ef-eyebrow px-3 py-3'>{pick(lang, '用户 / 备注', 'USER / REMARK')}</th>
                 )}
                 <th className='ef-eyebrow px-3 py-3'>{tr(lang, 'colKey')}</th>
                 <th className='ef-eyebrow px-3 py-3'>{tr(lang, 'colModel')}</th>
@@ -565,7 +580,14 @@ export function LogsPage({ user, status, lang }: LogsPageProps) {
                           </span>
                         </td>
                         {useAdminEndpoint && (
-                          <td className='ef-mono px-3 py-2.5'>{l.username || '—'}</td>
+                          <td className='px-3 py-2.5'>
+                            <div className='ef-mono'>{l.username || '—'}</div>
+                            {l.user_remark && (
+                              <div className='mt-0.5 inline-block border border-[var(--ef-signal)]/40 bg-[var(--ef-signal)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ef-ink)]'>
+                                {l.user_remark}
+                              </div>
+                            )}
+                          </td>
                         )}
                         <td className='px-3 py-2.5'>{l.token_name || '—'}</td>
                         <td className='ef-mono px-3 py-2.5 font-bold'>{l.model_name || '—'}</td>

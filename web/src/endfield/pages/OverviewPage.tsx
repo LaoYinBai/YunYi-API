@@ -851,6 +851,11 @@ export function OverviewPage({
                               {l.username}
                             </span>
                           )}
+                          {isAdmin && scopeAll && l.user_remark && (
+                            <span className='border border-[var(--ef-signal)]/40 bg-[var(--ef-signal)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ef-ink)]'>
+                              {l.user_remark}
+                            </span>
+                          )}
                           {isErr && (
                             <span className='ef-mono bg-[var(--ef-red)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[var(--ef-red)]'>
                               {pick(lang, '失败', 'Failed')}

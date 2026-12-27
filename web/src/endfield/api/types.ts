@@ -71,6 +71,7 @@ export interface LogItem {
   created_at: number
   type: number
   username?: string
+  user_remark?: string
   token_name?: string
   model_name: string
   quota: number
