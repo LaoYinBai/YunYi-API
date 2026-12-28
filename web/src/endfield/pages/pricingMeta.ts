@@ -250,6 +250,12 @@ const MODEL_META_MAP: Record<string, ModelMeta> = {
     tags: ['国模', '旗舰', '长文本', '缓存'],
     contextWindow: '1M',
   },
+  'kimi-k3.2-flash': {
+    zh: 'Moonshot 首款 Flash 系列模型，1M 上下文，原生支持文本、图片与视频输入，兼顾极速响应与高性价比，适合高频日常任务、投研文档处理与多 Agent 并行子任务执行。',
+    en: 'Moonshot first Flash-tier model with 1M context and native image/video input, built for fast high-frequency tasks and parallel subagents.',
+    tags: ['国模', '高速', '多模态', '缓存'],
+    contextWindow: '1M',
+  },
   'qwen3.8-max': {
     zh: '通义千问 Qwen 3.8 Max 旗舰模型，中文理解与工具调用出色。',
     en: 'Qwen 3.8 Max flagship with strong Chinese and tool-calling capabilities.',
