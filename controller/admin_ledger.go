@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"os"
@@ -88,6 +89,38 @@ type LedgerCostRule struct {
 	CostValue float64 `json:"cost_value"`
 	Note      string  `json:"note"`
 	UpdatedAt string  `json:"updated_at"`
+}
+
+type LedgerModelContextRow struct {
+	Day              string  `json:"day"`
+	ChannelID        int64   `json:"channel_id"`
+	GroupName        string  `json:"group_name"`
+	ModelName        string  `json:"model_name"`
+	ContextBucket    string  `json:"context_bucket"`
+	UserCalls        int64   `json:"user_calls"`
+	PromptTokens     int64   `json:"prompt_tokens"`
+	CompletionTokens int64   `json:"completion_tokens"`
+	CacheTokens      int64   `json:"cache_tokens"`
+	UserRevenue      float64 `json:"user_revenue_usd"`
+	UserCost         float64 `json:"user_cost_usd"`
+	EstProfit        float64 `json:"est_profit_usd"`
+	MarginPct        float64 `json:"margin_pct"`
+}
+
+type LedgerMarginAlert struct {
+	Day           string  `json:"day"`
+	Severity      string  `json:"severity"` // "danger" | "warning"
+	Kind          string  `json:"kind"`     // "channel_negative_margin" | "channel_reconcile_drift" | "model_context_margin"
+	ChannelID     int64   `json:"channel_id"`
+	GroupName     string  `json:"group_name"`
+	ModelName     string  `json:"model_name,omitempty"`
+	ContextBucket string  `json:"context_bucket,omitempty"`
+	Revenue       float64 `json:"revenue_usd"`
+	Cost          float64 `json:"cost_usd"`
+	Profit        float64 `json:"profit_usd"`
+	MarginPct     float64 `json:"margin_pct"`
+	ReconcileDiff float64 `json:"reconcile_diff_usd,omitempty"`
+	Message       string  `json:"message"`
 }
 
 type LedgerRuleUpdateRequest struct {
@@ -298,13 +331,154 @@ func loadLedgerSummaryData(db *sql.DB, selectedDay string, limitDays int) (map[s
 		return nil, err
 	}
 
+	modelBuckets := make([]LedgerModelContextRow, 0)
+	mcRows, err := db.Query(`
+		SELECT channel_id, group_name, model_name,
+		       CASE
+		         WHEN prompt_tokens > 272000 THEN '>272k'
+		         WHEN prompt_tokens > 200000 THEN '200k-272k'
+		         ELSE '<=200k'
+		       END AS context_bucket,
+		       COUNT(*),
+		       COALESCE(SUM(prompt_tokens), 0),
+		       COALESCE(SUM(completion_tokens), 0),
+		       COALESCE(SUM(cache_tokens), 0),
+		       COALESCE(SUM(revenue_usd), 0),
+		       COALESCE(SUM(est_cost_usd), 0)
+		FROM call_ledger
+		WHERE day = ? AND traffic_type = 'customer'
+		GROUP BY channel_id, group_name, model_name, context_bucket
+		ORDER BY (SUM(revenue_usd) - SUM(est_cost_usd)) ASC, SUM(revenue_usd) DESC`, selectedDay)
+	if err == nil {
+		defer mcRows.Close()
+		for mcRows.Next() {
+			var mc LedgerModelContextRow
+			mc.Day = selectedDay
+			if scanErr := mcRows.Scan(
+				&mc.ChannelID,
+				&mc.GroupName,
+				&mc.ModelName,
+				&mc.ContextBucket,
+				&mc.UserCalls,
+				&mc.PromptTokens,
+				&mc.CompletionTokens,
+				&mc.CacheTokens,
+				&mc.UserRevenue,
+				&mc.UserCost,
+			); scanErr != nil {
+				return nil, scanErr
+			}
+			mc.EstProfit = mc.UserRevenue - mc.UserCost
+			if mc.UserRevenue > 0 {
+				mc.MarginPct = (mc.EstProfit / mc.UserRevenue) * 100
+			}
+			modelBuckets = append(modelBuckets, mc)
+		}
+		if err := mcRows.Err(); err != nil {
+			return nil, err
+		}
+	}
+
+	marginAlerts := make([]LedgerMarginAlert, 0)
+	for _, ch := range channels {
+		chMargin := 0.0
+		if ch.UserRevenue > 0 {
+			chMargin = (ch.NetProfit / ch.UserRevenue) * 100
+		}
+		recTag := ""
+		if ch.ActualCost != nil {
+			recTag = "（已对账）"
+		}
+		if ch.UserCalls > 0 && ch.NetProfit < 0 {
+			marginAlerts = append(marginAlerts, LedgerMarginAlert{
+				Day:       selectedDay,
+				Severity:  "danger",
+				Kind:      "channel_negative_margin",
+				ChannelID: ch.ChannelID,
+				GroupName: ch.GroupName,
+				Revenue:   ch.UserRevenue,
+				Cost:      ch.OpCost,
+				Profit:    ch.NetProfit,
+				MarginPct: chMargin,
+				Message:   fmt.Sprintf("ch#%d (%s) 客户收入 $%.4f < 经营成本 $%.4f，净亏 -$%.4f%s", ch.ChannelID, ch.GroupName, ch.UserRevenue, ch.OpCost, math.Abs(ch.NetProfit), recTag),
+			})
+		} else if ch.UserCalls > 0 && ch.UserRevenue >= 1.0 && chMargin < 15.0 {
+			marginAlerts = append(marginAlerts, LedgerMarginAlert{
+				Day:       selectedDay,
+				Severity:  "warning",
+				Kind:      "channel_negative_margin",
+				ChannelID: ch.ChannelID,
+				GroupName: ch.GroupName,
+				Revenue:   ch.UserRevenue,
+				Cost:      ch.OpCost,
+				Profit:    ch.NetProfit,
+				MarginPct: chMargin,
+				Message:   fmt.Sprintf("ch#%d (%s) 毛利率偏低 %.1f%%（收入 $%.4f / 成本 $%.4f）%s", ch.ChannelID, ch.GroupName, chMargin, ch.UserRevenue, ch.OpCost, recTag),
+			})
+		}
+		if ch.ActualCost != nil && ch.UserCalls > 0 && ch.ReconcileDiff != nil && *ch.ReconcileDiff > max(0.10, ch.EstCost*0.15) {
+			pct := 0.0
+			if ch.EstCost > 0 {
+				pct = (*ch.ReconcileDiff / ch.EstCost) * 100
+			}
+			marginAlerts = append(marginAlerts, LedgerMarginAlert{
+				Day:           selectedDay,
+				Severity:      "warning",
+				Kind:          "channel_reconcile_drift",
+				ChannelID:     ch.ChannelID,
+				GroupName:     ch.GroupName,
+				Revenue:       ch.UserRevenue,
+				Cost:          *ch.ActualCost,
+				Profit:        ch.NetProfit,
+				MarginPct:     chMargin,
+				ReconcileDiff: *ch.ReconcileDiff,
+				Message:       fmt.Sprintf("ch#%d (%s) 上游实扣比估算高 +$%.4f (+%.1f%%)，疑似存在模型或长上下文定价偏差", ch.ChannelID, ch.GroupName, *ch.ReconcileDiff, pct),
+			})
+		}
+	}
+	for _, mc := range modelBuckets {
+		if mc.UserCalls > 0 && mc.EstProfit < 0 {
+			marginAlerts = append(marginAlerts, LedgerMarginAlert{
+				Day:           selectedDay,
+				Severity:      "danger",
+				Kind:          "model_context_margin",
+				ChannelID:     mc.ChannelID,
+				GroupName:     mc.GroupName,
+				ModelName:     mc.ModelName,
+				ContextBucket: mc.ContextBucket,
+				Revenue:       mc.UserRevenue,
+				Cost:          mc.UserCost,
+				Profit:        mc.EstProfit,
+				MarginPct:     mc.MarginPct,
+				Message:       fmt.Sprintf("ch#%d · %s [%s] 估算负毛利 -$%.4f（收入 $%.4f / 成本 $%.4f）", mc.ChannelID, mc.ModelName, mc.ContextBucket, math.Abs(mc.EstProfit), mc.UserRevenue, mc.UserCost),
+			})
+		} else if mc.UserCalls > 0 && mc.UserRevenue >= 0.50 && mc.MarginPct < 15.0 {
+			marginAlerts = append(marginAlerts, LedgerMarginAlert{
+				Day:           selectedDay,
+				Severity:      "warning",
+				Kind:          "model_context_margin",
+				ChannelID:     mc.ChannelID,
+				GroupName:     mc.GroupName,
+				ModelName:     mc.ModelName,
+				ContextBucket: mc.ContextBucket,
+				Revenue:       mc.UserRevenue,
+				Cost:          mc.UserCost,
+				Profit:        mc.EstProfit,
+				MarginPct:     mc.MarginPct,
+				Message:       fmt.Sprintf("ch#%d · %s [%s] 估算毛利率偏低 %.1f%%（收入 $%.4f / 成本 $%.4f）", mc.ChannelID, mc.ModelName, mc.ContextBucket, mc.MarginPct, mc.UserRevenue, mc.UserCost),
+			})
+		}
+	}
+
 	return map[string]any{
-		"available":    true,
-		"selected_day": selectedDay,
-		"days":         days,
-		"channels":     channels,
-		"rules":        rules,
-		"period_stats": periodStats,
+		"available":     true,
+		"selected_day":  selectedDay,
+		"days":          days,
+		"channels":      channels,
+		"rules":         rules,
+		"period_stats":  periodStats,
+		"model_buckets": modelBuckets,
+		"margin_alerts": marginAlerts,
 	}, nil
 }
 
@@ -318,12 +492,14 @@ func GetAdminLedgerSummary(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{
 				"success": true,
 				"data": map[string]any{
-					"available":    false,
-					"selected_day": selectedDay,
-					"days":         []LedgerDaySummary{},
-					"channels":     []LedgerChannelRow{},
-					"rules":        []LedgerCostRule{},
-					"period_stats": LedgerPeriodStats{},
+					"available":     false,
+					"selected_day":  selectedDay,
+					"days":          []LedgerDaySummary{},
+					"channels":      []LedgerChannelRow{},
+					"rules":         []LedgerCostRule{},
+					"period_stats":  LedgerPeriodStats{},
+					"model_buckets": []LedgerModelContextRow{},
+					"margin_alerts": []LedgerMarginAlert{},
 				},
 			})
 			return

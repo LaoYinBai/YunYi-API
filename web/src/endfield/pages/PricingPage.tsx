@@ -371,6 +371,10 @@ export function PricingPage({
             const cur = isDomesticModel(m.model_name) ? '¥' : '$'
             const groupCallPrice = m.group_model_price?.[rowGroup]
             const isPerCall = typeof groupCallPrice === 'number' || m.quota_type === 1
+            const hasLongContext272k =
+              !isPerCall &&
+              m.billing_mode === 'tiered_expr' &&
+              (m.billing_expr || '').includes('272000')
             const inPerM = m.model_ratio * 2 * rowRatio
             const baseInPerM = m.model_ratio * 2 * baseRowRatio
             const outPerM = inPerM * (m.completion_ratio || 1)
@@ -606,6 +610,15 @@ export function PricingPage({
                           {cacheReadPerM !== null ? formatPerMillion(cacheReadPerM, cur) : '—'}
                         </div>
                       </div>
+                      {hasLongContext272k && (
+                        <div className='ef-mono col-span-3 border-t border-[var(--ef-rule)]/60 pt-1.5 text-[10px] text-[var(--ef-ink-2)]'>
+                          {pick(
+                            lang,
+                            `>272K 长上下文：入 ${formatPerMillion(inPerM * 2, cur)} · 出 ${formatPerMillion(outPerM * 1.5, cur)}${cacheReadPerM !== null ? ` · 缓存 ${formatPerMillion(cacheReadPerM * 2, cur)}` : ''}`,
+                            `>272K long context: In ${formatPerMillion(inPerM * 2, cur)} · Out ${formatPerMillion(outPerM * 1.5, cur)}${cacheReadPerM !== null ? ` · Cache ${formatPerMillion(cacheReadPerM * 2, cur)}` : ''}`
+                          )}
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -751,6 +764,10 @@ export function PricingPage({
                 const cur = isDomesticModel(m.model_name) ? '¥' : '$'
                 const groupCallPrice = m.group_model_price?.[rowGroup]
                 const isPerCall = typeof groupCallPrice === 'number' || m.quota_type === 1
+                const hasLongContext272k =
+                  !isPerCall &&
+                  m.billing_mode === 'tiered_expr' &&
+                  (m.billing_expr || '').includes('272000')
                 const inUsdPerM = m.model_ratio * 2 * rowRatio
                 const baseInUsdPerM = m.model_ratio * 2 * baseRowRatio
                 const outUsdPerM = inUsdPerM * (m.completion_ratio || 1)
@@ -789,7 +806,16 @@ export function PricingPage({
                     <td className='ef-mono px-3 py-3'>
                       {isPerCall
                         ? pick(lang, '按次计费', 'Per-call')
-                        : pick(lang, '按量计费', 'Token-based')}
+                        : (
+                          <div className='space-y-0.5'>
+                            <div>{pick(lang, '按量计费', 'Token-based')}</div>
+                            {hasLongContext272k && (
+                              <div className='inline-block border border-[var(--ef-signal)]/50 bg-[var(--ef-signal)]/15 px-1 py-0.5 text-[10px] font-bold text-[var(--ef-ink)]'>
+                                {'>272K 2×/1.5×'}
+                              </div>
+                            )}
+                          </div>
+                        )}
                     </td>
                     <td className='ef-mono px-3 py-3'>
                       {isPerCall ? (

@@ -131,6 +131,8 @@ export interface PricingItem {
   audio_completion_ratio?: number
   enable_groups: string[]
   supported_endpoint_types?: string[]
+  billing_mode?: string
+  billing_expr?: string
   description?: string
   owner_by?: string
 }

@@ -112,6 +112,42 @@ func TestGPT6AstraBuiltinBilling(t *testing.T) {
 			assert.Equal(t, tc.expr != "", ok)
 		})
 	}
+
+	t.Run("gpt-6 family 272k context boundaries", func(t *testing.T) {
+		*settings = billing_setting.BillingSetting{BillingMode: map[string]string{}, BillingExpr: map[string]string{}}
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{}`))
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{}`))
+		for _, tc := range []struct {
+			model     string
+			wantShort int
+			wantLong  int
+		}{
+			{"gpt-6-sol", 87000, 171502},
+			{"gpt-6.1-sol", 87000, 171502},
+			{"gpt-6.2-sol", 87000, 171502},
+			{"gpt-6.2-astra", 348000, 686008},
+			{"gpt-6.3-astra", 348000, 686008},
+			{"gpt-6.1-terra", 43500, 85751},
+			{"gpt-6-luna", 4850, 9575},
+		} {
+			assert.Equal(t, billing_setting.BillingModeTieredExpr, billing_setting.GetBillingMode(tc.model), tc.model)
+			expr, ok := billing_setting.GetBillingExpr(tc.model)
+			require.True(t, ok, tc.model)
+			shortUsage := &dto.Usage{PromptTokens: 272000, CompletionTokens: 1000, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 200000}}
+			shortRes, err := billingexpr.ComputeTieredQuota(&billingexpr.BillingSnapshot{
+				ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), GroupRatio: 1, QuotaPerUnit: 500000,
+			}, service.BuildTieredTokenParams(shortUsage, false, billingexpr.UsedVars(expr)))
+			require.NoError(t, err, tc.model)
+			assert.Equal(t, tc.wantShort, shortRes.ActualQuotaAfterGroup, "%s short", tc.model)
+
+			longUsage := &dto.Usage{PromptTokens: 272001, CompletionTokens: 1000, PromptTokensDetails: dto.InputTokenDetails{CachedTokens: 200000}}
+			longRes, err := billingexpr.ComputeTieredQuota(&billingexpr.BillingSnapshot{
+				ExprString: expr, ExprHash: billingexpr.ExprHashString(expr), GroupRatio: 1, QuotaPerUnit: 500000,
+			}, service.BuildTieredTokenParams(longUsage, false, billingexpr.UsedVars(expr)))
+			require.NoError(t, err, tc.model)
+			assert.Equal(t, tc.wantLong, longRes.ActualQuotaAfterGroup, "%s long", tc.model)
+		}
+	})
 }
 
 func TestImageModelBuiltinPricesAndOverrides(t *testing.T) {

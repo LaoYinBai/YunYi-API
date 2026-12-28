@@ -255,6 +255,38 @@ export interface LedgerCostRule {
   updated_at: string
 }
 
+export interface LedgerModelContextRow {
+  day: string
+  channel_id: number
+  group_name: string
+  model_name: string
+  context_bucket: string
+  user_calls: number
+  prompt_tokens: number
+  completion_tokens: number
+  cache_tokens: number
+  user_revenue_usd: number
+  user_cost_usd: number
+  est_profit_usd: number
+  margin_pct: number
+}
+
+export interface LedgerMarginAlert {
+  day: string
+  severity: 'danger' | 'warning'
+  kind: 'channel_negative_margin' | 'channel_reconcile_drift' | 'model_context_margin'
+  channel_id: number
+  group_name: string
+  model_name?: string
+  context_bucket?: string
+  revenue_usd: number
+  cost_usd: number
+  profit_usd: number
+  margin_pct: number
+  reconcile_diff_usd?: number
+  message: string
+}
+
 export interface AdminLedgerSummaryResponse {
   available: boolean
   selected_day: string
@@ -262,6 +294,8 @@ export interface AdminLedgerSummaryResponse {
   channels: LedgerChannelRow[]
   rules: LedgerCostRule[]
   period_stats?: LedgerPeriodStats
+  model_buckets?: LedgerModelContextRow[]
+  margin_alerts?: LedgerMarginAlert[]
 }
 
 export async function fetchAdminLedgerSummary(day?: string, days = 14) {

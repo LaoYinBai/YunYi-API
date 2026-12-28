@@ -1,4 +1,4 @@
-import { RefreshCw, Save } from 'lucide-react'
+import { AlertTriangle, RefreshCw, Save } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
@@ -46,6 +46,7 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
     note: '',
   })
   const [addingRule, setAddingRule] = useState(false)
+  const [bucketFilter, setBucketFilter] = useState<'all' | 'long' | 'risk'>('all')
 
   const loadSummary = useCallback(
     async (day?: string, syncRules = false) => {
@@ -186,6 +187,19 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
     return maxVal
   }, [chartDays])
 
+  const filteredModelBuckets = useMemo(() => {
+    const rows = data?.model_buckets ?? []
+    if (bucketFilter === 'long') {
+      return rows.filter((r) => r.context_bucket === '>272k')
+    }
+    if (bucketFilter === 'risk') {
+      return rows.filter(
+        (r) => r.est_profit_usd < 0 || (r.user_revenue_usd >= 0.5 && r.margin_pct < 15)
+      )
+    }
+    return rows
+  }, [data?.model_buckets, bucketFilter])
+
   if (loading && !data) {
     return (
       <div className='ef-panel ef-mono px-4 py-10 text-center text-xs text-[var(--ef-ink-2)]'>
@@ -223,6 +237,10 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
   const totalDays = ps?.total_days ?? 0
   const totalNetProfit = ps?.total_net_profit_usd ?? 0
   const totalOwnerExcl = ps?.total_owner_cost_usd ?? 0
+  const reconcileDiff = activeDaySummary?.reconcile_diff_usd ?? 0
+  const hasActual = Boolean(activeDaySummary?.has_actual)
+  const marginAlerts = data.margin_alerts ?? []
+  const hasDangerAlert = marginAlerts.some((a) => a.severity === 'danger')
 
   return (
     <div className='space-y-5'>
@@ -268,6 +286,57 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
         </div>
       </div>
 
+      {/* Margin Alert Banner */}
+      {marginAlerts.length > 0 && (
+        <div
+          className={`border p-3.5 sm:p-4 ${
+            hasDangerAlert
+              ? 'border-[var(--ef-red)]/50 bg-[var(--ef-red)]/10'
+              : 'border-[var(--ef-orange)]/50 bg-[var(--ef-orange)]/10'
+          }`}
+        >
+          <div className='mb-2 flex items-center gap-2'>
+            <AlertTriangle
+              className={`size-4 shrink-0 ${
+                hasDangerAlert ? 'text-[var(--ef-red)]' : 'text-[var(--ef-orange)]'
+              }`}
+            />
+            <span
+              className={`ef-eyebrow font-bold ${
+                hasDangerAlert ? 'text-[var(--ef-red)]' : 'text-[var(--ef-orange)]'
+              }`}
+            >
+              {pick(
+                lang,
+                `// MARGIN_ALERTS · 渠道/模型毛利预警 (${marginAlerts.length})`,
+                `// MARGIN_ALERTS · MARGIN WARNINGS (${marginAlerts.length})`
+              )}
+            </span>
+          </div>
+          <ul className='space-y-1.5 text-xs'>
+            {marginAlerts.map((alert, idx) => (
+              <li
+                key={`${alert.kind}-${alert.channel_id}-${alert.model_name ?? ''}-${alert.context_bucket ?? ''}-${idx}`}
+                className='ef-mono flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--ef-ink)]'
+              >
+                <span
+                  className={`px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                    alert.severity === 'danger'
+                      ? 'bg-[var(--ef-red)]/20 text-[var(--ef-red)]'
+                      : 'bg-[var(--ef-orange)]/20 text-[var(--ef-orange)]'
+                  }`}
+                >
+                  {alert.severity === 'danger'
+                    ? pick(lang, '负毛利', 'LOSS')
+                    : pick(lang, '预警', 'WARN')}
+                </span>
+                <span>{alert.message}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* 5 KPI Cards */}
       <div className='grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5'>
         <div className='ef-panel p-3.5 sm:p-4'>
@@ -286,7 +355,19 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
             {fmtUsd(opCost)}
           </div>
           <div className='ef-mono mt-1 text-[11px] text-[var(--ef-ink-2)]'>
-            {pick(lang, '客', 'U')} {fmtShortUsd(userCost)} + {pick(lang, '测', 'T')} {fmtShortUsd(testCost)}
+            {hasActual && Math.abs(reconcileDiff) >= 0.0001 ? (
+              <>
+                {pick(lang, '估 客', 'Est U')} {fmtShortUsd(userCost)} + {pick(lang, '测', 'T')} {fmtShortUsd(testCost)} ·{' '}
+                {pick(lang, '对账', 'Diff')}{' '}
+                <span className={reconcileDiff < 0 ? 'font-bold text-[var(--ef-green)]' : 'font-bold text-[var(--ef-red)]'}>
+                  {reconcileDiff >= 0 ? '+' : '-'}${Math.abs(reconcileDiff).toFixed(2)}
+                </span>
+              </>
+            ) : (
+              <>
+                {pick(lang, '客', 'U')} {fmtShortUsd(userCost)} + {pick(lang, '测', 'T')} {fmtShortUsd(testCost)}
+              </>
+            )}
           </div>
         </div>
 
@@ -520,6 +601,186 @@ export function AdminLedgerTab({ lang, onNotify }: AdminLedgerTabProps) {
                 <tr>
                   <td colSpan={8} className='px-3 py-8 text-center text-[var(--ef-ink-2)]'>
                     {pick(lang, '当日暂无调用记录', 'No calls recorded for this day')}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Model x Context-Length Margin Breakdown */}
+      <div className='ef-panel'>
+        <div className='flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ef-rule)] px-4 py-3'>
+          <div className='ef-eyebrow'>
+            {pick(lang, '模型 × 上下文长度毛利分布', 'MODEL × CONTEXT MARGIN')}
+          </div>
+          <div className='flex items-center gap-1'>
+            {(
+              [
+                ['all', pick(lang, '全部', 'All')],
+                ['long', pick(lang, '仅 >272K', '>272K Only')],
+                ['risk', pick(lang, '仅异常 (<15%)', 'Risk (<15%)')],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type='button'
+                onClick={() => setBucketFilter(key)}
+                className={`ef-mono px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                  bucketFilter === key
+                    ? 'bg-[var(--ef-signal)] text-[var(--ef-on-signal)]'
+                    : 'border border-[var(--ef-rule)] bg-[var(--ef-panel)] text-[var(--ef-ink-2)] hover:text-[var(--ef-ink)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Mobile Model x Context Cards */}
+        <div className='divide-y divide-[var(--ef-rule)] md:hidden'>
+          {filteredModelBuckets.map((row) => {
+            const isLoss = row.est_profit_usd < 0
+            const isThin = !isLoss && row.user_revenue_usd >= 0.5 && row.margin_pct < 15
+            return (
+              <div
+                key={`${row.day}-${row.channel_id}-${row.model_name}-${row.context_bucket}-m`}
+                className={`space-y-2 p-3.5 text-xs ${
+                  isLoss
+                    ? 'bg-[var(--ef-red)]/10'
+                    : isThin
+                      ? 'bg-[var(--ef-orange)]/10'
+                      : ''
+                }`}
+              >
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                    <span className='ef-mono font-bold text-[var(--ef-ink)]'>ch#{row.channel_id}</span>
+                    <span className='ef-mono truncate text-[var(--ef-ink)]'>{row.model_name}</span>
+                    <span
+                      className={`ef-mono px-1.5 py-0.5 text-[10px] font-bold ${
+                        row.context_bucket === '>272k'
+                          ? 'border border-[var(--ef-signal)]/60 bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                          : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                      }`}
+                    >
+                      {row.context_bucket}
+                    </span>
+                  </div>
+                  <span
+                    className={`ef-mono shrink-0 font-extrabold ${
+                      isLoss
+                        ? 'text-[var(--ef-red)]'
+                        : isThin
+                          ? 'text-[var(--ef-orange)]'
+                          : 'text-[var(--ef-green)]'
+                    }`}
+                  >
+                    {fmtUsd(row.est_profit_usd)} ({row.margin_pct.toFixed(1)}%)
+                  </span>
+                </div>
+                <div className='ef-mono grid grid-cols-3 gap-2 border-t border-[var(--ef-rule)]/60 pt-2 text-[11px]'>
+                  <div>
+                    <div className='text-[var(--ef-ink-3)]'>{pick(lang, '客户调用', 'Calls')}</div>
+                    <div className='font-bold'>{row.user_calls}</div>
+                  </div>
+                  <div>
+                    <div className='text-[var(--ef-ink-3)]'>{pick(lang, '真实收入', 'Rev')}</div>
+                    <div className='font-bold'>{fmtUsd(row.user_revenue_usd)}</div>
+                  </div>
+                  <div>
+                    <div className='text-[var(--ef-ink-3)]'>{pick(lang, '估算成本', 'EstCost')}</div>
+                    <div className='font-bold text-[var(--ef-orange)]'>{fmtUsd(row.user_cost_usd)}</div>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+          {filteredModelBuckets.length === 0 && (
+            <div className='px-3 py-8 text-center text-xs text-[var(--ef-ink-2)]'>
+              {pick(lang, '当前筛选下无记录', 'No records match current filter')}
+            </div>
+          )}
+        </div>
+
+        <div className='ef-table-wrap hidden md:block'>
+          <table className='w-full min-w-[820px] border-collapse text-left text-xs'>
+            <thead>
+              <tr className='ef-mono border-b border-[var(--ef-rule)] bg-[var(--ef-panel-muted)] text-[11px] uppercase text-[var(--ef-ink-2)]'>
+                <th className='px-3 py-2.5'>{pick(lang, '渠道', 'Channel')}</th>
+                <th className='px-3 py-2.5'>{pick(lang, '模型', 'Model')}</th>
+                <th className='px-3 py-2.5'>{pick(lang, '上下文分档', 'Context')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '客户调用', 'Calls')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '真实收入', 'User Rev')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '估算成本', 'Est Cost')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '估算毛利', 'Est Profit')}</th>
+                <th className='px-3 py-2.5 text-right'>{pick(lang, '毛利率', 'Margin')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredModelBuckets.map((row) => {
+                const isLoss = row.est_profit_usd < 0
+                const isThin = !isLoss && row.user_revenue_usd >= 0.5 && row.margin_pct < 15
+                return (
+                  <tr
+                    key={`${row.day}-${row.channel_id}-${row.model_name}-${row.context_bucket}`}
+                    className={`ef-mono border-b border-[var(--ef-rule)] last:border-b-0 ${
+                      isLoss
+                        ? 'bg-[var(--ef-red)]/10'
+                        : isThin
+                          ? 'bg-[var(--ef-orange)]/10'
+                          : 'hover:bg-[var(--ef-panel-muted)]/50'
+                    }`}
+                  >
+                    <td className='px-3 py-2.5 font-bold text-[var(--ef-ink)]'>
+                      ch#{row.channel_id}
+                    </td>
+                    <td className='px-3 py-2.5'>{row.model_name}</td>
+                    <td className='px-3 py-2.5'>
+                      <span
+                        className={`px-1.5 py-0.5 text-[10px] font-bold ${
+                          row.context_bucket === '>272k'
+                            ? 'border border-[var(--ef-signal)]/60 bg-[var(--ef-signal)]/15 text-[var(--ef-ink)]'
+                            : 'bg-[var(--ef-chip)] text-[var(--ef-ink-2)]'
+                        }`}
+                      >
+                        {row.context_bucket}
+                      </span>
+                    </td>
+                    <td className='px-3 py-2.5 text-right'>{row.user_calls}</td>
+                    <td className='px-3 py-2.5 text-right font-bold'>{fmtUsd(row.user_revenue_usd)}</td>
+                    <td className='px-3 py-2.5 text-right text-[var(--ef-orange)]'>{fmtUsd(row.user_cost_usd)}</td>
+                    <td
+                      className={`px-3 py-2.5 text-right font-extrabold ${
+                        isLoss
+                          ? 'text-[var(--ef-red)]'
+                          : isThin
+                            ? 'text-[var(--ef-orange)]'
+                            : 'text-[var(--ef-green)]'
+                      }`}
+                    >
+                      {fmtUsd(row.est_profit_usd)}
+                    </td>
+                    <td
+                      className={`px-3 py-2.5 text-right font-bold ${
+                        isLoss
+                          ? 'text-[var(--ef-red)]'
+                          : isThin
+                            ? 'text-[var(--ef-orange)]'
+                            : 'text-[var(--ef-green)]'
+                      }`}
+                    >
+                      {row.user_revenue_usd > 0 ? `${row.margin_pct.toFixed(1)}%` : '—'}
+                    </td>
+                  </tr>
+                )
+              })}
+              {filteredModelBuckets.length === 0 && (
+                <tr>
+                  <td colSpan={8} className='px-3 py-8 text-center text-[var(--ef-ink-2)]'>
+                    {pick(lang, '当前筛选下无记录', 'No records match current filter')}
                   </td>
                 </tr>
               )}
